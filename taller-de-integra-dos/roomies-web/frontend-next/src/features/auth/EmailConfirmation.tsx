@@ -1,7 +1,5 @@
 "use client";
-import { useState, type FormEvent } from "react";
-import Link from "next/link";
-import AuthField from "./AuthField";
+import { useEffect, useState } from "react";
 import SubmitButton from "./SubmitButton";
 import VerificationForm from "./VerificationForm";
 import { submitAuth } from "./client";
@@ -13,35 +11,34 @@ export default function EmailConfirmation({ error = "", notice = "" }: { error?:
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
   const [retryAt, setRetryAt] = useState(0);
-  async function resend(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (pending) return;
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) { setFailed(true); setMessage("Introduce un correo válido."); return; }
-    if (Date.now() < retryAt) { setFailed(true); setMessage("Espera antes de volver a solicitar el enlace."); return; }
+
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      try { setEmail(window.sessionStorage.getItem("roomies_pending_email") ?? ""); }
+      catch { setEmail(""); }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
+
+  async function resend() {
+    if (!email || pending) return;
+    if (Date.now() < retryAt) { setFailed(true); setMessage("Espera antes de volver a solicitar el código."); return; }
     setPending(true);
-    const result = await submitAuth("reenviar-codigo", { correo: email.trim() });
-    setPending(false); setFailed(!result.ok); setMessage(result.message);
-    if (result.retryAfter) setRetryAt(Date.now()+result.retryAfter*1000);
+    const result = await submitAuth("reenviar-codigo", { correo: email });
+    setPending(false);
+    setFailed(!result.ok);
+    setMessage(result.message);
+    if (result.retryAfter) setRetryAt(Date.now() + result.retryAfter * 1000);
   }
-  return <section>
-    {notice && <p role="status" className={styles.formMessage}>{notice}</p>}
+
+  return <section className={styles.confirmation}>
+    {notice && <p role="status" className={styles.formMessage}>{email ? `Enviamos un código a ${email}. Escríbelo aquí para verificar tu cuenta.` : "Enviamos un código al correo de registro. Escríbelo aquí para verificar tu cuenta."}</p>}
     {error && <p role="alert" className={styles.errorMessage}>{error}</p>}
-    <p>Ábrelo en el mismo navegador donde creaste tu cuenta. Si el correo no aparece, revisa también la carpeta de spam.</p>
-    <p><Link className={styles.headerLink} href="/">Ya confirmé mi correo, iniciar sesión</Link></p>
-    <details>
-      <summary>Ingresar un código de confirmación</summary>
-      <VerificationForm supabase showFlowLinks={false} />
-    </details>
-    <details>
-      <summary>¿No recibiste el enlace o necesitas otro?</summary>
-      <form onSubmit={resend}>
-        <fieldset className={styles.fields} disabled={pending}>
-          <legend className={styles.srOnly}>Reenviar confirmación</legend>
-          <AuthField label="Correo electrónico" name="correo" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} />
-          <SubmitButton pending={pending}>Reenviar enlace</SubmitButton>
-        </fieldset>
-      </form>
+    <VerificationForm supabase showFlowLinks={false} showCodeResend={false} />
+    <div className={styles.resendSection}>
+      <p>¿No recibiste el enlace o el código?</p>
+      <SubmitButton type="button" pending={pending} disabled={!email} onClick={resend} variant="secondary">Reenviar código</SubmitButton>
       {message && <p role={failed ? "alert" : "status"} className={failed ? styles.errorMessage : styles.formMessage}>{message}</p>}
-    </details>
+    </div>
   </section>;
 }

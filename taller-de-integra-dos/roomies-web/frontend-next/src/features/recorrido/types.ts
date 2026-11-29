@@ -14,6 +14,7 @@ export type ArriendoDto = {
   integrantes_activos: number;
   cupos_disponibles: number;
   id_responsable: number | null;
+  es_arrendador?: boolean;
 };
 export type EstadoTarea = "Pendiente" | "Completada";
 
@@ -75,6 +76,7 @@ export type TareaDto = {
   id_creador: number;
   id_asignado: number | null;
   fecha_creacion: string;
+  puede_completar?: boolean;
 };
 
 export type EstadoRecurso<T> =

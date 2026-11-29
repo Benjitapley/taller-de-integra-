@@ -98,7 +98,7 @@ export async function handleSavePublication(
 
 export const handleCreatePublication = handleSavePublication;
 
-type Operation = "mine" | "edit" | "close";
+type Operation = "mine" | "edit" | "close" | "delete";
 const fields = ["id_publicacion", "titulo", "precio", "estado", "tipo", "ubicacion", "cupos_totales", "cupos_disponibles", "imagenes", "categoria", "tipo_vivienda", "mascota", "descripcion", "permitir_comentarios", "id_region", "id_comuna", "reglas", "reglas_arrendador", "fecha_publicacion", "id_arriendo"];
 function publication(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || !("id_publicacion" in value) || !Number.isSafeInteger(value.id_publicacion) || Number(value.id_publicacion) < 1) throw new Error("Invalid response");
@@ -131,7 +131,7 @@ export async function handlePublicationRequest(
   const expired = () => replyError(401, undefined, { "Set-Cookie": sessionCookie(config) });
   if (!token) return expired();
   if (operation !== "mine" && (!id || !/^[1-9]\d{0,9}$/.test(id))) return replyError(400, "Identificador inválido.");
-  const method = operation === "close" ? "PATCH" : "GET";
+  const method = operation === "close" ? "PATCH" : operation === "delete" ? "DELETE" : "GET";
   if (request.method !== method) return replyError(405, undefined, { Allow: method });
   if (method !== "GET" && (request.headers.get("origin") !== config.origin || request.headers.get("x-haycupo-csrf") !== "1" ||
       (request.headers.has("sec-fetch-site") && request.headers.get("sec-fetch-site") !== "same-origin"))) return replyError(403, "Origen de solicitud no permitido.");
@@ -152,6 +152,7 @@ export async function handlePublicationRequest(
       return upstreamError(response, response.status === 401 ? { "Set-Cookie": sessionCookie(config) } : undefined);
     }
     if (!response.ok) return unavailable();
+    if (operation === "delete") return authReply(200, { id_publicacion: Number(id) });
     const body: unknown = await response.json();
     if (operation === "mine") {
       if (!body || typeof body !== "object" || !("items" in body) || !Array.isArray(body.items) || !("siguiente_cursor" in body) ||

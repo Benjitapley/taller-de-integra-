@@ -14,6 +14,8 @@ class Repository(Protocol):
     def create(self, owner, data): ...
     def update(self, id, data): ...
     def close(self, id): ...
+    def has_applications(self, id): ...
+    def delete_publication(self, id): ...
     def images(self, id): ...
     def image(self, id, reference, order): ...
     def order_image(self, id, image_id, order): ...
@@ -86,6 +88,21 @@ class Publications:
             Admissions(self).guard_mutation(id)
             self.repository.close(id)
         return self.get(id,actor_id)
+
+    def delete(self,actor_id,id):
+        with self.repository.transaction():
+            row=self.repository.publication(id,lock=True)
+            if row is None or row["id_usuario"]!=actor_id:
+                raise RuleViolation("Publicación no encontrada.",404)
+            Admissions(self).guard_mutation(id)
+            if self.repository.has_applications(id):
+                raise RuleViolation("No se puede eliminar una publicación que ya recibió postulaciones. Puedes cerrarla.",409)
+            confirmed=row.get("ocupacion_confirmada")
+            if confirmed is not None and confirmed != 0:
+                raise RuleViolation("No se puede eliminar una publicación con integrantes activos. Puedes cerrarla.",409)
+            if row["estado"]=="Activa" and self.occupancy.active_members(id)>0:
+                raise RuleViolation("No se puede eliminar una publicación con integrantes activos. Puedes cerrarla.",409)
+            self.repository.delete_publication(id)
 
     def occupancy_update(self,id,count,version,finalizado=False):
         with self.repository.transaction():

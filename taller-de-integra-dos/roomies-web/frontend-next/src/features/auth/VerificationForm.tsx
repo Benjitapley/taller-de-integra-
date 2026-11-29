@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { submitAuth } from "./client";
 import AuthField from "./AuthField";
@@ -12,7 +12,7 @@ import type { VerificacionRequest } from "./contracts";
 import { validateVerification, type VerificationErrors } from "./validation";
 import styles from "./auth.module.css";
 
-export default function VerificationForm({ onVerified, showFlowLinks = true, supabase = false }: { onVerified?: () => void; showFlowLinks?: boolean; supabase?: boolean } = {}) {
+export default function VerificationForm({ onVerified, showFlowLinks = true, showCodeResend = true, supabase = false }: { onVerified?: () => void; showFlowLinks?: boolean; showCodeResend?: boolean; supabase?: boolean } = {}) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -21,6 +21,15 @@ export default function VerificationForm({ onVerified, showFlowLinks = true, sup
   const [values, setValues] = useState<VerificacionRequest>({ correo: "", codigo: "" });
   const [errors, setErrors] = useState<VerificationErrors>({});
   const [message, setMessage] = useState("");
+  useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      try {
+        const email = window.sessionStorage.getItem("roomies_pending_email") ?? "";
+        if (email) setValues((previous) => ({ ...previous, correo: email }));
+      } catch { /* El flujo sigue disponible si el navegador bloquea sessionStorage. */ }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
   function update(name: keyof VerificacionRequest, value: string) {
     setValues((previous) => ({ ...previous, [name]: value }));
     setErrors((previous) => ({ ...previous, [name]: undefined }));
@@ -46,6 +55,7 @@ export default function VerificationForm({ onVerified, showFlowLinks = true, sup
       setMessage(result.message);
       if (result.retryAfter) setRetryAt(Date.now() + result.retryAfter * 1000);
       if (result.ok && action === "verify") {
+        try { window.sessionStorage.removeItem("roomies_pending_email"); } catch { /* No afecta la verificación. */ }
         if (onVerified) onVerified();
         else { router.push("/"); router.refresh(); }
       }
@@ -55,11 +65,16 @@ export default function VerificationForm({ onVerified, showFlowLinks = true, sup
   return <form noValidate onSubmit={submit} aria-label="Verificación de correo">
     <fieldset className={styles.fields} disabled={!ready || pending}>
       <legend className={styles.srOnly}>Correo y código de verificación</legend>
-      <AuthField label="Correo electrónico" name="correo" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} required placeholder="ejemplo@correo.com" value={values.correo} error={errors.correo} onChange={(e) => update("correo", e.target.value)} />
-      <AuthField label="Código de verificación" name="codigo" type="text" inputMode="numeric" autoComplete="one-time-code" pattern={supabase ? "[0-9]{6,10}" : "[0-9]{6}"} spellCheck={false} required placeholder="000000" hint={supabase ? "Introduce el código recibido por correo o utiliza su enlace de confirmación." : "Introduce los 6 dígitos del código. Los ceros iniciales se conservan."} value={values.codigo} error={errors.codigo} onChange={(e) => update("codigo", e.target.value)} />
+      {supabase ? <>
+        <input type="hidden" name="correo" value={values.correo} />
+        {!values.correo && <p className={styles.hint}>No encontramos el correo de registro en esta sesión. Vuelve a crear la cuenta en este navegador para recibir el código.</p>}
+      </> : <AuthField label="Correo electrónico" name="correo" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} required placeholder="ejemplo@correo.com" value={values.correo} error={errors.correo} onChange={(e) => update("correo", e.target.value)} />}
+      <AuthField label="Código de verificación" name="codigo" type="text" inputMode="numeric" autoComplete="one-time-code" pattern={supabase ? "[0-9]{6,10}" : "[0-9]{6}"} spellCheck={false} required placeholder="000000" hint={supabase ? "Escribe aquí los dígitos del código que recibiste por correo." : "Introduce los 6 dígitos del código. Los ceros iniciales se conservan."} value={values.codigo} error={errors.codigo} onChange={(e) => update("codigo", e.target.value)} />
       <SubmitButton pending={pending} name="action" value="verify" pendingLabel="Verificando…">Verificar correo</SubmitButton>
-      <p className={styles.hint}>¿Necesitas otro código? El reenvío requiere el correo y está sujeto a límites de envío.</p>
-      <SubmitButton pending={pending} name="action" value="resend" variant="secondary" pendingLabel="Solicitando código…">Reenviar código</SubmitButton>
+      {showCodeResend && <>
+        <p className={styles.hint}>¿Necesitas otro código? El reenvío está sujeto a límites de envío.</p>
+        <SubmitButton pending={pending} name="action" value="resend" variant="secondary" pendingLabel="Solicitando código…">Reenviar código</SubmitButton>
+      </>}
     </fieldset>
     <noscript><p>Activa JavaScript para validar el formulario. No se enviará el formulario sin JavaScript.</p></noscript>
     <FormMessage error={failed || Object.values(errors).some(Boolean)}>{message}</FormMessage>

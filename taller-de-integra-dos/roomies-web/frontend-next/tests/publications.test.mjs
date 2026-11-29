@@ -124,6 +124,23 @@ test("cierre bloquea CSRF e identificadores manipulados antes de contactar backe
   assert.equal((await handlePublicationRequest(req,"close","../auth/login",config,deny)).status,400);
 });
 
+test("eliminar publicación exige CSRF, respeta permisos y confirma el aviso eliminado", async () => {
+  const noNetwork=()=>{throw new Error("no-network");};
+  const invalid=new Request(`${config.origin}/web-api/publicaciones/42`,{method:"DELETE",headers:{cookie}});
+  assert.equal((await handlePublicationRequest(invalid,"delete","42",config,noNetwork)).status,403);
+  const req=()=>new Request(`${config.origin}/web-api/publicaciones/42`,{method:"DELETE",headers:{cookie,Origin:config.origin,"X-Haycupo-CSRF":"1"}});
+  const ok=await handlePublicationRequest(req(),"delete","42",config,async(url,options)=>{
+    assert.equal(url,`${config.backend}/api/publicaciones/42`);
+    assert.equal(options.method,"DELETE");
+    return new Response(null,{status:204});
+  });
+  assert.deepEqual(await ok.json(),{id_publicacion:42});
+  for(const status of [401,403,404,409]){
+    const result=await handlePublicationRequest(req(),"delete","42",config,async()=>Response.json({}, {status}));
+    assert.equal(result.status,status);
+  }
+});
+
 test("cierre preserva capacidad y limpia sesión solo ante 401, no ante 403", async () => {
   const req=()=>new Request(`${config.origin}/web-api/publicaciones/42/cerrar`,{method:"PATCH",headers:{cookie,Origin:config.origin,"X-Haycupo-CSRF":"1"}});
   const ok=await handlePublicationRequest(req(),"close","42",config,async(url,options)=>{
