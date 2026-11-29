@@ -11,14 +11,15 @@ const headers = { cookie: "__Host-haycupo_session=fixture.claims.signature", ori
 const req = (method, body, changes = {}) => new Request(config.origin + "/web-api/postulaciones", { method, headers: { ...headers, ...changes }, ...(body ? { body: JSON.stringify(body) } : {}) });
 const row = { id_postulacion: 8, id_publicacion: 7, id_usuario: 2, estado: "Pendiente" };
 test("postular deriva identidad de cookie y usa ruta fija sin aceptar IDs de usuario", async () => {
-  const response = await handleApplications(req("POST", { publicacion: 7 }), config, async (url, options) => {
+  const response = await handleApplications(req("POST", { publicacion: 7, motivo_postulante: "Me interesa el arriendo." }), config, async (url, options) => {
     assert.equal(url, config.backend + "/api/publicaciones/7/postulaciones");
     assert.equal(options.headers.Authorization, "Bearer fixture.claims.signature");
-    assert.equal(options.body, undefined);
-    return Response.json({ ...row, access_token: "private" }, { status: 201 });
+    assert.deepEqual(JSON.parse(options.body), { motivo_postulante: "Me interesa el arriendo." });
+    return Response.json({ ...row, motivo_postulante: "Me interesa el arriendo.", access_token: "private" }, { status: 201 });
   });
   assert.equal(response.status, 201);
-  assert.deepEqual(await response.json(), row);
+  assert.deepEqual(await response.json(), { ...row, motivo_postulante: "Me interesa el arriendo." });
+  assert.equal((await handleApplications(req("POST", { publicacion: 7 }), config, () => { throw Error(); })).status, 422);
   assert.equal((await handleApplications(req("POST", { publicacion: 7, id_usuario: 9 }), config, () => { throw Error(); })).status, 422);
 });
 test("sin cookie, CSRF o ante consultas manipuladas no contacta backend", async () => {
@@ -171,6 +172,11 @@ test("E02 integrantes conserva cursor, permisos y errores sin datos privados", a
     return Response.json({items: [{...member, token: "secret"}], siguiente_cursor: null});
   });
   assert.deepEqual(await result.json(), {items:[member], siguiente_cursor:null});
+  for (const puede_retirar of [true, false]) {
+    const response = await handleRentalMembers(request, "12", config, async () =>
+      Response.json({ items: [member], siguiente_cursor: null, puede_retirar, token: "secret" }));
+    assert.deepEqual(await response.json(), { items: [member], siguiente_cursor: null, puede_retirar });
+  }
   for (const status of [401,403,404,503]) {
     assert.equal((await handleRentalMembers(request,"12",config,async()=>Response.json({detail:"secret"},{status}))).status,status);
   }

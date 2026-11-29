@@ -41,7 +41,7 @@ export default function LocationFields({ initialRegion, initialCommune }: { init
     <input name="id_region" type="hidden" value={selected ? region?.id_region ?? "" : initialRegion ?? region?.id_region ?? ""} />
     <input name="id_comuna" type="hidden" value={selected || initialCommune || ""} />
     <label>Región
-      <input value={region?.nombre ?? "La Araucanía"} readOnly />
+      <span aria-readonly="true" style={{ display: "block", padding: "11px 13px", minHeight: 42, border: "1px solid var(--line)", borderRadius: 12, background: "var(--soft)", color: "var(--foreground)" }}>{region?.nombre ?? "La Araucanía"}</span>
     </label>
     <label>Comuna de La Araucanía
       <select data-publication-commune required={!initialCommune} disabled={!region} value={selected || (initialRegion === region?.id_region ? initialCommune ?? "" : "")} onChange={event => setSelected(event.target.value)}>
@@ -61,10 +61,13 @@ export function CatalogLocationFilters({ regionId, communeId, onChange }: {
   onChange: (region: string, commune: string) => void;
 }) {
   const { region, communes, error, retryLoad } = useAraucaniaCatalog();
+  useEffect(() => {
+    if (region && regionId !== String(region.id_region)) onChange(String(region.id_region), "");
+  }, [region, regionId, onChange]);
   return <>
     <label>Región para buscar
-      <select value={regionId} disabled={!region} onChange={event => onChange(event.target.value, "")}>
-        <option value="">Todas las regiones</option>
+      <select value={region?.id_region ?? ""} disabled={!region} onChange={event => onChange(event.target.value, "")}>
+        {!region && <option value="">Cargando La Araucanía…</option>}
         {region && <option value={region.id_region}>{region.nombre}</option>}
       </select>
     </label>

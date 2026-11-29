@@ -726,22 +726,25 @@
                   "precio": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 999999999999,
+                    "maximum": 10000000,
                     "description": "Pesos enteros CLP; se valida antes de guardar."
                   },
                   "tipo": {
                     "type": "string",
                     "enum": [
-                      "Arrendador"
+                      "Arrendador",
+                      "Compartida"
                     ]
                   },
                   "categoria": {
                     "type": "string",
                     "enum": [
-                      "ofrezco"
+                      "ofrezco",
+                      "busco"
                     ],
                     "default": "ofrezco",
-                    "deprecated": true
+                    "deprecated": true,
+                    "description": "Intención del aviso: ofrezco para Arrendador, busco para Compartida."
                   },
                   "tipo_vivienda": {
                     "type": "string",
@@ -1216,22 +1219,25 @@
                   "precio": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 999999999999,
+                    "maximum": 10000000,
                     "description": "Pesos enteros CLP; se valida antes de guardar."
                   },
                   "tipo": {
                     "type": "string",
                     "enum": [
-                      "Arrendador"
+                      "Arrendador",
+                      "Compartida"
                     ]
                   },
                   "categoria": {
                     "type": "string",
                     "enum": [
-                      "ofrezco"
+                      "ofrezco",
+                      "busco"
                     ],
                     "default": "ofrezco",
-                    "deprecated": true
+                    "deprecated": true,
+                    "description": "Intención del aviso: ofrezco para Arrendador, busco para Compartida."
                   },
                   "tipo_vivienda": {
                     "type": "string",
@@ -1873,7 +1879,7 @@
           },
           "version_ocupacion": {
             "type": "integer",
-            "maximum": 9.223372036854776e+18,
+            "maximum": 9.223372036854776E+18,
             "minimum": 0.0,
             "title": "Version Ocupacion"
           }
@@ -1925,7 +1931,7 @@
           },
           "precio": {
             "type": "integer",
-            "maximum": 999999999999.0,
+            "maximum": 10000000.0,
             "minimum": 0.0,
             "title": "Precio"
           },
@@ -2137,7 +2143,7 @@
           },
           "precio": {
             "type": "integer",
-            "maximum": 999999999999.0,
+            "maximum": 10000000.0,
             "minimum": 0.0,
             "title": "Precio"
           },
@@ -2441,7 +2447,7 @@
           },
           "precio": {
             "type": "integer",
-            "maximum": 999999999999.0,
+            "maximum": 10000000.0,
             "minimum": 0.0,
             "title": "Precio"
           },
@@ -2782,7 +2788,7 @@
           },
           "precio": {
             "type": "integer",
-            "maximum": 999999999999.0,
+            "maximum": 10000000.0,
             "minimum": 0.0,
             "title": "Precio"
           },

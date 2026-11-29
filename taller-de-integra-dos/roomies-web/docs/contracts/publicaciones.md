@@ -9,7 +9,7 @@ El OpenAPI del proceso se publica en `/openapi.json`.
 
 | Método/ruta | Contrato |
 | --- | --- |
-| GET `/api/publicaciones` | Catálogo público, solo Arrendador disponible con ocupación confirmada. |
+| GET `/api/publicaciones` | Catálogo público de avisos disponibles: Arrendador/ofrezco con cupos y Compartida/busco para encontrar con quién compartir. |
 | GET `/api/publicaciones/{id}` | Detalle público con autor y reglas, también después del cierre. Con sesión incluye la última postulación propia. Solo al dueño le devuelve id_arriendo. |
 | GET `/api/publicaciones/{id}/detalle` | Detalle público. Incluye `id_propietario` como entero cuando el Bearer corresponde a una sesión activa con correo confirmado. |
 | GET `/api/publicaciones/mias` | JWT confirmado; solo publicaciones del actor, con filtro por estado e ID de arriendo si existe. |
@@ -26,7 +26,12 @@ Match adapta el envelope al arreglo anterior de hasta 100 resultados en
 `/conexiones/publicaciones/buscar`; ese alias no sustituye al catálogo paginado.
 Se conservan `id`, `cupos` e `imagen` como alias de transición, además de los
 campos canónicos `id_publicacion`, `cupos_totales` e `imagenes`.
-`tipo` identifica el origen (`Arrendador`); `tipo_vivienda` es
+`tipo` identifica el origen (`Arrendador` para ofrecer un espacio, `Compartida`
+para buscar con quién compartir); `categoria` debe corresponder a `ofrezco` y
+`busco`, respectivamente. Ambos tipos aparecen en el catálogo mientras estén
+disponibles. Postularse a un aviso Arrendador sigue el flujo de postulaciones;
+contactar a quien publica un aviso Compartida envía una solicitud de conexión.
+`tipo_vivienda` es
 `casa`, `departamento` o `habitacion`. El DTO incluye región y comuna con ID y
 nombre, autor público resumido y la fecha original. Las referencias geográficas
 de datos heredados y el autor sin perfil disponible pueden ser nulos.
@@ -57,12 +62,16 @@ remota y la garantía de admisión concurrente corresponden a C03/C04/F01.
 
 Campos obligatorios: `titulo`, `descripcion`, `precio`, `cupos_totales`, `tipo`,
 `tipo_vivienda`, `id_region` e `id_comuna`. `mascota` es opcional y por defecto vale `no`.
+La interfaz permite de 1 a 8 cupos. En `Compartida`, el precio corresponde a
+cada persona y el aviso representa una búsqueda; no concede cupos de un arriendo
+propio ni usa la aceptación de postulaciones de Arrendador.
 `reglas_arrendador` admite una lista JSON opcional de hasta 20 textos de 300 caracteres.
 Omitir las reglas en una edición las conserva. Cambiarlas cuando el aviso está Activa o Cerrada devuelve 409.
 La API deriva `ubicacion` del catálogo si el cliente omite el texto. Se siguen aceptando
 `ubicacion`, `categoria`, `permitir_comentarios` y `reglas` para clientes existentes. Precio CLP entero entre
-0 y 999999999999, tanto en BD `bigint` como en JSON. Fracciones y valores fuera
-del rango se rechazan antes de persistir. No se aceptan URLs de fotos nuevas.
+0 y 10000000, tanto en BD `bigint` como en JSON. Fracciones y valores fuera
+del rango se rechazan antes de persistir; al escribir, la interfaz ajusta el valor
+al máximo. No se aceptan URLs de fotos nuevas.
 
 Repetir el campo multipart `imagenes` para cada archivo. Al editar,
 `imagenes_conservar` es una lista JSON ordenada de IDs pertenecientes al aviso;
@@ -92,6 +101,8 @@ Aplicar como migrador, sobre una copia revisada de B03 y en este orden:
 3. `003_catalogo_cut.up.sql`: catálogo CUT nacional de
    [SUBDERE, versión 2018](https://www.subdere.gov.cl/sites/default/files/documentos/CUT_2018_v04.xls),
    con hash de fuente en el SQL: 16 regiones, 346 comunas y 32 de La Araucanía.
+4. `004_publication_price_limit.sql`: limita el precio a 10.000.000 CLP y aborta
+   con los IDs que superen el nuevo tope para permitir una corrección explícita.
 
 La primera migración aborta y muestra IDs con precios fraccionarios/fuera de rango;
 no redondea. Los avisos heredados conservan IDs, URLs y datos; ubicación y ocupación

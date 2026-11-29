@@ -50,14 +50,19 @@ export async function handleApplications(request: Request, config: WebAuthConfig
         chunks.push(item.value);
       }
       const value = JSON.parse(Buffer.concat(chunks).toString());
-      const allowed = request.method === "POST" ? ["publicacion","retiro"] : ["id", "estado", "motivo"];
+      const allowed = request.method === "POST" ? ["publicacion","retiro","motivo_postulante"] : ["id", "estado", "motivo"];
       if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).some(key => !allowed.includes(key))) throw new Error();
       const id = request.method === "POST" ? (value.publicacion ?? value.retiro) : value.id;
       if (!Number.isSafeInteger(id) || id < 1) throw new Error();
       if (request.method === "POST") {
-        if (Object.keys(value).length !== 1) throw new Error();
-        if (value.retiro !== undefined) { path = `/api/postulaciones/${id}/retiro`; target = id; }
-        else path = `/api/publicaciones/${id}/postulaciones`;
+        if (value.retiro !== undefined) {
+          if (Object.keys(value).length !== 1) throw new Error();
+          path = `/api/postulaciones/${id}/retiro`; target = id;
+        } else {
+          if (Object.keys(value).length !== 2 || typeof value.motivo_postulante !== "string" || !value.motivo_postulante.trim() || value.motivo_postulante.length > 1000) throw new Error();
+          path = `/api/publicaciones/${id}/postulaciones`;
+          body = { motivo_postulante: value.motivo_postulante.trim() };
+        }
       }
       else {
         if (!["Preseleccionada", "Aceptada", "Rechazada"].includes(value.estado) ||
@@ -87,7 +92,7 @@ export async function handleApplications(request: Request, config: WebAuthConfig
       if (row.incorporacion_pendiente !== undefined && typeof row.incorporacion_pendiente !== "boolean") throw new Error();
       if (row.estado === "Aceptada" && (!row.id_arriendo || row.incorporacion_pendiente !== false || response.status === 202)) throw new Error();
       if (row.incorporacion_pendiente === true && !row.operacion) throw new Error();
-      const result = Object.fromEntries(["id_postulacion", "id_publicacion", "id_usuario", "titulo", "estado", "motivo", "fecha_postulacion", "id_arriendo", "incorporacion_pendiente"].filter(key => key in row).map(key => [key, row[key]]));
+      const result = Object.fromEntries(["id_postulacion", "id_publicacion", "id_usuario", "titulo", "estado", "motivo", "motivo_postulante", "fecha_postulacion", "id_arriendo", "incorporacion_pendiente"].filter(key => key in row).map(key => [key, row[key]]));
       if (row.operacion !== undefined && row.operacion !== null) {
         if (typeof row.operacion !== "object" || Array.isArray(row.operacion)) throw new Error();
         const operation = row.operacion as Record<string, unknown>;

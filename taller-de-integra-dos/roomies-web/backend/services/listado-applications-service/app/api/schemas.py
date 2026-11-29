@@ -33,7 +33,7 @@ class Publication(BaseModel):
     tipo:Literal["Arrendador","Compartida"]
     tipo_vivienda:Literal["casa","departamento","habitacion"]
     descripcion:str
-    precio:int=Field(ge=0,le=999999999999)
+    precio:int=Field(ge=0,le=10000000)
     ubicacion:str
     estado:Literal["Disponible","Activa","Cerrada"]
     cupos_totales:int
@@ -101,9 +101,9 @@ MULTIPART={
             "titulo":{"type":"string","minLength":1,"maxLength":200},
             "descripcion":{"type":"string","minLength":1,"maxLength":5000},
             "ubicacion":{"type":"string","minLength":1,"maxLength":250,"deprecated":True,"description":"Texto de ubicación de clientes existentes. Si se omite se deriva del catálogo."},
-            "precio":{"type":"integer","minimum":0,"maximum":999999999999,"description":"Pesos enteros CLP; se valida antes de guardar."},
-            "tipo":{"type":"string","enum":["Arrendador"]},
-            "categoria":{"type":"string","enum":["ofrezco"],"default":"ofrezco","deprecated":True},
+            "precio":{"type":"integer","minimum":0,"maximum":10000000,"description":"Pesos enteros CLP (máximo $10.000.000); se valida antes de guardar."},
+            "tipo":{"type":"string","enum":["Arrendador","Compartida"]},
+            "categoria":{"type":"string","enum":["ofrezco","busco"],"description":"Intención del aviso: ofrezco para Arrendador, busco para Compartida."},
             "tipo_vivienda":{"type":"string","enum":["casa","departamento","habitacion"]},
             "mascota":{"type":"string","enum":["si","no"],"default":"no"},
             "cupos_totales":{"type":"integer","minimum":1,"maximum":2147483647},
@@ -116,3 +116,12 @@ MULTIPART={
         }
     }}}}
 }
+
+
+class OwnerPublication(Publication):
+    id_arriendo: int | None = None
+
+
+class OwnerPublicationPage(BaseModel):
+    items: list[OwnerPublication]
+    siguiente_cursor: str | None

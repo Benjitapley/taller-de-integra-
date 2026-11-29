@@ -12,22 +12,35 @@ from starlette.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from backend.service_runtime.reporting_security import verify_report_service
-from pydantic import BaseModel,ConfigDict,Field
+from pydantic import BaseModel,ConfigDict,Field,field_validator
 from app.application.service import Publications
 from app.application.admissions import Admissions
 from app.domain.publications import available
 from app.infrastructure.repository import PostgresPublications
 from app.infrastructure.clients import UnavailableOccupancy, HttpOwners
 from backend.service_runtime.security import access_token, actor, admin_actor, bearer, confirmed_actor
-from app.infrastructure.storage import SupabasePublicationImages, MAX_IMAGE_BYTES
+from app.infrastructure.storage import publication_image_storage, MAX_IMAGE_BYTES
 from app.api.schemas import Publication, PublicationDetail, PublicationSaved, PublicationPage, OwnedPublicationPage, Region, Commune, MULTIPART
 from backend.service_runtime.contracts import DependencyUnavailable
 
 router=APIRouter()
 
 
+class PostulationCreate(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    motivo_postulante:str=Field(strict=True,max_length=1000)
+
+    @field_validator("motivo_postulante")
+    @classmethod
+    def motive_required(cls,value):
+        value=value.strip()
+        if not value:
+            raise ValueError("El motivo es obligatorio.")
+        return value
+
+
 def service():
-    return Publications(PostgresPublications(),UnavailableOccupancy(),SupabasePublicationImages(),HttpOwners())
+    return Publications(PostgresPublications(),UnavailableOccupancy(),publication_image_storage(),HttpOwners())
 
 
 def owner_summaries(app, rows):
@@ -80,8 +93,8 @@ def catalog(consulta: str|None=Query(None,max_length=250),precio_min:Decimal|Non
     if consulta and "\x00" in consulta:
         raise HTTPException(422,"Consulta inválida.")
     for price in (precio_min, precio_max):
-        if price is not None and (not price.is_finite() or price != price.to_integral_value() or price > 999999999999):
-            raise HTTPException(422,"El precio debe ser un entero CLP entre 0 y 999999999999.")
+        if price is not None and (not price.is_finite() or price != price.to_integral_value() or price > 10000000):
+            raise HTTPException(422,"El precio debe ser un entero CLP entre 0 y 10000000.")
     filters={"consulta":consulta,"precio_min":precio_min,"precio_max":precio_max,"cupos_min":cupos_min or (int(personas) if personas else None),"cupos_disponibles":cupos_disponibles,"tipo_vivienda":tipo_vivienda or tipo,"mascota":mascota or mascotas,"categoria":categoria,"id_region":id_region,"id_comuna":id_comuna,"limite":limite,"cursor":cursor}
     page=app.list(filters)
     authors = owner_summaries(app, page["items"])
@@ -180,6 +193,7 @@ def slots(id:int,app=Depends(service)):
 
 
 class OccupancyUpdate(BaseModel):
+    finalizado:bool=Field(default=False,strict=True)
     model_config=ConfigDict(extra="forbid")
     ocupacion:int=Field(strict=True,ge=0,le=2147483647)
     version_ocupacion:int=Field(strict=True,ge=0,le=9223372036854775807)
@@ -211,7 +225,21 @@ def internal_service(x_roomies_service:str|None=Header(None)):
 
 @router.put("/internal/publicaciones/{id}/ocupacion",dependencies=[Depends(internal_service)])
 def occupancy_update(id:int,data:OccupancyUpdate,app=Depends(service)):
-    return dto(app.occupancy_update(id,data.ocupacion,data.version_ocupacion),app.occupancy)
+    return dto(app.occupancy_update(id,data.ocupacion,data.version_ocupacion,data.finalizado),app.occupancy)
+
+
+@router.get("/internal/convivencia/publicaciones/{id}",dependencies=[Depends(internal_service)])
+def publication_for_convivencia(id: int, app=Depends(service)):
+    row = app.repository.report_target(id)
+    if row is None:
+        raise HTTPException(404, "Publicación no encontrada.")
+    return row
+
+
+@router.put("/internal/convivencia/publicaciones/{id}/ocupacion",dependencies=[Depends(internal_service)])
+def expulsion_occupancy(id: int, data: ReservationProjection, app=Depends(service)):
+    app.occupancy_update(id, data.ocupacion, data.version_ocupacion, data.ocupacion == 0)
+    return {"actualizado": True}
 
 
 @router.post("/internal/publicaciones/{id}/reservas",dependencies=[Depends(internal_service)])
@@ -283,9 +311,14 @@ def close(id:int,identity=Depends(confirmed_actor),app=Depends(service)):
     return saved_dto(app, app.close(identity.user_id, id))
 
 
+@router.delete("/api/publicaciones/{id}",status_code=204)
+def delete(id:int,identity=Depends(confirmed_actor),app=Depends(service)):
+    app.delete(identity.user_id,id)
+
+
 @router.post("/api/publicaciones/{id}/postulaciones",status_code=201)
-def postulate(id:int,identity=Depends(confirmed_actor),app=Depends(service)):
-    return app.postulate(identity.user_id,id)
+def postulate(id:int,data:PostulationCreate,identity=Depends(confirmed_actor),app=Depends(service)):
+    return app.postulate(identity.user_id,id,data.motivo_postulante)
 
 
 @router.get("/api/postulaciones/mias")
@@ -333,3 +366,11 @@ def summary(_=Depends(admin_actor),app=Depends(service)):
 def admin_publications(limite:int=Query(20,ge=1,le=100),pagina:int=Query(1,ge=1,le=100000),_=Depends(admin_actor),app=Depends(service)):
     rows=app.repository.admin_list(limite,pagina)
     return {"items":[{k:v for k,v in dto(row,app.occupancy).items() if k in {"id","titulo","precio","ubicacion","estado","cupos_totales"}} for row in rows[:limite]],"pagina":pagina,"hay_mas":len(rows)>limite}
+
+
+@router.get("/internal/publicaciones/{id}/propietario",dependencies=[Depends(internal_service)])
+def departure_owner(id:int,app=Depends(service)):
+    row=app.repository.publication(id)
+    if row is None:
+        raise HTTPException(404,"Publicación no encontrada.")
+    return {"id_propietario":row["id_usuario"]}

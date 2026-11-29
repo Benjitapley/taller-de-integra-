@@ -19,7 +19,7 @@ from backend.service_runtime.http import configure
 from backend.service_runtime.security import confirmed_actor
 
 
-DATA = {"titulo": "Fotos persistidas", "descripcion": "Prueba sintética", "ubicacion": "Temuco", "precio": "999999999999",
+DATA = {"titulo": "Fotos persistidas", "descripcion": "Prueba sintética", "ubicacion": "Temuco", "precio": "10000000",
         "cupos_totales": "3", "tipo": "Arrendador", "categoria": "ofrezco", "tipo_vivienda": "habitacion",
         "mascota": "no", "id_region": "9", "id_comuna": "9101", "reglas": '["Sin humo"]'}
 

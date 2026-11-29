@@ -19,7 +19,7 @@ class RouteGuard:
             return await self.app(scope, receive, send)
         path = scope["path"]
         private = (path.startswith("/api/usuarios/me") or path.rstrip("/") in {"/usuarios/me", "/api/publicaciones/mias", "/api/mis-publicaciones"}
-                   or path.startswith("/api/arriendos/")
+                   or path.startswith("/api/arriendos/") or path.startswith("/api/tareas/")
                    or path.startswith("/api/conversaciones/") or path == "/api/conversaciones"
                    or path.startswith("/api/postulaciones/")
                    or (path.startswith("/api/publicaciones/") and path.endswith("/detalle"))
@@ -83,7 +83,7 @@ def create_app(settings: Settings | None = None, *, transport=None):
         allow_origins=list(config.cors_origins),
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-        allow_headers=["Authorization", "Content-Type"],
+        allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
         max_age=600,
     )
     return app

@@ -14,7 +14,7 @@ export default function PublicationChooser() {
       <div className={styles.typeGrid}>
         <PublicationTypeCard title="Publicar un arriendo" description="Soy arrendador y quiero ofrecer un espacio disponible." icon="home" onSelect={() => setKind("Arrendador")} />
       </div>
-      <p className={styles.publishInfo}>Completa los detalles, adjunta hasta cinco fotografías y revisa la vista previa antes de publicar.</p>
+      <p className={styles.publishInfo}>Completa los datos, agrega fotos si quieres y revisa el aviso antes de publicarlo.</p>
     </>}
     {kind && <PublicationForm key={kind} kind={kind} onBack={() => setKind(null)} />}
   </div>;

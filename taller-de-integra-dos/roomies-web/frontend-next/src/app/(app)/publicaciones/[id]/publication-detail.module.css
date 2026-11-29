@@ -1,0 +1,33 @@
+.page { display: grid; gap: 18px; }
+.back { color: var(--primary); font-weight: 700; text-decoration: none; }
+.back span { color: var(--muted); font-weight: 500; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 24px; align-items: start; }
+.details { overflow: hidden; padding: 0; }
+.hero, .heroPlaceholder { display: block; width: 100%; height: clamp(240px, 32vw, 360px); object-fit: cover; background: var(--soft); }
+.heroPlaceholder { display: grid; place-items: center; height: 220px; color: var(--primary); background: var(--soft); }
+.content { padding: 22px; }
+.badges { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 13px; }
+.badges span { padding: 5px 10px; border-radius: 999px; background: var(--soft); color: var(--primary); font-size: 12px; font-weight: 700; }
+.badges .available { background: #e2f8ed; color: #087844; }
+.badges .applied { background: var(--lavender); }
+.content h1 { margin: 0 0 8px; font-size: clamp(22px, 2vw, 28px); line-height: 1.25; }
+.price, .asidePrice { display: block; color: var(--primary); font-size: 24px; }
+.summary { display: flex; justify-content: space-between; gap: 12px; margin: 18px 0 22px; padding: 14px 16px; border-radius: 16px; background: var(--soft); color: var(--foreground); font-size: 13px; }
+.section { margin-top: 22px; }
+.section h2, .publisher h2 { margin: 0 0 9px; font-size: 16px; }
+.section p, .section li { color: var(--muted); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.publisher { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
+.publisher > div { display: flex; align-items: center; gap: 12px; }
+.publisher img, .avatar { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
+.avatar { display: grid; place-items: center; background: var(--lavender); color: var(--primary); font-weight: 800; }
+.publisher strong, .publisher small { display: block; }
+.publisher small { margin-top: 3px; color: var(--muted); }
+.report { display: inline-block; margin-top: 18px; color: var(--muted); font-size: 12px; }
+.action { position: sticky; top: 20px; display: grid; gap: 12px; }
+.action h2 { margin: 0; font-size: 16px; }
+.action p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.action .asidePrice { font-size: 24px; }
+.actionNote { padding-top: 2px; }
+.primaryAction { display: block; padding: 12px 16px; border-radius: 12px; background: var(--primary); color: white; font-weight: 750; text-align: center; text-decoration: none; }
+@media (max-width: 950px) { .layout { grid-template-columns: minmax(0, 1fr); } .action { position: static; } }
+@media (max-width: 600px) { .content { padding: 16px; } .summary { flex-direction: column; } }

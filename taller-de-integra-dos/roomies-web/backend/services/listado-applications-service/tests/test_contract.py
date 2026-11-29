@@ -87,7 +87,7 @@ def test_detalle_incluye_propietario_solo_con_sesion_autorizada(monkeypatch):
     identity.assert_not_called()
 
 
-@pytest.mark.parametrize("price",["0","999999999999"])
+@pytest.mark.parametrize("price",["0","10000000"])
 def test_precio_clp_ida_vuelta_exacta(repository,price):
     id=add(repository,precio=price)
     web,_=client(repository)
@@ -98,7 +98,7 @@ def test_precio_clp_ida_vuelta_exacta(repository,price):
     assert row["reglas"]==["Respetar descanso"]
 
 
-@pytest.mark.parametrize("price",["-1","0.1","999999999999.1","1000000000000","NaN","Infinity"])
+@pytest.mark.parametrize("price",["-1","0.1","999999999999.1","10000001","1000000000000","NaN","Infinity"])
 def test_precio_no_admite_fracciones_ni_fuera_de_rango(repository,price):
     with pytest.raises(RuleViolation): add(repository,precio=price)
     assert repository.count()==0
@@ -139,6 +139,24 @@ def test_mas_de_dos_paginas_fechas_empatadas_y_cuenta(repository,admin_connectio
     assert web.get("/api/publicaciones/mias",params={"limite":2,"cursor":first}).status_code==422
 
 
+@pytest.mark.parametrize("path", ["/api/publicaciones", "/api/publicaciones/mias"])
+def test_e06_catalogo_y_propias_tres_paginas_completas(repository, admin_connection, path):
+    ids = [add(repository) for _ in range(53)]
+    admin_connection.execute("UPDATE listado_applications.publicacion SET fecha_publicacion='2026-11-26T12:00:00Z'")
+    web, _ = client(repository)
+    seen, cursor, pages = [], None, 0
+    while True:
+        result = web.get(path, params={"limite": 20, **({"cursor": cursor} if cursor else {})})
+        assert result.status_code == 200, result.text
+        page = result.json()
+        seen.extend(row["id_publicacion"] for row in page["items"])
+        pages += 1
+        cursor = page["siguiente_cursor"]
+        if cursor is None:
+            break
+    assert pages == 3 and seen == sorted(ids, reverse=True) and len(set(seen)) == 53
+
+
 def test_filtro_cupos_exactos_con_confirmacion_retiro_y_cursor(repository):
     ids=[add(repository) for _ in range(6)]
     web,publications=client(repository)
@@ -172,7 +190,7 @@ def test_ocupacion_desconocida_no_inventa_cupos(repository,admin_connection):
 def test_edicion_preserva_fecha_y_cierre_fotos(repository):
     id=add(repository)
     before=repository.publication(id)["fecha_publicacion"]
-    repository.update(id,validate_publication({**DATA,"titulo":"Cambio","precio":"999999999999"}))
+    repository.update(id,validate_publication({**DATA,"titulo":"Cambio","precio":"10000000"}))
     assert repository.publication(id)["fecha_publicacion"]==before
     repository.close(id)
     assert repository.publication(id)["estado"]=="Cerrada"
@@ -274,8 +292,9 @@ def test_e01_crear_editar_cerrar_y_cancelar_postulaciones(repository):
     assert response.json()["fecha_publicacion"] == created["fecha_publicacion"]
     assert web.get(path).json()["reglas_arrendador"] == ["No fumar"]
 
-    pending = app.postulate(21, identifier)["id_postulacion"]
-    shortlisted = app.postulate(22, identifier)["id_postulacion"]
+    pending = app.postulate(21, identifier, "Me interesa el espacio.")["id_postulacion"]
+    shortlisted = app.postulate(22, identifier, "Busco un lugar tranquilo.")["id_postulacion"]
+    assert repository.application(pending)["motivo_postulante"] == "Me interesa el espacio."
     app.decide(1, shortlisted, "Preseleccionada")
     app.occupancy_update(identifier, 1, 1)
     assert web.put(path, files=fields).status_code == 409

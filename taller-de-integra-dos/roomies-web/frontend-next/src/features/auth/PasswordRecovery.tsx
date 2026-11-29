@@ -5,6 +5,7 @@ import Card from "@/components/ui/Card";
 import AuthField from "./AuthField";
 import SubmitButton from "./SubmitButton";
 import { submitAuth } from "./client";
+import styles from "./auth.module.css";
 
 export default function PasswordRecovery({ reset = false, initialError = "" }: { reset?: boolean; initialError?: string }) {
   const [email, setEmail] = useState("");
@@ -38,10 +39,10 @@ export default function PasswordRecovery({ reset = false, initialError = "" }: {
     if (result.ok && reset) { setPassword(""); setConfirmation(""); }
     if (result.status === 401 && reset) setValid(false);
   }
-  return <main style={{ maxWidth: 520, margin: "48px auto", padding: 24 }}><Card>
+  return <main className={styles.recoveryMain}><Card className={styles.recoveryCard}>
     <h1>{reset ? "Establecer contraseña nueva" : "Recuperar contraseña"}</h1>
     {checking ? <p role="status">Comprobando enlace…</p> : valid && !(success && reset) && <form onSubmit={submit}>
-      <fieldset disabled={pending} style={{ border: 0, display: "grid", gap: 16 }}>
+      <fieldset disabled={pending} className={styles.fields}>
         <legend>{reset ? "Tu contraseña nueva" : "Correo de tu cuenta"}</legend>
         {reset ? <>
           <AuthField label="Contraseña nueva" name="contrasena" type="password" autoComplete="new-password" required minLength={8} maxLength={128} value={password} onChange={e => setPassword(e.target.value)} />
