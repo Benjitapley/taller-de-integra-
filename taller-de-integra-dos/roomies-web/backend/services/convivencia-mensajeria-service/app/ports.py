@@ -46,6 +46,9 @@ class HttpIdentity:
 
 
 class HttpPublications:
+    def expulsion_occupancy(self, publication_id, projection):
+        self.request("PUT", f"/internal/convivencia/publicaciones/{publication_id}/ocupacion", None, projection)
+
     def request(self, method, path, key, payload=None):
         try:
             url = service_url("LISTADO_UPSTREAM_URL", docker_hosts=("listado", "listado-applications"))
@@ -91,3 +94,21 @@ class HttpPublications:
     def release(self, key, reservation):
         path = f"/internal/publicaciones/{reservation['id_publicacion']}/reservas/{reservation['id_reserva']}"
         self.request("DELETE", path, key)
+
+
+    def owner(self, publication_id):
+        value = self.request("GET", f"/internal/publicaciones/{publication_id}/propietario", None).json()
+        owner = value.get("id_propietario")
+        if type(owner) is not int or owner < 1:
+            raise unavailable()
+        return owner
+
+    def occupancy(self, payload):
+        self.request("PUT", f"/internal/publicaciones/{payload['id_publicacion']}/ocupacion", None,
+                     {k: payload[k] for k in ("ocupacion", "version_ocupacion", "finalizado")})
+
+    def owned_by(self, publication_id, user_id, token):
+        # user_id viene de confirmed_actor, nunca del payload del cliente.
+        # El DTO público puede omitir id_propietario; la API interna es la
+        # autoridad compartida con expel y autentica al servicio llamante.
+        return self.owner(publication_id) == user_id

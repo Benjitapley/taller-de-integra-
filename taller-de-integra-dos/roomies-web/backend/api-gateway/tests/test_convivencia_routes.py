@@ -23,11 +23,13 @@ def exercise(handler, method="GET", path="/", settings=None, **kwargs):
     return asyncio.run(scenario())
 
 
-@pytest.mark.parametrize("path", ["/api/arriendos/mio", "/api/arriendos/7"])
+@pytest.mark.parametrize("path", ["/api/arriendos/mio", "/api/arriendos/7", "/api/arriendos/7/integrantes?activos=true&cursor=next"])
 def test_arriendos_use_dedicated_upstream_and_forward_only_public_auth(path):
     def handler(request):
         assert request.url.host == "convivencia.test"
-        assert request.url.path == path
+        assert request.url.path == path.split("?", 1)[0]
+        if "?" in path:
+            assert request.url.query.decode() == path.split("?", 1)[1]
         assert request.headers["authorization"] == "Bearer synthetic"
         assert "x-roomies-service" not in request.headers
         return reply(200, content=b'{}', headers={"Content-Type": "application/json"})
@@ -42,6 +44,26 @@ def test_internal_and_noncanonical_arriendos_paths_are_not_routed(path):
     result = exercise(unexpected, path=path, settings=Settings(local_mode=True, convivencia_upstream="http://convivencia.test"))
     assert result.status_code == 404
     assert result.headers["cache-control"] == "no-store"
+
+
+def test_kubero_mode_exposes_e05_without_enabling_disposable_mode(monkeypatch):
+    monkeypatch.delenv("ROOMIES_LOCAL_MODE", raising=False)
+    monkeypatch.setenv("ROOMIES_RUNTIME_MODE", "kubero")
+    monkeypatch.setenv("CONVIVENCIA_UPSTREAM_URL", "https://roomies-convivencia-test.inf.uct.cl")
+
+    def handler(request):
+        assert request.url.host == "roomies-convivencia-test.inf.uct.cl"
+        assert request.url.path == "/api/arriendos/7/expulsiones"
+        assert request.headers["authorization"] == "Bearer synthetic"
+        return reply(200, content=b'{}', headers={"Content-Type": "application/json"})
+
+    config = Settings.from_env()
+    result = exercise(handler, method="POST", path="/api/arriendos/7/expulsiones", settings=config,
+                      headers={"Authorization": "Bearer synthetic"},
+                      json={"id_usuario": 2, "motivo": "Prueba", "confirmo": True})
+    assert result.status_code == 200
+    assert result.headers["cache-control"] == "no-store"
+    assert exercise(unexpected, path="/internal/incorporaciones", settings=config).status_code == 404
 
 
 def test_arriendos_are_read_only_and_disabled_without_configuration():
@@ -71,6 +93,7 @@ def test_arriendos_upstream_errors_also_disable_caching(status):
 
 
 @pytest.mark.parametrize("method,path,query", [
+    ("POST", "/api/arriendos/4/expulsiones", b""),
     ("GET", "/api/conversaciones", b""),
     ("GET", "/api/conversaciones/12", b""),
     ("GET", "/api/conversaciones/12/mensajes", b"limite=20&antes=abc"),
@@ -106,3 +129,47 @@ def test_mensajeria_conserva_denegacion_directa_de_convivencia():
     assert result.status_code == 403
     assert result.json() == {"detail": "No tienes acceso."}
     assert result.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize("method,path", [
+    ("GET", "/api/arriendos/4/tareas"),
+    ("POST", "/api/arriendos/4/tareas"),
+    ("GET", "/api/arriendos/4/integrantes"),
+    ("PATCH", "/api/tareas/17"),
+    ("PATCH", "/api/tareas/17/estado"),
+])
+def test_tareas_se_enrutan_al_mismo_servicio_y_conservan_403(method, path):
+    payload = b'{"estado":"Completada"}' if method == "PATCH" else b'{"titulo":"Aseo"}' if method == "POST" else b""
+
+    def handler(request):
+        assert request.url.host == "convivencia.test"
+        assert request.url.path == path
+        assert request.headers["authorization"] == "Bearer account-token"
+        assert "x-roomies-service" not in request.headers
+        assert request.content == payload
+        return reply(403, content=b'{"detail":"Sin acceso."}', headers={"Content-Type": "application/json"})
+
+    result = exercise(handler, method=method, path=path,
+                      settings=Settings(local_mode=True, convivencia_upstream="http://convivencia.test"),
+                      headers={"Authorization": "Bearer account-token", "X-Roomies-Service": "must-not-forward",
+                               **({"Content-Type": "application/json"} if payload else {})},
+                      content=payload if payload else None)
+    assert result.status_code == 403
+    assert result.json() == {"detail": "Sin acceso."}
+    assert result.headers["cache-control"] == "no-store"
+
+
+@pytest.mark.parametrize("method,path",[("POST","/api/arriendos/7/expulsiones"),("GET","/api/arriendos/7/integrantes"),("GET","/api/arriendos/7/tareas"),("POST","/api/arriendos/7/tareas"),("PATCH","/api/tareas/9"),("PATCH","/api/tareas/9/estado")])
+def test_e05_retiro_integrantes_y_tareas_en_gateway(method,path):
+    body=b'{"id_usuario":2,"motivo":"Incumplimiento","confirmo":true}'
+    def handler(request):
+        assert request.url.host == "convivencia.test"
+        assert request.url.path == path
+        assert request.method == method
+        assert request.headers["authorization"] == "Bearer synthetic"
+        assert "x-roomies-service" not in request.headers
+        if method != "GET": assert request.content == body
+        return reply(200,content=b'{}',headers={"Cache-Control":"public"})
+    response=exercise(handler,method=method,path=path,settings=Settings(local_mode=True,convivencia_upstream="http://convivencia.test"),headers={"Authorization":"Bearer synthetic","X-Roomies-Service":"ignored"},content=body if method!="GET" else None)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
