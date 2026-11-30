@@ -11,7 +11,7 @@ El estado `prepared-not-executed` del manifiesto describe las propuestas version
 | Repositorio | 000–062 | Base `9dc8f10`. Los cambios de esta entrega están pendientes de incorporación. El manifiesto fija las fuentes y sus huellas donde corresponde. | Propuestas y verificadores disponibles. | El manifiesto no es un registro de instalación. |
 | PostgreSQL 17.6 desechable principal | 000–062 | Evidencia de ejecución y verificadores registrada en SCRUM-101. Las fases ensayadas desde la base `9dc8f10` incluyen cambios locales. Huella del baseline estructural 053: `5f1cf80ae3299ec858ea5861cb3ce51d5a4e47c40ab03af2ada37001c95444a2`. | Migraciones instaladas y verificadas dentro del alcance ensayado. | En Match siguen pendientes el backfill histórico y la concurrencia dinámica. En Convivencia sigue pendiente la concurrencia de dos sesiones. |
 | PostgreSQL 17.6 desechable principal, ensayo de Reportes | 060–062 | SHA-256 de `tests/reportes-behavior.sql` ejecutado: `ca857118708cf4f88b2975f472b26bb802b1faeccbb544839ac37a63917341b9`. | Ensayo SQL de una sesión, código 0 y ROLLBACK. Verificadores 062 y 053 aprobados después. | Valida permisos y ejecución de SQL, incluido SKIP LOCKED en una sesión. Quedan pendientes la contención entre sesiones y la entrega HTTP de avisos. |
-| Kubero TEST | 000–062 y carga histórica | Sin revisión ni huellas de instalación acreditadas para SCRUM-101. | Instalación, carga histórica e integración pendientes de verificación. | La evidencia del desechable corresponde únicamente a ese entorno. |
+| Kubero TEST | 000–062 y carga histórica de Auth/Users y Listado/CUT | [Evidencia del apply, respaldo y huellas aprobadas](kubero-historical-runbook.md#resultado-en-kubero-test). | `CODIGO_APPLY=0`, 396 filas reconciliadas (362 CUT), verificador 062 y seis huellas aprobados. | Match histórico excluido. La integración HTTP, los workers y las pruebas de concurrencia quedan pendientes. |
 
 ## Preparación del primer ensayo Docker
 
@@ -147,11 +147,26 @@ Los scripts de concurrencia, inventario y limpieza de Convivencia forman parte d
 
 El ensayo de comportamiento fija `lc_messages = 'C'` antes de adoptar el runtime. Para un UPDATE de pertenencia activa exige el SQLSTATE de permiso y el diagnóstico completo de nueva fila rechazada por RLS en `pertenencia`. El caso `row_security=off` exige el diagnóstico distinto de consulta afectada por RLS, y verifica después que la configuración y la fila se conservaron. Los diagnósticos se basan en PostgreSQL 17.6 y se comprobaron en el ensayo funcional local.
 
-## Pendientes de cierre
+## Alcance cerrado y pendientes
 
-- 070: cerrar la matriz de ACL y RLS por objeto y probar con logins de ensayo. Después se podrán ensayar carga sintética y recuperación aislada. Origen autorizado, reconciliación de identidad y archivos, y corte en Kubero pertenecen a fases posteriores.
+La carga SQL histórica aprobada en Kubero TEST está completada dentro del alcance de 396 filas. El estado de las propuestas versionadas se conserva en el manifiesto y el [runbook](kubero-historical-runbook.md#resultado-en-kubero-test) registra la ejecución por entorno.
+
+- Integración en Kubero TEST: verificar conexión y permisos de los servicios, flujos HTTP y entrega de avisos antes de activar tráfico o workers.
+- Match histórico: acreditar la zona horaria de las tres conexiones antes de autorizar su carga y la generación del par aceptado. `UTC_PROVISIONAL` solo se usó en el ensayo local.
+- Concurrencia: completar las pruebas dinámicas de dos sesiones de Match y Convivencia.
+- Imágenes: recuperar o conciliar las cinco referencias históricas y determinar el tratamiento de `Prepared` antes de habilitar recuperación o limpieza.
 
 Véase [estado de Kubero y coordinación de tickets](../../docs/deployment/kubero.md).
+
+## Arranque seguro de Listado en Kubero TEST
+
+El [procedimiento de integración de solo lectura](kubero-test-read-only.md) cubre Gateway, acceso directo a servicios, roles SQL, pruebas y rollback.
+
+Configurar `ROOMIES_LISTADO_WORKERS_ENABLED=0` antes de iniciar Listado contra datos migrados. Ausente o con cualquier valor distinto de `1`, el proceso omite los trabajos de outbox, recuperación de admisiones y recuperación y limpieza de imágenes. Los POST y PUT de publicaciones responden `503` mientras el modo esté desactivado. Ambos pasan por el manejo de imágenes, que puede reanudar una operación `Prepared` o intentar limpieza en la propia solicitud. Las consultas siguen disponibles.
+
+Configurar `ROOMIES_IMAGE_DIR` únicamente con el punto de montaje autorizado y existente al arranque. Una imagen histórica ausente devuelve `404`. La referencia SQL se conserva y el servicio no genera un sustituto. La ruta del Gateway hacia ese montaje se comprueba por separado antes de habilitar tráfico de imágenes.
+
+Usar `ROOMIES_LISTADO_WORKERS_ENABLED=1` solo cuando se haya conciliado `Prepared`, verificado el inventario de archivos y sus referencias, confirmado los destinos de Storage y avisos, y acordado el tratamiento de colas pendientes. Un cambio de configuración requiere reiniciar o desplegar Listado en la ventana aprobada. Si se integra esta revisión en otros entornos, los workers y las altas y ediciones también necesitan el valor explícito `1`.
 
 ## Reportes 060–062
 
