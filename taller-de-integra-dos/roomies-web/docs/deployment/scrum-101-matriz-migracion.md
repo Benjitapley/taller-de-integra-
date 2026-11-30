@@ -1,6 +1,20 @@
 # SCRUM-101 · Matriz de migración a PostgreSQL Kubero TEST
 
-Planificación sobre `136986e`, rama `SCRUM-101-migracion-postgresql-kubero`. Destino propuesto para el ensayo: PostgreSQL 17.6 con `private-v1`. Estado de las fases: pendientes de ejecución.
+La planificación de esta matriz partió de `136986e`. El estado de ejecución de PostgreSQL 17.6 con `private-v1` se registra a continuación. Las tablas de mapeo conservan el diseño histórico de la migración.
+
+## Cierre frente a S3R-B03
+
+Referencia oficial identificada por el responsable: Backlog Roomies Sprint 3 v1.4, página 17. El PDF no está disponible en el worktree. El contraste local se basa en D08/D09 del contrato versionado y en la asignación de S3R-B03 en la documentación de Kubero.
+
+| Control | Resultado y disposición |
+|---|---|
+| PostgreSQL de negocio en Kubero y preservación de datos e identidades | Instalación 000–062 en TEST, `apply` código 0, 396 filas (362 CUT), verificador 062 y seis huellas aprobados. Supabase Auth permanece separado. |
+| Inventario, respaldo y comparación | 411 filas inventariadas tras restaurar el origen. La transformación aprobada compara proyecciones, con fusiones y exclusiones; el total de origen y el de destino miden conjuntos distintos. Respaldo previo de TEST restaurado en PostgreSQL 17.6 aislado, con checkpoint y ACL comprobados. |
+| Histórico de Match | Tres conexiones y su par derivado siguen fuera de TEST. Falta acreditar la zona o aprobar con el responsable su exclusión formal y seguimiento. |
+| Archivos y operaciones en vuelo | Cinco referencias SQL conservadas sin recuperar sus archivos. `Prepared` se preservó; el objeto planeado sigue pendiente de conciliación. Falta evidencia de recuperación o decisión formal sobre su disposición. |
+| Integración y concurrencia | El despliegue y las pruebas HTTP de servicios pertenecen a SCRUM-102. Los ensayos dinámicos de dos sesiones de Match y Convivencia siguen pendientes; confirmar si la aceptación oficial los exige para este cierre. |
+
+Véase el [resultado y las evidencias del runbook](../../migration-proposals/SCRUM-101/kubero-historical-runbook.md#resultado-en-kubero-test). Los criterios y decisiones de las secciones siguientes documentan el plan original.
 
 ## Evidencia y convenciones
 

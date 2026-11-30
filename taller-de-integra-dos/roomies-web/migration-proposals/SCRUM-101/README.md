@@ -8,7 +8,7 @@ El estado `prepared-not-executed` del manifiesto describe las propuestas version
 
 | Entorno | Fases | Revisión o huellas | Resultado | Alcance y limitaciones |
 |---|---|---|---|---|
-| Repositorio | 000–062 | Base `9dc8f10`. Los cambios de esta entrega están pendientes de incorporación. El manifiesto fija las fuentes y sus huellas donde corresponde. | Propuestas y verificadores disponibles. | El manifiesto no es un registro de instalación. |
+| Repositorio | 000–062 | Entrega técnica y evidencia de ejecución publicadas en `9bf70d9`. El manifiesto fija las fuentes y sus huellas donde corresponde. | Propuestas y verificadores disponibles. | El manifiesto no es un registro de instalación. |
 | PostgreSQL 17.6 desechable principal | 000–062 | Evidencia de ejecución y verificadores registrada en SCRUM-101. Las fases ensayadas desde la base `9dc8f10` incluyen cambios locales. Huella del baseline estructural 053: `5f1cf80ae3299ec858ea5861cb3ce51d5a4e47c40ab03af2ada37001c95444a2`. | Migraciones instaladas y verificadas dentro del alcance ensayado. | En Match siguen pendientes el backfill histórico y la concurrencia dinámica. En Convivencia sigue pendiente la concurrencia de dos sesiones. |
 | PostgreSQL 17.6 desechable principal, ensayo de Reportes | 060–062 | SHA-256 de `tests/reportes-behavior.sql` ejecutado: `ca857118708cf4f88b2975f472b26bb802b1faeccbb544839ac37a63917341b9`. | Ensayo SQL de una sesión, código 0 y ROLLBACK. Verificadores 062 y 053 aprobados después. | Valida permisos y ejecución de SQL, incluido SKIP LOCKED en una sesión. Quedan pendientes la contención entre sesiones y la entrega HTTP de avisos. |
 | Kubero TEST | 000–062 y carga histórica de Auth/Users y Listado/CUT | [Evidencia del apply, respaldo y huellas aprobadas](kubero-historical-runbook.md#resultado-en-kubero-test). | `CODIGO_APPLY=0`, 396 filas reconciliadas (362 CUT), verificador 062 y seis huellas aprobados. | Match histórico excluido. La integración HTTP, los workers y las pruebas de concurrencia quedan pendientes. |
@@ -150,6 +150,8 @@ El ensayo de comportamiento fija `lc_messages = 'C'` antes de adoptar el runtime
 ## Alcance cerrado y pendientes
 
 La carga SQL histórica aprobada en Kubero TEST está completada dentro del alcance de 396 filas. El estado de las propuestas versionadas se conserva en el manifiesto y el [runbook](kubero-historical-runbook.md#resultado-en-kubero-test) registra la ejecución por entorno.
+
+La referencia oficial indicada para el cierre integral es S3R-B03 (Backlog Roomies Sprint 3 v1.4, p. 17). La [matriz de cierre](../../docs/deployment/scrum-101-matriz-migracion.md#cierre-frente-a-s3r-b03) distingue los controles verificados de las exclusiones pendientes de aprobación formal. Las cuatro pruebas de transporte GPG pasaron con datos sintéticos en Docker Linux local, sin red.
 
 - Integración en Kubero TEST: verificar conexión y permisos de los servicios, flujos HTTP y entrega de avisos antes de activar tráfico o workers.
 - Match histórico: acreditar la zona horaria de las tres conexiones antes de autorizar su carga y la generación del par aceptado. `UTC_PROVISIONAL` solo se usó en el ensayo local.
