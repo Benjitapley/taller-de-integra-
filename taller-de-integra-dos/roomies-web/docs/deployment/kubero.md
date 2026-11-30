@@ -83,11 +83,14 @@ El inventario corresponde al pipeline `roomies`, etapa `test`, con evidencia dis
 
 | Componente | Destino o acceso | Estado y evidencia |
 |---|---|---|
-| Gateway | Ingreso HTTPS público de `roomies-gateway-test`. | **Desplegado.** El equipo comprobó `/health`, incluida la respuesta desde un PC de Temuco. SCRUM-102 registró la etiqueta configurada `sha-1267d9e` y comprobó el despacho, el bloqueo de rutas y el acceso privado a Match hasta su control de autenticación. Quedan pendientes el `imageID` efectivo y la conectividad con los demás upstreams privados. |
+| Gateway | Ingreso HTTPS público de `roomies-gateway-test`. | **Desplegado.** El equipo comprobó `/health`, incluida la respuesta desde un PC de Temuco. SCRUM-102 registró la etiqueta configurada `sha-1267d9e`, el bloqueo de rutas internas y el rechazo sin sesión por HTTPS público en rutas de los cinco servicios. Queda pendiente el `imageID` efectivo. |
 | Match/Conexión | `roomies-match-test` en Kubero. Conexión interna al servicio PostgreSQL por TCP `5432`. | **Desplegado.** Imagen `sha-72e4bd6`. El equipo comprobó la conexión SQL con el rol limitado y la excepción TEST. El ayudante informó que Match seguía funcionando tras el reinicio. El recorrido HTTP de negocio queda pendiente. |
-| PostgreSQL | PostgreSQL 17.6 en `roomies-db-test2`, con DNS interno `roomies-db-test2-postgres`. | **Desplegado.** El equipo comprobó acceso SQL y restauración de un dato de ensayo. El ayudante confirmó el volumen persistente de 8 GiB y la conservación del dato tras reinicio. El complemento carece actualmente de TLS según su informe. |
-| Auth/Users, Listado/Applications y Convivencia/Mensajería | Servicios privados previstos en la topología A. | **Planificados.** Sin despliegue acreditado en TEST. Su puesta en marcha y validación por servicio corresponden a SCRUM-102. |
-| Reputación/Historial/Reportes | Servicio privado previsto por el contrato. | **Planificado en TEST.** La base `b68c641` contiene un servicio FastAPI de Reportes con imagen propia. Su despliegue y el alcance completo de este dominio quedan por verificar. |
+| PostgreSQL | PostgreSQL 17.6 en `roomies-db-test2`, con DNS interno `roomies-db-test2-postgres`. | **Desplegado.** El equipo comprobó acceso SQL y restauración de un dato de ensayo. El ayudante confirmó el volumen persistente de 8 GiB y la conservación del dato tras reinicio. El complemento carece de TLS según su informe. Destino del ensayo de Match con la excepción TEST. |
+| PostgreSQL histórico de SCRUM-101 | PostgreSQL 17.6 en `roomies-pg-tls-test-kuberoapp:80`, base `roomies_scrum101_test`, con TLS. | **Migrado y verificado.** Se reconciliaron 396 filas. Sigue pendiente comprobar si algún servicio de SCRUM-102 usa esta base y con qué rol. [Evidencia de la carga](../../migration-proposals/SCRUM-101/kubero-historical-runbook.md#resultado-en-kubero-test). |
+| Auth/Users | Service privado de `roomies-auth-users-test`. | **Desplegado con la imagen existente de Benja.** SCRUM-102 comprobó conectividad privada y enrutamiento desde el Gateway local hasta el rechazo sin sesión. |
+| Listado/Applications | Service privado de `roomies-listado-test`. | **Observado en TEST.** Salud directa y rechazo sin sesión directo y vía Gateway local. |
+| Convivencia/Mensajería | Service privado de `roomies-convivencia-test`. | **Observado en TEST.** Salud directa y rechazo sin sesión directo y vía Gateway local. |
+| Reportes | Service privado de `roomies-reportes-test`. | **Observado en TEST.** Salud directa y rechazo sin sesión directo y vía Gateway local. |
 | Supabase Auth, Next.js y Expo | Supabase Auth como proveedor externo de identidad. Next.js y Expo como clientes del Gateway HTTPS. | **Integración prevista.** Sigue pendiente la prueba del recorrido integrado de identidad y negocio en TEST. |
 
 ### Responsabilidades operativas por etapa
@@ -158,7 +161,7 @@ Listado, Match, Convivencia y Reportes usan `database_url()` en sus repositorios
 
 **Red y código de integración.** Configurar `AUTH_USERS_UPSTREAM_URL`, `LISTADO_UPSTREAM_URL`, `MATCH_UPSTREAM_URL` y `CONVIVENCIA_UPSTREAM_URL` donde corresponda. Proveer `ROOMIES_INTERNAL_TOKEN` a los emisores y receptores de llamadas que lo requieren. El Gateway refleja el origen en el preflight de las rutas locales. Acordar los orígenes permitidos para el ingreso público antes de habilitar el recorrido. Para Next.js fijar `FASTAPI_ORIGIN`, `WEB_AUTH_FASTAPI_ORIGIN`, `WEB_AUTH_ORIGIN`, `WEB_AUTH_ENABLED`, `WEB_AUTH_PROVIDER`, `WEB_SUPABASE_ORIGIN` y `WEB_SUPABASE_PUBLISHABLE_KEY` según el entorno web. Expo debe usar el Gateway HTTPS y el mismo proyecto de identidad.
 
-La preparación SQL no habilita el recorrido integrado. El Gateway y el arranque de Auth/Users seleccionan sus rutas por modo y todavía necesitan reconocer `kubero`. En `b68c641`, Match admite los alias `listado` y `listado-applications`. El Gateway ya registra `GET /api/arriendos/mio` y `GET /api/arriendos/{id}` en su tabla de rutas. El validador HTTP compartido admite `CONVIVENCIA_UPSTREAM_URL` como origen HTTPS en modo `supabase`. La integración de estas rutas y la conectividad entre los procesos en Kubero siguen pendientes de verificación. Coordinar la provisión de roles y esquemas con la migración de SCRUM-101. Coordinar las rutas, el despliegue y las pruebas del recorrido F01 con SCRUM-102 y los responsables de cada servicio. El bootstrap local no provee Convivencia. Para imágenes en Auth/Users y Listado, definir la persistencia de `ROOMIES_IMAGE_DIR` y comprobar los permisos de escritura del contenedor.
+La preparación SQL no habilita el recorrido integrado. El código integrado del Gateway y de Auth/Users reconoce `kubero`. El Gateway habilita las rutas de negocio y desactiva `/docs` y `/openapi.json` en ese modo. Auth/Users activa el contrato compartido y programa el worker de limpieza en su arranque normal. Queda por confirmar la revisión y configuración efectivas en TEST y explicar la discrepancia de OpenAPI público registrada más abajo. En `b68c641`, Match admite los alias `listado` y `listado-applications`. El Gateway ya registra `GET /api/arriendos/mio` y `GET /api/arriendos/{id}` en su tabla de rutas. El validador HTTP compartido admite `CONVIVENCIA_UPSTREAM_URL` como origen HTTPS en modo `supabase`. Las sondas de conectividad y rechazo sin sesión se registran más abajo. Queda pendiente verificar los recorridos autenticados, el destino SQL y los permisos efectivos de cada servicio. Coordinar las rutas, el despliegue y las pruebas del recorrido F01 con SCRUM-102 y los responsables de cada servicio. El bootstrap local no provee Convivencia. Para imágenes en Auth/Users y Listado, definir la persistencia de `ROOMIES_IMAGE_DIR` y comprobar los permisos de escritura del contenedor.
 
 ## Matriz de validación en Kubero
 
@@ -235,6 +238,12 @@ Las fuentes disponibles son el [anexo técnico de SCRUM-99, §15 y §21](../SCRU
 | `GET /docs` y `GET /openapi.json` | `404` en ambas | Los endpoints de documentación quedaron inaccesibles. |
 | `GET /internal/v1/identidad` | `404` | La ruta privada de identidad quedó inaccesible desde el Gateway. |
 
+#### Discrepancia pendiente · OpenAPI público del Gateway · 29 de noviembre de 2026
+
+El equipo observó por el ingreso HTTPS público `401` en `GET /conexiones/aceptadas`, `200` en `GET /docs` y `GET /openapi.json`, y `404` con `{"detail":"Ruta no disponible."}` en `GET /internal/v1/identidad`. La consulta de solo lectura al esquema confirmó OpenAPI `3.1.0`, título `FastAPI`, versión `0.1.0` y las rutas `/health` (GET), `/usuarios/me` (GET/PATCH) y `/{path}` (GET/PUT/POST/DELETE/OPTIONS/PATCH).
+
+La ruta genérica es compatible con el despachador de negocio anterior a `b74e7ed` en modo local o `supabase`, y con el Gateway actual en esas mismas configuraciones. El esquema no permite identificar la revisión. En el código de SCRUM-102, `ROOMIES_RUNTIME_MODE=kubero` habilita el despacho y deshabilita ambos endpoints de documentación, incluso con `ROOMIES_LOCAL_MODE=1`. El `200` público posterior difiere del `404` histórico de la tabla anterior. Queda pendiente confirmar el `imageID` y la revisión OCI de cada réplica, el comando efectivo, el backend del ingreso y los valores efectivos de esas dos variables. Registrar solo esos campos, sin exportar el entorno completo.
+
 #### Integración Gateway → Match · 24 de noviembre de 2026
 
 El equipo observó el Gateway y `roomies-match-test` en el namespace `roomies-test`. Desde la consola del Gateway, `GET http://roomies-match-test-kuberoapp:80/health` devolvió HTTP `200` y `{"status":"ok"}`, lo que confirma el acceso al Service privado de Match por el puerto `80`.
@@ -244,6 +253,61 @@ El equipo observó el Gateway y `roomies-match-test` en el namespace `roomies-te
 | Antes de configurar el upstream de Match | `GET https://roomies-gateway-test.inf.uct.cl/conexiones/aceptadas` | HTTP `503`, `{"detail":"Servicio no configurado."}`. |
 | Con `MATCH_UPSTREAM_URL=http://roomies-match-test-kuberoapp:80` y `ROOMIES_RUNTIME_MODE=kubero` | La misma petición | HTTP `401`, `{"detail":"Se requiere sesión válida."}`, a las 23:56:22 GMT del 24 de noviembre de 2026. |
 
-El cambio de respuesta acredita el recorrido por HTTPS desde el cliente hasta el Gateway y, a través del Service privado, hasta el control de autenticación de Match. Siguen pendientes el flujo autenticado y las operaciones de negocio con datos de PostgreSQL.
+El cambio de `503` a `401` tras configurar el upstream es consistente con el enrutamiento por el Gateway hasta el control de autenticación de Match. Siguen pendientes el flujo autenticado, las operaciones de negocio con PostgreSQL y su persistencia.
 
-**Pendiente.** Confirmar el `imageID` efectivo del contenedor y cotejarlo con el digest publicado en GHCR. Verificar los demás upstreams privados y su conectividad desde el Gateway. Coordinar con SCRUM-101 la provisión y verificación de esquemas y permisos de negocio, y con SCRUM-103 la autenticación y los reintentos entre servicios. El despliegue de los demás servicios de dominio y los recorridos autenticados completos requieren evidencia independiente.
+#### Integración Gateway → Auth/Users en Kubero TEST
+
+El equipo ejecutó las tres sondas desde la consola de `roomies-gateway-test`. Auth/Users siguió ejecutando la imagen existente de Benja, `ghcr.io/benjitapley/roomies-auth-users:sha-eca88225c21a78a91fef150f5dda767bdf61c0bd`, sin reemplazarla por la candidata `sha-83a4923`.
+
+| Sonda | Resultado observado | Alcance |
+|---|---|---|
+| `GET http://roomies-auth-users-test-kuberoapp:80/health` | HTTP `200`, `{"status":"ok"}` | Conectividad directa desde el contenedor del Gateway al Service privado de Auth/Users. |
+| `GET http://roomies-auth-users-test-kuberoapp:80/api/usuarios/me` | HTTP `401`, `{"detail":"Se requiere sesión válida."}` | La ruta canónica del Service privado rechaza la solicitud sin sesión. |
+| `GET http://127.0.0.1:8000/api/usuarios/me` | HTTP `401`, `{"detail":"Se requiere sesión válida."}` | El proceso local del Gateway devuelve el mismo rechazo observado en el Service privado. |
+
+La coincidencia de las respuestas `401` es consistente con el enrutamiento del Gateway hacia Auth/Users hasta el rechazo sin sesión. La comprobación por HTTPS público se registra abajo. Quedan pendientes una operación autenticada con PostgreSQL y Supabase Auth y la comprobación de persistencia de negocio.
+
+#### Integración Gateway → Listado, Convivencia y Reportes en Kubero TEST
+
+Desde la consola de `roomies-gateway-test`, el equipo probó las aplicaciones existentes en Kubero TEST. Para cada servicio hizo un `GET` directo de salud, un `GET` directo sin sesión a la ruta protegida y el mismo `GET` sin sesión por el Gateway local (`http://127.0.0.1:8000`). La revisión efectiva de las tres aplicaciones queda por confirmar. Las imágenes locales `sha-83a4923` se documentan por separado.
+
+| Servicio y origen privado | `GET /health` directo | Ruta protegida sin sesión | Resultado directo y vía Gateway local |
+|---|---|---|---|
+| Listado · `http://roomies-listado-test-kuberoapp:80` | HTTP `200`, `{"status":"ok"}` | `GET /api/publicaciones/mias` | HTTP `401` en ambas sondas, `{"detail":"Se requiere sesión válida."}` |
+| Convivencia · `http://roomies-convivencia-test-kuberoapp:80` | HTTP `200`, `{"status":"ok","scope":"incorporacion-mensajeria-v1"}` | `GET /api/arriendos/mio` | HTTP `401` en ambas sondas, `{"detail":"Se requiere sesión válida.","code":"UNAUTHENTICATED"}` |
+| Reportes · `http://roomies-reportes-test-kuberoapp:80` | HTTP `200`, `{"status":"ok"}` | `GET /api/reportes/mios` | HTTP `401` en ambas sondas, `{"codigo":"NO_AUTENTICADO","mensaje":"Se requiere sesión válida."}` |
+
+Las respuestas directas confirman la conectividad privada desde el contenedor del Gateway. La coincidencia de estado y cuerpo en cada par de sondas protegidas es consistente con el enrutamiento del Gateway hasta el control de autenticación del servicio.
+
+#### Sondas HTTPS públicas sin sesión · 29 de noviembre de 2026
+
+El equipo ejecutó cuatro peticiones `GET` sin sesión contra [el ingreso HTTPS de roomies-gateway-test](https://roomies-gateway-test.inf.uct.cl). Respondieron las aplicaciones existentes en Kubero TEST. Los builds y smoke locales de SCRUM-102 con etiqueta `sha-83a4923` se documentan por separado.
+
+| Ruta | Resultado observado | HSTS | `Cache-Control` |
+|---|---|---|---|
+| `/api/usuarios/me` | HTTP `401`, `{"detail":"Se requiere sesión válida."}` | Presente | `no-store` |
+| `/api/publicaciones/mias` | HTTP `401`, `{"detail":"Se requiere sesión válida."}` | Presente | `no-store` |
+| `/api/arriendos/mio` | HTTP `401`, `{"detail":"Se requiere sesión válida.","code":"UNAUTHENTICATED"}` | Presente | `no-store` |
+| `/api/reportes/mios` | HTTP `401`, `{"codigo":"NO_AUTENTICADO","mensaje":"Se requiere sesión válida."}` | Presente | Ausente |
+
+Las sondas acreditan acceso HTTPS y respuesta de las rutas protegidas sin sesión. Los estados y cuerpos son compatibles con el enrutamiento del Gateway observado en las sondas privadas. Quedan pendientes las operaciones autenticadas y la persistencia de negocio.
+
+#### Auth/Users · Build y smoke Docker locales
+
+Se construyó `roomies-auth-users:sha-83a4923` para `linux/amd64`, con revisión OCI `83a4923f4dd7da5ddee022d8d05ad93e37db616c` e ID local `sha256:d7308cee212460f0ff8bd9318eafb4e957ac83c40b4f582afd2fcf5c9538250c`. El smoke usó `ROOMIES_RUNTIME_MODE=kubero` y `--network none`, sin DSN ni credenciales de Auth o Storage. Por loopback interno, `GET /health` devolvió HTTP `200` con `{"status":"ok"}` y `GET /api/usuarios/me` sin sesión devolvió HTTP `401` con `Cache-Control: no-store`. Se comprobaron la escucha en `0.0.0.0:8000`, el UID/GID efectivo `10001:10001` y `pip check`. El contenedor temporal se retiró y pasaron las 17 pruebas aisladas seleccionadas.
+
+El arranque normal en `kubero` crea el worker de limpieza de fotos. Sin configuración de Storage, el intento falla durante la validación local, antes de consultar la cola SQL o llamar a Storage. Con DSN y Storage habilitados, el worker puede modificar la cola y eliminar objetos. Para un nuevo smoke que deba impedir el arranque de workers, ejecutar Uvicorn con `--lifespan off` y registrar ese alcance. La candidata `sha-83a4923` sigue local. Su publicación y despliegue en Kubero TEST quedan pendientes, al igual que el flujo autenticado. Las sondas en TEST se hicieron con la imagen existente.
+
+#### Listado, Convivencia y Reportes · Build y smoke Docker locales
+
+Las tres imágenes se construyeron para `linux/amd64` con revisión OCI `83a4923f4dd7da5ddee022d8d05ad93e37db616c`. Los smoke tests se ejecutaron en modo `kubero`, por loopback interno, con `--network none`, `--pull never` y Uvicorn con `--lifespan off`. En cada contenedor se verificaron el UID/GID efectivo `10001:10001`, la escucha en `0.0.0.0:8000` y la eliminación del contenedor temporal.
+
+| Imagen local | ID local | Salud | Ruta protegida sin sesión |
+|---|---|---|---|
+| `roomies-listado-applications:sha-83a4923` | `sha256:97e2f20a5d4b65564d74ffdecb92b051f43842899073d1fa75d8e89e1dbbc882` | `GET /health` → `200` | `GET /api/publicaciones/mias` → `401` |
+| `roomies-convivencia-mensajeria:sha-83a4923` | `sha256:0acb17f7bb465fe39c5a8046e2494f423371860ed8ffb0a780ec313147f5ef28` | `GET /health` → `200` | `GET /api/arriendos/mio` → `401` |
+| `roomies-reportes:sha-83a4923` | `sha256:c95dff04c876e6272a3bcc1136d7012fce08a45c6722d551c80bbb51566c5fdf` | `GET /health` → `200` | `GET /api/reportes/mios` → `401` |
+
+En la validación aislada previa se aprobaron 44 pruebas con dobles, 41 de Convivencia y 3 de Reportes, con conexiones externas y PostgreSQL bloqueados. Los smoke Docker se limitaron al arranque, la escucha y el rechazo sin sesión. Los workers quedaron apagados y la validación SQL y las operaciones autenticadas quedan pendientes. Las tres imágenes siguen locales, pendientes de publicación en GHCR y despliegue en Kubero TEST.
+
+**Pendiente.** Confirmar los `imageID` efectivos y cotejarlos con los digests publicados en GHCR. Verificar la base y el rol efectivos de cada servicio de SCRUM-102 y sus permisos de negocio. Coordinar con SCRUM-103 la autenticación y los reintentos entre servicios. Los recorridos autenticados y la persistencia duradera por dominio requieren evidencia independiente.
