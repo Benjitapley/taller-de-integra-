@@ -35,12 +35,12 @@ export function validarFormularioPublicacion(valores: FormularioPublicacionValor
     errores.titulo = `El título puede tener hasta ${MAX_CARACTERES_TITULO} caracteres.`;
   }
 
-  // Contrato: CLP entero de 0 a 999.999.999.999 (el 0 es válido).
+  // Contrato: CLP entero de 0 a 10.000.000 (el 0 es válido).
   const precio = valores.precio.trim();
   if (!precio) {
     errores.precio = "Ingresa el precio mensual.";
   } else if (!SOLO_DIGITOS.test(precio) || Number(precio) > PRECIO_MAXIMO) {
-    errores.precio = "Ingresa un precio entre 0 y 999.999.999.999.";
+    errores.precio = "Ingresa un precio entre 0 y 10.000.000.";
   }
 
   if (!valores.idRegion) {

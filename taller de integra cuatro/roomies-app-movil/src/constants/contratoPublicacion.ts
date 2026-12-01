@@ -22,9 +22,9 @@ export const TIPO_VIVIENDA_API: Record<TipoVivienda, string> = {
 export const MAX_REGLAS_ARRENDADOR = 20;
 export const MAX_CARACTERES_REGLA = 300;
 
-/** `precio`: CLP entero de 0 a 999.999.999.999 (12 dígitos). */
+/** `precio`: CLP entero de 0 a 10.000.000. */
 export const MAX_DIGITOS_PRECIO = 12;
-export const PRECIO_MAXIMO = 999_999_999_999;
+export const PRECIO_MAXIMO = 10_000_000;
 
 /** Cantidad máxima de imágenes por publicación Arrendador. */
 export const MAX_IMAGENES_ARRENDADOR = 5;
