@@ -12,12 +12,13 @@ export const ESTADOS_POSTULACION: readonly EstadoPostulacionDto[] = [
   "Cancelada",
 ];
 
-
+/** Estados desde los que el postulante todavía puede retirar (contrato 4.2). */
 export const ESTADOS_RETIRABLES: readonly EstadoPostulacionDto[] = ["Pendiente", "Preseleccionada"];
 
 export const puedeRetirarse = (estado: EstadoPostulacion): boolean =>
   ESTADOS_RETIRABLES.includes(estado);
 
+/** Lo que se usa de `solicitarJson`. Las pruebas pueden pasar una versión simulada. */
 export type EnviarPostulacion = typeof solicitarJson;
 
 function esEnteroPositivo(valor: unknown): valor is number {
@@ -42,6 +43,9 @@ export function esResultadoAmbiguo(error: ErrorHttp): boolean {
 // Lectura de una postulación (la misma forma en la lista y en el detalle)
 // ---------------------------------------------------------------------------
 
+// Convierte una fila del backend (snake_case) al modelo de la app. Devuelve null
+// si falta algo esencial o el estado no es uno de los conocidos: nunca se
+// inventa un estado, porque un estado equivocado se vería como una decisión.
 export function leerPostulacion(fila: unknown): Postulacion | null {
   if (typeof fila !== "object" || fila === null) return null;
   const f = fila as Record<string, unknown>;
@@ -82,7 +86,7 @@ export function leerPostulacion(fila: unknown): Postulacion | null {
 }
 
 // ---------------------------------------------------------------------------
-// Postular 
+// Postular (M4-C10)
 // ---------------------------------------------------------------------------
 
 /** Lo que devuelve el backend al crear una postulación (campos usados). */
@@ -96,6 +100,9 @@ export interface PostulacionCreadaResponse {
 export type ResultadoPostulacion =
   | { exito: true; datos: PostulacionCreadaResponse; estadoHttp: number }
   | ErrorHttp;
+
+/** `motivo_postulante`: obligatorio, hasta 1000 caracteres (el servidor lo recorta). */
+export const MAX_LARGO_MOTIVO_POSTULACION = 1000;
 
 export const rutaPostular = (idPublicacion: number): string =>
   `/api/publicaciones/${idPublicacion}/postulaciones`;
@@ -118,9 +125,13 @@ function leerPostulacionCreada(datos: unknown): PostulacionCreadaResponse | null
   };
 }
 
-/** Postula al usuario con sesión a una publicación de arrendador. */
+/**
+ * Postula al usuario con sesión a una publicación de arrendador. El servidor
+ * exige `motivo_postulante` (por qué quiere el cupo): sin él responde 422.
+ */
 export async function postularAPublicacion(
   idPublicacion: number,
+  motivo: string,
   enviar: EnviarPostulacion = solicitarJson,
 ): Promise<ResultadoPostulacion> {
   if (!esEnteroPositivo(idPublicacion)) {
@@ -131,7 +142,22 @@ export async function postularAPublicacion(
     };
   }
 
-  const resultado = await enviar(rutaPostular(idPublicacion), { metodo: "POST" });
+  const motivoLimpio = typeof motivo === "string" ? motivo.trim() : "";
+  if (!motivoLimpio) {
+    return { exito: false, codigo: "peticion_invalida", error: "Cuéntale al arrendador por qué quieres este cupo." };
+  }
+  if (motivoLimpio.length > MAX_LARGO_MOTIVO_POSTULACION) {
+    return {
+      exito: false,
+      codigo: "peticion_invalida",
+      error: `El motivo puede tener hasta ${MAX_LARGO_MOTIVO_POSTULACION} caracteres.`,
+    };
+  }
+
+  const resultado = await enviar(rutaPostular(idPublicacion), {
+    metodo: "POST",
+    cuerpo: { motivo_postulante: motivoLimpio },
+  });
   if (!resultado.exito) return resultado;
 
   // Solo un 201 válido cuenta como postulación creada; otro 2xx no se da por bueno.
@@ -148,9 +174,10 @@ export async function postularAPublicacion(
  */
 export async function postularConVerificacion(
   idPublicacion: number,
+  motivo: string,
   enviar: EnviarPostulacion = solicitarJson,
 ): Promise<ResultadoPostulacion> {
-  const resultado = await postularAPublicacion(idPublicacion, enviar);
+  const resultado = await postularAPublicacion(idPublicacion, motivo, enviar);
   if (resultado.exito || !esResultadoAmbiguo(resultado)) return resultado;
 
   const consulta = await obtenerMisPostulaciones({}, enviar);
@@ -174,7 +201,7 @@ export async function postularConVerificacion(
 }
 
 // ---------------------------------------------------------------------------
-// Mis postulaciones 
+// Mis postulaciones (M4-C11), con cursor
 // ---------------------------------------------------------------------------
 
 export const RUTA_MIS_POSTULACIONES = "/api/postulaciones/mias";
@@ -224,7 +251,8 @@ export async function obtenerMisPostulaciones(
 
   const resultado = await enviar(ruta);
   if (!resultado.exito) return resultado;
-  // { items, siguiente_cursor } (null al terminar). Listado todavía responde
+
+  // Contrato 1.5: { items, siguiente_cursor } (null al terminar). Listado todavía responde
   // un arreglo simple (hasta 100, sin paginar): se acepta como una única página.
   const cuerpo = resultado.datos;
   let items: unknown;
@@ -256,7 +284,7 @@ export async function obtenerMisPostulaciones(
 }
 
 // ---------------------------------------------------------------------------
-// Detalle y retiro 
+// Detalle y retiro (M4S3-C03)
 // ---------------------------------------------------------------------------
 
 export const rutaPostulacion = (idPostulacion: number): string =>

@@ -1,14 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, View, Text, Image, Pressable, StyleSheet } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, View, Text, Image, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { colors } from '@/theme/colors';
 import { CustomButton } from '@/components/CustomButton';
+import { CustomInput } from '@/components/CustomInput';
 import { usuariosMock } from '@/mocks';
 import { obtenerPublicacionPorId } from '@/services/publicacionesService';
 import type { Publicacion } from '@/types/Publicacion';
 import { useAuth } from '@/hooks/useAuth';
-import { postularConVerificacion } from '@/services/postulacionesService';
+import { MAX_LARGO_MOTIVO_POSTULACION, postularConVerificacion } from '@/services/postulacionesService';
 import { mensajeDePostulacion } from '@/types/erroresServidor';
 import { TITULO_PUBLICACION, configPorEstado, configPorOrigen, ctaPorOrigen, estiloPorTipo, paletaPublicacion } from '@/constants/origenPublicacion';
 
@@ -28,6 +29,7 @@ function DetallePublicacion({ id }: { id: string }) {
     const { estaAutenticado, cerrarSesion } = useAuth();
     const [postulando, setPostulando] = useState(false);
     const [postulada, setPostulada] = useState(false);
+    const [motivo, setMotivo] = useState('');
     const postulandoRef = useRef(false); // evita el doble toque antes del re-render
     const [publicacion, setPublicacion] = useState<Publicacion | null>(null);
     const [cargando, setCargando] = useState(true);
@@ -105,13 +107,13 @@ function DetallePublicacion({ id }: { id: string }) {
     // repetida, publicación propia, correo confirmado) las valida el backend; aquí solo
     // se interpreta su respuesta. Un error nunca se trata como postulación exitosa.
     const postular = async () => {
-        if (postulandoRef.current) return;
+        if (postulandoRef.current || !motivo.trim()) return;
         postulandoRef.current = true;
         setPostulando(true);
 
         // Ante un corte o tiempo agotado consulta "mis postulaciones" antes de dar error:
         // si el intento anterior sí llegó, no se pide una segunda postulación.
-        const resultado = await postularConVerificacion(Number(id));
+        const resultado = await postularConVerificacion(Number(id), motivo);
 
         postulandoRef.current = false;
         setPostulando(false);
@@ -193,6 +195,9 @@ function DetallePublicacion({ id }: { id: string }) {
         }
         void postular();
     };
+    // El campo del motivo solo aplica a avisos de Arrendador que aún admiten postular.
+    const pedirMotivo = publicacion.tipo === 'Arrendador' && !cerrada && !postulada;
+    const sinMotivo = pedirMotivo && !motivo.trim();
     const autor = usuariosMock.find((u) => u.idUsuario === publicacion.idUsuario);
     const cuposTexto =
         publicacion.cuposDisponibles > 0
@@ -200,9 +205,16 @@ function DetallePublicacion({ id }: { id: string }) {
             : 'Sin cupos disponibles';
 
     return (
-        <>
+        <KeyboardAvoidingView
+            style={styles.raiz}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
             <Stack.Screen options={opcionesHeader} />
-            <ScrollView style={styles.container} contentContainerStyle={styles.contenido}>
+            <ScrollView
+                style={styles.container}
+                contentContainerStyle={styles.contenido}
+                keyboardShouldPersistTaps="handled"
+            >
                 {publicacion.imagenPrincipalUrl ? (
                     <Image
                         source={{ uri: publicacion.imagenPrincipalUrl }}
@@ -288,6 +300,23 @@ function DetallePublicacion({ id }: { id: string }) {
                         </>
                     ) : null}
 
+                    {pedirMotivo ? (
+                        <View style={styles.motivo}>
+                            <CustomInput
+                                etiqueta="Tu motivo para postular"
+                                icono="chatbubble-ellipses-outline"
+                                mostrarIconoInterior={false}
+                                multilinea
+                                value={motivo}
+                                onChangeText={setMotivo}
+                                maxLength={MAX_LARGO_MOTIVO_POSTULACION}
+                                editable={!postulando}
+                                placeholder="Cuéntale al arrendador por qué quieres este cupo"
+                                ayuda={`Obligatorio. ${motivo.length}/${MAX_LARGO_MOTIVO_POSTULACION} caracteres.`}
+                            />
+                        </View>
+                    ) : null}
+
                 </View>
             </ScrollView>
 
@@ -298,15 +327,21 @@ function DetallePublicacion({ id }: { id: string }) {
                     }
                     onPress={accionPrincipal}
                     cargando={postulando}
-                    deshabilitado={cerrada || postulada}
+                    deshabilitado={cerrada || postulada || sinMotivo}
                 />
                 {!cerrada ? <Text style={styles.pieNota}>{cta.nota}</Text> : null}
             </View>
-        </>
+        </KeyboardAvoidingView>
     );
 }
 
 const styles = StyleSheet.create({
+    raiz: {
+        flex: 1,
+    },
+    motivo: {
+        marginTop: 16,
+    },
     container: {
         flex: 1,
         backgroundColor: colors.background,
