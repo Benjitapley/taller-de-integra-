@@ -23,6 +23,11 @@ class Settings:
     total_timeout: float = 15.0
     max_request_bytes: int = 1_048_576
     max_response_bytes: int = 2_097_152
+    kubero_mode: bool = False
+
+    @property
+    def business_routes_enabled(self) -> bool:
+        return self.local_mode or self.kubero_mode
 
     def __post_init__(self):
         if not isinstance(self.cors_origins, tuple):
@@ -74,9 +79,12 @@ class Settings:
     @classmethod
     def from_env(cls):
         try:
-            # El modo publicado habilita el contrato completo sin identidad ficticia.
-            routed = (os.environ.get("ROOMIES_LOCAL_MODE") == "1" or
-                      os.environ.get("ROOMIES_RUNTIME_MODE") in {"supabase", "kubero"})
+            runtime_mode = os.environ.get("ROOMIES_RUNTIME_MODE")
+            kubero_mode = runtime_mode == "kubero"
+            local_mode = not kubero_mode and (
+                os.environ.get("ROOMIES_LOCAL_MODE") == "1" or runtime_mode == "supabase"
+            )
+            business_routes_enabled = local_mode or kubero_mode
             cors_origins = tuple(dict.fromkeys(
                 origin.strip() for origin in os.environ.get("GATEWAY_CORS_ORIGINS", "").split(",")
                 if origin.strip()))
@@ -86,13 +94,14 @@ class Settings:
                 match_upstream=os.environ.get("MATCH_UPSTREAM_URL") or None,
                 convivencia_upstream=os.environ.get("CONVIVENCIA_UPSTREAM_URL") or None,
                 reportes_upstream=os.environ.get("REPORTES_UPSTREAM_URL") or None,
-                local_mode=routed,
+                local_mode=local_mode,
+                kubero_mode=kubero_mode,
                 cors_origins=cors_origins,
                 **{f"{kind}_timeout": float(os.environ.get(f"GATEWAY_{kind.upper()}_TIMEOUT", default))
                    for kind, default in (("connect", "3"), ("read", "10"), ("write", "10"),
                                          ("pool", "3"), ("client_body", "5"), ("total", "15"))},
-                max_request_bytes=int(os.environ.get("GATEWAY_MAX_REQUEST_BYTES", "26000000" if routed else "1048576")),
-                max_response_bytes=int(os.environ.get("GATEWAY_MAX_RESPONSE_BYTES", "6291456" if routed else "2097152")),
+                max_request_bytes=int(os.environ.get("GATEWAY_MAX_REQUEST_BYTES", "26000000" if business_routes_enabled else "1048576")),
+                max_response_bytes=int(os.environ.get("GATEWAY_MAX_RESPONSE_BYTES", "6291456" if business_routes_enabled else "2097152")),
             )
         except (ValueError, OverflowError):
             raise ValueError("Configuración del Gateway inválida.") from None
