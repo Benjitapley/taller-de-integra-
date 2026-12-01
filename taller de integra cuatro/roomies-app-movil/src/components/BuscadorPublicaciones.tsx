@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import BarraBusqueda from "@/components/BarraBusqueda";
 import FiltrosModal, {
@@ -37,7 +37,7 @@ function coincideFiltros(
     filtros.personas.some((opcion) => {
       if (opcion === "1 persona") return publicacion.cuposDisponibles === 1;
       if (opcion === "2 personas") return publicacion.cuposDisponibles === 2;
-      return publicacion.cuposDisponibles >= 3;
+      return publicacion.cuposDisponibles !== null && publicacion.cuposDisponibles >= 3;
     });
 
   const precioMaximo = Number(filtros.precioMaximo);
@@ -49,10 +49,19 @@ function coincideFiltros(
   return coincideZona && coincidePersonas && coincidePrecio;
 }
 
-type Props = { publicaciones?: readonly Publicacion[] };
+type Props = {
+  publicaciones?: readonly Publicacion[];
+  busquedaRemota?: { valor: string; cambiar: (valor: string) => void };
+  estadoListado?: ReactNode;
+  onAbrirPublicacion?: (publicacion: Publicacion) => void;
+  hayMasPaginas?: boolean;
+};
 
-export default function BuscadorPublicaciones({ publicaciones = publicacionesMock }: Props) {
-  const [busqueda, setBusqueda] = useState("");
+export default function BuscadorPublicaciones({
+  publicaciones = publicacionesMock, busquedaRemota, estadoListado, onAbrirPublicacion, hayMasPaginas,
+}: Props) {
+  const [busquedaLocal, setBusquedaLocal] = useState("");
+  const busqueda = busquedaRemota?.valor ?? busquedaLocal;
   const [filtrosVisibles, setFiltrosVisibles] = useState(false);
   const [filtros, setFiltros] = useState<FiltrosSeleccionados>(FILTROS_VACIOS);
 
@@ -60,10 +69,10 @@ export default function BuscadorPublicaciones({ publicaciones = publicacionesMoc
     () =>
       publicaciones.filter(
         (publicacion) =>
-          coincideBusqueda(publicacion, busqueda) &&
+          (busquedaRemota !== undefined || coincideBusqueda(publicacion, busquedaLocal)) &&
           coincideFiltros(publicacion, filtros),
       ),
-    [publicaciones, busqueda, filtros],
+    [publicaciones, busquedaRemota, busquedaLocal, filtros],
   );
 
   const hayFiltrosActivos =
@@ -75,11 +84,11 @@ export default function BuscadorPublicaciones({ publicaciones = publicacionesMoc
     <View style={styles.contenedor}>
       <BarraBusqueda
         valor={busqueda}
-        onCambiarValor={setBusqueda}
+        onCambiarValor={busquedaRemota?.cambiar ?? setBusquedaLocal}
         onPresionarFiltros={() => setFiltrosVisibles(true)}
       />
 
-      {(busqueda !== "" || hayFiltrosActivos) && (
+      {!estadoListado && (busqueda !== "" || hayFiltrosActivos) && (
         <View style={styles.resumenBusqueda}>
           <Text style={styles.resumenTexto}>
             {publicacionesFiltradas.length}{" "}
@@ -97,22 +106,25 @@ export default function BuscadorPublicaciones({ publicaciones = publicacionesMoc
         </Text>
       </View>
 
-      {publicacionesFiltradas.length > 0 ? (
+      {estadoListado ?? (publicacionesFiltradas.length > 0 ? (
         <View style={styles.lista}>
           {publicacionesFiltradas.map((publicacion) => (
             <PublicacionCard
               key={publicacion.idPublicacion}
               publicacion={publicacion}
+              onPress={onAbrirPublicacion && (() => onAbrirPublicacion(publicacion))}
             />
           ))}
         </View>
       ) : (
         <EstadoVacio
             titulo="No encontramos publicaciones"
-            mensaje="Prueba buscando en otras zonas o flexibiliza el precio máximo en los filtros."
+            mensaje={hayMasPaginas
+              ? "Puedes cargar más avisos para seguir buscando."
+              : "Prueba buscando en otras zonas o flexibiliza el precio máximo en los filtros."}
             icono="home-outline"
         />
-      )}
+      ))}
 
       <FiltrosModal
         visible={filtrosVisibles}

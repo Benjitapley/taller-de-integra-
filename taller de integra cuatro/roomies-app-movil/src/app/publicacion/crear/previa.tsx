@@ -138,7 +138,7 @@ export default function Previa() {
       router.dismissAll();
       router.push({
         pathname: "/publicacion/[id]",
-        params: { id: String(resultado.datos.id) },
+        params: { id: String(resultado.datos.id), origen: "catalogo" },
       });
       return;
     }

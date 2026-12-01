@@ -26,6 +26,7 @@ type NombreIcono = keyof typeof Ionicons.glyphMap;
 
 function textoCupos(publicacion: Publicacion): string {
     const libres = publicacion.cuposDisponibles;
+    if (libres === null) return 'Disponibilidad por confirmar';
     if (libres <= 0) return 'Sin cupos disponibles';
     return `${libres} ${libres === 1 ? 'cupo disponible' : 'cupos disponibles'}`;
 }

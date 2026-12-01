@@ -16,7 +16,7 @@ export type TipoMascota = 'perro' | 'gato' | 'ave' | 'tortuga' | 'conejo' | 'pez
  */
 export interface Publicacion {
   idPublicacion: number;
-  idUsuario: number;
+  idUsuario?: number;
   tipo: TipoPublicacion;
   titulo: string;
   descripcion: string;
@@ -29,7 +29,7 @@ export interface Publicacion {
    * Campo calculado por el backend a partir de cupos_totales y los
    * integrantes activos del arriendo. No es un dato independiente del MER.
    */
-  cuposDisponibles: number;
+  cuposDisponibles: number | null;
 
   imagenPrincipalUrl?: string;
 }

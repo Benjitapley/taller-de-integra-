@@ -7,6 +7,7 @@ import ts from "typescript";
 // Ejecuta los módulos reales. Ninguna prueba tiene acceso a Supabase, .env o red.
 const cache = new Map();
 const rutas = {
+  "@/adapters/publicacionAdapter": "../src/adapters/publicacionAdapter.ts",
   "@/constants/camposPublicacion": "../src/constants/camposPublicacion.ts",
   "@/mocks/publicaciones": "../src/mocks/publicaciones.ts",
 };
@@ -20,6 +21,9 @@ function cargar(ruta) {
   runInNewContext(compilado, {
     exports: modulo.exports,
     FormData,
+    URL,
+    URLSearchParams,
+    process: { env: { EXPO_PUBLIC_API_URL: "https://render.test" } },
     require(nombre) {
       if (nombre === "@/services/httpClient") return {
         solicitarFormulario: () => { throw new Error("El transporte real no está permitido en estas pruebas"); },
@@ -35,23 +39,66 @@ const servicio = cargar("../src/services/publicacionesService.ts");
 const adapter = cargar("../src/adapters/publicacionAdapter.ts");
 const { publicacionesMock } = cargar(rutas["@/mocks/publicaciones"]);
 
-test("listado y detalle comparten IDs, datos y tipos de las publicaciones demostrativas", async () => {
-  const listado = await servicio.obtenerPublicaciones();
-  assert.equal(listado.length, publicacionesMock.length);
-  for (const publicacion of listado) {
+test("el detalle de Inicio conserva sus publicaciones demostrativas", async () => {
+  for (const publicacion of publicacionesMock) {
     assert.equal(await servicio.obtenerPublicacionPorId(String(publicacion.idPublicacion)), publicacion);
     assert.equal(typeof publicacion.idPublicacion, "number");
   }
 });
 
-test("los filtros de precio y zona se combinan sin modificar la fuente de Inicio", async () => {
-  const antes = JSON.stringify(publicacionesMock);
-  const filtradas = await servicio.obtenerPublicaciones({ precioMin: 170000, precioMax: 230000, comuna: "  TEMUCO  " });
-  assert.ok(filtradas.length > 0);
-  assert.ok(filtradas.every((p) => p.precio >= 170000 && p.precio <= 230000 && /temuco/i.test(p.ubicacion)));
-  assert.equal((await servicio.obtenerPublicaciones({ precioMax: 0 })).length, 0);
-  assert.equal((await servicio.obtenerPublicaciones({ comuna: "Zona inexistente de prueba" })).length, 0);
-  assert.equal(JSON.stringify(publicacionesMock), antes);
+function avisoRender(id) {
+  return {
+    id, titulo: "[PRUEBA QA] Aviso", descripcion: "Solo para pruebas", ubicacion: "Temuco",
+    tipo: "Arrendador", estado: "Disponible", precio: 120000, cupos_totales: 1,
+    cupos_disponibles: null, imagen: "/imagenes/p_prueba.png",
+  };
+}
+
+test("Buscar pide páginas de Render, conserva la consulta y deja la fila adicional para la siguiente página", async () => {
+  const solicitudes = [];
+  const enviar = async (ruta, opciones) => {
+    const filtros = new URL(ruta, "https://render.test").searchParams;
+    solicitudes.push([filtros.get("consulta"), filtros.get("limite"), filtros.get("offset"), opciones.autenticada]);
+    const offset = Number(filtros.get("offset"));
+    const datos = Array.from({ length: 21 - offset }, (_, indice) => avisoRender(offset + indice + 1));
+    return { exito: true, estadoHttp: 200, datos };
+  };
+  const primera = await servicio.obtenerPublicaciones("  prueba qa  ", 0, enviar);
+  assert.equal(primera.publicaciones.length, 20);
+  assert.equal(primera.siguienteOffset, 20);
+  assert.equal(primera.publicaciones[0].idPublicacion, 1);
+  assert.equal(primera.publicaciones[0].cuposDisponibles, null);
+  assert.equal(primera.publicaciones[0].idUsuario, undefined);
+  assert.equal(primera.publicaciones[0].imagenPrincipalUrl, "https://render.test/imagenes/p_prueba.png");
+  const segunda = await servicio.obtenerPublicaciones("prueba qa", primera.siguienteOffset, enviar);
+  assert.equal(segunda.publicaciones.length, 1);
+  assert.equal(segunda.publicaciones[0].idPublicacion, 21);
+  assert.equal(segunda.siguienteOffset, null);
+  assert.deepEqual(solicitudes, [["prueba qa", "21", "0", false], ["prueba qa", "21", "20", false]]);
+});
+
+test("distingue el catálogo vacío de una respuesta inválida", async () => {
+  const vacia = await servicio.obtenerPublicaciones("", 0, async () => ({
+    exito: true, estadoHttp: 200, datos: [],
+  }));
+  assert.equal(vacia.publicaciones.length, 0);
+  assert.equal(vacia.siguienteOffset, null);
+  await assert.rejects(
+    servicio.obtenerPublicaciones("", 0, async () => ({ exito: true, estadoHttp: 200, datos: [{}] })),
+    /interpretar una publicación/,
+  );
+});
+
+test("las tarjetas de Buscar consultan su detalle público y distinguen un 404", async () => {
+  const detalle = await servicio.obtenerDetalleCatalogo("37", async (ruta, opciones) => {
+    assert.equal(ruta, "/api/publicaciones/37/detalle");
+    assert.equal(opciones.autenticada, false);
+    return { exito: true, estadoHttp: 200, datos: avisoRender(37) };
+  });
+  assert.equal(detalle.idPublicacion, 37);
+  assert.equal(await servicio.obtenerDetalleCatalogo(999, async () => ({
+    exito: false, estadoHttp: 404, codigo: "http", error: "No encontrado",
+  })), null);
 });
 
 test("el detalle devuelve null para IDs ausentes o inválidos", async () => {

@@ -1,5 +1,6 @@
 import { ENVIAR_DETALLE_MASCOTAS, ENVIAR_ENLACE_REFERENCIA } from "@/constants/camposPublicacion";
-import { solicitarFormulario } from "@/services/httpClient";
+import { adaptarPublicacionCatalogo } from "@/adapters/publicacionAdapter";
+import { solicitarFormulario, solicitarJson } from "@/services/httpClient";
 import { publicacionesMock } from "@/mocks/publicaciones";
 import type { ErrorHttp } from "@/types/Http";
 import type {
@@ -23,8 +24,7 @@ export { ENVIAR_DETALLE_MASCOTAS, ENVIAR_ENLACE_REFERENCIA };
 
 // Servicio de publicaciones. Este archivo es compartido con la búsqueda
 // (M4-B07, M4-B08): las funciones de listado y detalle se agregan aquí, no en
-// un segundo servicio. M4-C07 cubre la creación; B08-B10 conservan por ahora
-// su fuente demostrativa hasta confirmar y conectar el contrato de consulta.
+// un segundo servicio. La búsqueda real y la creación usan el Gateway común.
 //
 // Las llamadas salen por el cliente HTTP único (`solicitarFormulario`, M4-A07), que
 // agrega el Bearer de la sesión de Supabase. Ese cliente nunca lanza: aquí tampoco; el resultado es
@@ -283,25 +283,35 @@ export async function crearPublicacion(
   return enviarSolicitud(solicitud, enviar, imagenUri);
 }
 
-export interface FiltrosArriendo {
-  precioMin?: number;
-  precioMax?: number;
-  comuna?: string;
-  habitaciones?: number;
+const LIMITE_CATALOGO = 20;
+
+export async function obtenerPublicaciones(consulta = "", offset = 0, enviar = solicitarJson) {
+  // Una fila adicional indica si hay otra página, incluso con exactamente 20 resultados.
+  const filtros = new URLSearchParams({ limite: String(LIMITE_CATALOGO + 1), offset: String(offset) });
+  if (consulta.trim()) filtros.set("consulta", consulta.trim().slice(0, 250));
+  const respuesta = await enviar(`/api/publicaciones?${filtros}`, { autenticada: false });
+  if (!respuesta.exito) throw new Error(respuesta.error);
+  if (!Array.isArray(respuesta.datos)) throw new Error("No se pudo interpretar el catálogo.");
+
+  const publicaciones = respuesta.datos.slice(0, LIMITE_CATALOGO).map((fila) => {
+    const publicacion = adaptarPublicacionCatalogo(fila);
+    if (!publicacion) throw new Error("No se pudo interpretar una publicación del catálogo.");
+    return publicacion;
+  });
+  return { publicaciones, siguienteOffset: respuesta.datos.length > LIMITE_CATALOGO ? offset + LIMITE_CATALOGO : null };
 }
 
-/**
- * Fuente demostrativa de B08/B09. No envía solicitudes ni simula una sesión.
- * La consulta real deberá usar solicitarJson del cliente HTTP autenticado.
- * `habitaciones` queda pendiente: el modelo local no entrega ese dato.
- */
-export async function obtenerPublicaciones(filtros: FiltrosArriendo = {}): Promise<Publicacion[]> {
-  const zona = filtros.comuna?.trim().toLocaleLowerCase("es-CL");
-  return publicacionesMock.filter((publicacion) =>
-    (filtros.precioMin === undefined || publicacion.precio >= filtros.precioMin) &&
-    (filtros.precioMax === undefined || publicacion.precio <= filtros.precioMax) &&
-    (!zona || publicacion.ubicacion.toLocaleLowerCase("es-CL").includes(zona)),
-  );
+export async function obtenerDetalleCatalogo(id: string | number, enviar = solicitarJson): Promise<Publicacion | null> {
+  const numero = Number(id);
+  if (!Number.isSafeInteger(numero) || numero < 1) return null;
+  const respuesta = await enviar(`/api/publicaciones/${numero}/detalle`, { autenticada: false });
+  if (!respuesta.exito) {
+    if (respuesta.estadoHttp === 404) return null;
+    throw new Error(respuesta.error);
+  }
+  const publicacion = adaptarPublicacionCatalogo(respuesta.datos);
+  if (!publicacion || publicacion.idPublicacion !== numero) throw new Error("No se pudo interpretar la publicación.");
+  return publicacion;
 }
 
 /** Detalle demostrativo de B10; comparte los IDs y la fuente del listado. */

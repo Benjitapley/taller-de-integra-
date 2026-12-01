@@ -5,7 +5,7 @@ import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { colors } from '@/theme/colors';
 import { CustomButton } from '@/components/CustomButton';
 import { usuariosMock } from '@/mocks';
-import { obtenerPublicacionPorId } from '@/services/publicacionesService';
+import { obtenerDetalleCatalogo, obtenerPublicacionPorId } from '@/services/publicacionesService';
 import type { Publicacion } from '@/types/Publicacion';
 import { useAuth } from '@/hooks/useAuth';
 import { postularAPublicacion } from '@/services/postulacionesService';
@@ -18,11 +18,12 @@ function formatoPrecio(precio: number): string {
 }
 
 export default function PublicacionDetallePantalla() {
-    const { id } = useLocalSearchParams<{ id: string }>();
-    return <DetallePublicacion key={id} id={id} />;
+    const { id, origen } = useLocalSearchParams<{ id: string; origen?: string }>();
+    const esCatalogo = origen === 'catalogo';
+    return <DetallePublicacion key={`${id}:${esCatalogo}`} id={id} esCatalogo={esCatalogo} />;
 }
 
-function DetallePublicacion({ id }: { id: string }) {
+function DetallePublicacion({ id, esCatalogo }: { id: string; esCatalogo: boolean }) {
     const router = useRouter();
     const { estaAutenticado, cerrarSesion } = useAuth();
     const [postulando, setPostulando] = useState(false);
@@ -35,12 +36,13 @@ function DetallePublicacion({ id }: { id: string }) {
 
     useEffect(() => {
         let activo = true;
-        obtenerPublicacionPorId(id)
+        const cargar = esCatalogo ? obtenerDetalleCatalogo : obtenerPublicacionPorId;
+        cargar(id)
             .then((datos) => { if (activo) setPublicacion(datos); })
             .catch(() => { if (activo) setErrorCarga(true); })
             .finally(() => { if (activo) setCargando(false); });
         return () => { activo = false; };
-    }, [id, intento]);
+    }, [id, esCatalogo, intento]);
 
     const opcionesHeader = {
         headerShown: true,
@@ -198,8 +200,9 @@ function DetallePublicacion({ id }: { id: string }) {
         void postular();
     };
     const autor = usuariosMock.find((u) => u.idUsuario === publicacion.idUsuario);
-    const cuposTexto =
-        publicacion.cuposDisponibles > 0
+    const cuposTexto = publicacion.cuposDisponibles === null
+        ? 'Disponibilidad por confirmar'
+        : publicacion.cuposDisponibles > 0
             ? `${publicacion.cuposDisponibles} de ${publicacion.cuposTotales} cupos disponibles`
             : 'Sin cupos disponibles';
 
