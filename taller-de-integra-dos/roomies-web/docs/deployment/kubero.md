@@ -79,6 +79,8 @@ Si Kubero carece de DNS compatible, TLS verificable, almacenamiento persistente 
 
 ### Topología desplegada y prevista en TEST
 
+La validación del 1 de diciembre tiene su propio [inventario operativo](#scrum-102--consolidación-operativa-en-kubero-test--1-de-diciembre-de-2026). La tabla siguiente conserva la evidencia histórica.
+
 El inventario corresponde al pipeline `roomies`, etapa `test`, con evidencia disponible al 24 de noviembre de 2026.
 
 | Componente | Destino o acceso | Estado y evidencia |
@@ -310,4 +312,134 @@ Las tres imágenes se construyeron para `linux/amd64` con revisión OCI `83a4923
 
 En la validación aislada previa se aprobaron 44 pruebas con dobles, 41 de Convivencia y 3 de Reportes, con conexiones externas y PostgreSQL bloqueados. Los smoke Docker se limitaron al arranque, la escucha y el rechazo sin sesión. Los workers quedaron apagados y la validación SQL y las operaciones autenticadas quedan pendientes. Las tres imágenes siguen locales, pendientes de publicación en GHCR y despliegue en Kubero TEST.
 
-**Pendiente.** Confirmar los `imageID` efectivos y cotejarlos con los digests publicados en GHCR. Verificar la base y el rol efectivos de cada servicio de SCRUM-102 y sus permisos de negocio. Coordinar con SCRUM-103 la autenticación y los reintentos entre servicios. Los recorridos autenticados y la persistencia duradera por dominio requieren evidencia independiente.
+**Pendientes al cierre de las sondas anteriores.** Confirmar los `imageID` efectivos y cotejarlos con los digests publicados en GHCR. Verificar la base y el rol efectivos de cada servicio de SCRUM-102 y sus permisos de negocio. Coordinar con SCRUM-103 la autenticación y los reintentos entre servicios. Los recorridos autenticados y la persistencia duradera por dominio se actualizaron con el alcance de la evidencia del 1 de diciembre que figura abajo.
+
+## SCRUM-102 · Consolidación operativa en Kubero TEST · 1 de diciembre de 2026
+
+Esta sección registra la evidencia operativa aportada por el equipo para `roomies` / TEST. Las secciones anteriores conservan los estados históricos, incluido el Gateway `sha-1267d9e`, Auth/Users de Benja y PostgreSQL `roomies-db-test2` con excepción TLS. El inventario siguiente describe el estado informado para esta validación. Los smoke locales y las sondas de fechas anteriores conservan su alcance original.
+
+**Fuente de aceptación.** [Jira SCRUM-102](https://alu-team-wgo3vx0z.atlassian.net/browse/SCRUM-102), S3R-B04, bloque 3, P0. Los criterios fueron proporcionados desde Jira y remiten al backlog oficial v1.4, secciones 6.1 y 13, y al contrato de microservicios, §1.1. El PDF original del backlog quedó fuera del cotejo. Dependencias registradas en Jira: SCRUM-101 (B03), SCRUM-103 (B05), SCRUM-94 (A02), SCRUM-106 (C02), SCRUM-124 (F01) y SCRUM-95 (A03).
+
+### Inventario operativo y topología
+
+| Aplicación | Imagen GHCR | Etiqueta | Proceso o rol SQL |
+|---|---|---|---|
+| `roomies-gateway-test` | `ghcr.io/benjitapley/roomies-e05-api-gateway` | `sha-5af51a981b91ecc1df5ca652828b4740a6b504a2` | Uvicorn, proxy público sin DSN |
+| `roomies-auth-users-test` | `ghcr.io/cparra2007/roomies-auth-users` | `sha-83a4923` | Uvicorn · `sql_auth_users` |
+| `roomies-listado-test` | `ghcr.io/benjitapley/roomies-listado-applications` | `sha-eca88225c21a78a91fef150f5dda767bdf61c0bd` | Uvicorn · `sql_listado_applications` |
+| `roomies-match-test` | `ghcr.io/benjitapley/roomies-match-conexion` | `sha-eca88225c21a78a91fef150f5dda767bdf61c0bd` | Uvicorn · `sql_match_conexion` |
+| `roomies-convivencia-test` | `ghcr.io/benjitapley/roomies-convivencia-mensajeria` | `sha-eca88225c21a78a91fef150f5dda767bdf61c0bd` | Uvicorn · `sql_convivencia_mensajeria` |
+| `roomies-reportes-test` | `ghcr.io/benjitapley/roomies-reportes` | `sha-eca88225c21a78a91fef150f5dda767bdf61c0bd` | Uvicorn · `sql_reportes` |
+| `roomies-pg-tls-test` | `ghcr.io/cparra2007/roomies-pg-tls-test` | `17.6-scrum101-tls-647e22c52f7e` | PostgreSQL 17.6 |
+
+Auth/Users tiene revisión OCI observada `83a4923f4dd7da5ddee022d8d05ad93e37db616c` y digest previamente observado `sha256:d7308cee212460f0ff8bd9318eafb4e957ac83c40b4f582afd2fcf5c9538250c`. El cotejo operativo del `imageID` de los pods con los digests de registro queda pendiente. Las etiquetas identifican las referencias configuradas y pueden cambiar. Los artefactos desplegados pertenecen a varias revisiones.
+
+**Punto de entrada previsto para clientes:** [Gateway HTTPS de TEST](https://roomies-gateway-test.inf.uct.cl). El contrato público incluye rutas `/api/*` y los alias vigentes de Match bajo `/conexiones/*`. Next.js local usó el intermediario de servidor hacia ese Gateway. La misma URL es el destino previsto para Expo. Falta acreditar la configuración efectiva del cliente Expo entregado. El ensayo físico se sigue en E04/E06 desde el 24 de noviembre. [Aceptación E06](../qa/S3R-E06-aceptacion.md#ensayo-físico-pendiente-mismo-gateway-con-ti4).
+
+El Gateway usa cinco orígenes en la red interna de Kubero. Los nombres de variables y Services observados permiten cotejar la configuración sin publicar entornos completos.
+
+| Variable en Gateway | Origen privado |
+|---|---|
+| `AUTH_USERS_UPSTREAM_URL` | `http://roomies-auth-users-test-kuberoapp:80` |
+| `LISTADO_UPSTREAM_URL` | `http://roomies-listado-test-kuberoapp:80` |
+| `MATCH_UPSTREAM_URL` | `http://roomies-match-test-kuberoapp:80` |
+| `CONVIVENCIA_UPSTREAM_URL` | `http://roomies-convivencia-test-kuberoapp:80` |
+| `REPORTES_UPSTREAM_URL` | `http://roomies-reportes-test-kuberoapp:80` |
+
+Las siete aplicaciones tenían 0,5 CPU, 0,5 Gi de memoria, una réplica web, cero réplicas worker de Kubero y autoescalado deshabilitado. El proceso HTTP escucha en el puerto `8000`. La sonda configurada es `GET /health` con startup de 90 s, timeout de 3 s e intervalo de 10 s. Se habilitó la sonda de Match durante su corrección. PostgreSQL escucha en `5432`, tiene health check HTTP deshabilitado y se verifica con `pg_isready`. Las tareas ASGI pueden ejecutarse en la réplica web aunque Kubero tenga cero réplicas worker.
+
+### SQL, CA y configuración del Gateway
+
+Los cinco roles iniciaron sesión vía TCP privado en `roomies-pg-tls-test-kuberoapp:80/roomies_scrum101_test`, con TLS 1.3, validación de CA y hostname y contraseñas configuradas para SCRAM-SHA-256. Se informó el retiro de `ROOMIES_KUBERO_ALLOW_INSECURE_TEST_DB` en los cinco servicios. La migración histórica de 396 filas tiene evidencia propia en el [runbook de SCRUM-101](../../migration-proposals/SCRUM-101/kubero-historical-runbook.md#resultado-en-kubero-test).
+
+```text
+ROOMIES_PERSISTENCE_LAYOUT=private-v1
+ROOMIES_KUBERO_DB_HOST=roomies-pg-tls-test-kuberoapp
+ROOMIES_KUBERO_DB_PORT=80
+ROOMIES_KUBERO_DB_NAME=roomies_scrum101_test
+DB_SSLMODE=verify-full
+ROOMIES_KUBERO_DB_SSLROOTCERT=/tmp/roomies-db-ca.crt
+```
+
+Los DSN se proveen mediante `AUTH_USERS_DATABASE_URL`, `LISTADO_DATABASE_URL`, `MATCH_DATABASE_URL`, `CONVIVENCIA_DATABASE_URL` y `REPORTES_DATABASE_URL`, asociados al rol propio de cada servicio. El perfil TLS requiere `sslmode=verify-full`, `sslrootcert=/tmp/roomies-db-ca.crt` y `gssencmode=disable`. Supabase Cloud conserva identidad y Storage. Para reproducir la configuración, inventariar únicamente nombres y consumidores: clave publicable de Auth en el flujo de identidad, claves privilegiadas de Auth y Storage únicamente en los backends que las necesitan, y credenciales de servicio únicamente en emisores y receptores autorizados. La comprobación de custodia por aplicación queda separada de las pruebas funcionales.
+
+**Arranque con CA.** Cada servicio de negocio tiene `ROOMIES_DB_CA_B64` y `BOOT`. El comando configurado es:
+
+```text
+python -c exec(__import__("os").environ["BOOT"])
+```
+
+Para reconstruir el procedimiento, obtener la CA pública aprobada y codificar sus bytes en Base64 sin cambiar saltos de línea. El script de arranque debe decodificar esos bytes, comprobar SHA-256 **del archivo**, detener el arranque ante ausencia, decodificación inválida o huella distinta, y escribir los bytes verificados en `/tmp/roomies-db-ca.crt` con permisos que permitan leerla al usuario del proceso. La huella esperada es `097462eacb8aa8074de244d34d54a476114acb923b1f66e8f9cb1886f8216637`. Luego debe ejecutar Uvicorn en `0.0.0.0:8000` y sustituir el proceso inicial. **Auth/Users usa temporalmente `--lifespan off`** para impedir que el worker de fotos procese referencias históricas antes de conciliarlas. Mantener esa condición al reproducir el despliegue. Esto describe el mecanismo observado. Como `BOOT` ejecuta código desde el entorno, su edición debe estar restringida y revisarse como parte de la configuración operativa. Un launcher versionado y probado quedaría para una entrega autorizada de imágenes.
+
+**Gateway.** Proceso efectivo: `/usr/local/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log --no-proxy-headers --timeout-graceful-shutdown 5`. Límite efectivo de solicitud: 26.000.000 bytes. Anotación Ingress: `nginx.ingress.kubernetes.io/proxy-body-size: 26m`. Valores informados: `GATEWAY_READ_TIMEOUT=60`, `GATEWAY_WRITE_TIMEOUT=60`, `GATEWAY_CLIENT_BODY_TIMEOUT=30`, `GATEWAY_TOTAL_TIMEOUT=90` y `GATEWAY_CORS_ORIGINS=http://localhost:8081,http://127.0.0.1:8081`. Next.js funcionó a través de su intermediario aunque el acceso CORS directo desde `http://127.0.0.1:3000` fue rechazado.
+
+### Pruebas operativas autenticadas
+
+| Servicio | Operación y resultado aportados |
+|---|---|
+| Auth/Users | Inicio con Supabase, inicialización y recuperación del perfil mediante `GET /local/v1/perfil`, HTTP 200. El perfil de ensayo reapareció tras reiniciar Auth/Users y PostgreSQL. |
+| Listado/Applications | Creación y recuperación de publicaciones 37–40 de ensayo en Temuco, incluidas publicaciones con imágenes. Postulación 7 aceptada. La publicación 37 quedó con cero cupos. Se recuperaron publicaciones y postulación tras los reinicios. |
+| Match/Conexión | Conexión 1 aceptada y recuperada mediante `GET /conexiones/aceptadas`, HTTP 200. La consulta interna autorizada desde Reportes, `Relationships().related_users(...)`, devolvió `True` para el par sintético asociado a la conexión y siguió funcionando tras reiniciar Match y corregir su exposición. |
+| Convivencia/Mensajería | F01 real: arriendo 1 de la publicación 37 y pertenencia 1 de la postulación 7, ambos activos. Un integrante activo, capacidad uno y cero cupos disponibles. Mensaje de ensayo 1 en conversación 1, comprobado mediante SQL y frontend. |
+| Reportes | Reporte 1, tipo Publicacion, sobre la publicación ajena 37, categoría Contenido incorrecto y estado Pendiente. Creación autenticada y `GET /api/reportes/mios` HTTP 200. Se recuperó después de reiniciar Reportes y PostgreSQL. |
+
+Listado devolvió `id_arriendo: null` para la publicación 37 mientras Convivencia recuperó el arriendo 1. F01 está comprobado hasta arriendo y pertenencia. La proyección de Listado queda pendiente de conciliación contractual y comparación con la revisión desplegada.
+
+### Gateway, Storage y seguridad
+
+- **Multipart por Gateway:** carga válida y lectura pública HTTP 200, formato inválido 415, archivo de 5.000.001 bytes 413 y cuerpo sobre 26.000.000 bytes 413. Cinco archivos de 5.000.000 bytes dieron HTTP 201 en publicación 40, imágenes 21–25. La solicitud tuvo 25.002.205 bytes y tardó 22,702535 s. SQL registró un total de 25.000.000 bytes. Tras reiniciar Listado se recuperaron cinco referencias y cinco objetos públicos, cada uno con 200 y 5.000.000 bytes. Se usó un mismo JPEG de prueba ampliado. El ensayo cubre una solicitud y ese formato.
+- **Timeout e idempotencia:** el primer intento máximo dio 504 y dejó persistidas la publicación 39 y sus cinco imágenes. Ante un resultado ambiguo, verificar el estado de la operación antes de reintentar y reutilizar la clave de idempotencia cuando el contrato del endpoint la contemple. El ajuste de timeouts precedió al 201 de la publicación 40.
+- **Permiso de bucket:** un POST directo autenticado a Storage fue rechazado por RLS, HTTP externo 400 con error interno 403. La conclusión se limita a esa operación. La carga y lectura pública de publicaciones tienen evidencia propia. El bucket de perfiles y las referencias históricas requieren revisión independiente.
+- **Acceso y CORS:** con sesión se observaron 404 en `/internal/conexiones/relacion`, `/api/internal/conexiones/relacion` y `/conexiones/internal/v1/resumen`, y 403 en `/api/admin/reportes` para una cuenta sin rol administrador. Sin sesión, 401 en rutas protegidas. El origen `http://localhost:8081` obtuvo 200 y la cabecera de origen esperada, el origen externo y `http://127.0.0.1:3000` obtuvieron 400.
+- **Exposición:** Match respondía 200 por HTTPS directo. Se habilitó su sonda y se aplicó la denylist `0.0.0.0/0,::/0` porque Kubero exigía un dominio. Después dio 403 directo, 200 autenticado vía Gateway y la llamada Reportes → Match siguió devolviendo `True`. PostgreSQL devolvía 502 por HTTPS y un equipo de prueba no pudo conectar por TCP externo a 5432 antes del cambio. Tras la misma denylist, HTTPS dio 403 y los cinco servicios conservaron acceso SQL interno. La evidencia corresponde al Ingress HTTP y a una sonda TCP previa desde un solo equipo. El aislamiento TCP integral y una NetworkPolicy requieren evidencia propia. Auth/Users, Listado, Convivencia y Reportes carecían de dominio público en las capturas inspeccionadas. Hay aplicaciones auxiliares e históricas fuera del ensayo.
+- **Pruebas automatizadas locales:** desde el Gateway, `python -m pytest tests/test_gateway.py -q` con Python 3.13 y los requisitos del Gateway informó `135 passed, 4 warnings in 1.88s`. Incluyó 502, 503 y 504 simulados para conexión, indisponibilidad, timeout o protocolo. Los avisos fueron por IDs OpenAPI duplicados `forward_usuarios_me_patch` y `dispatch__path__delete`. La caída operativa de un upstream deliberadamente inducida quedó fuera del ensayo.
+
+### Intervenciones manuales en Convivencia
+
+Se aplicaron, en este orden reportado, archivos existentes de [migraciones del servicio](../../backend/services/convivencia-mensajeria-service/migrations): `005_mensajeria_historial.up.sql`, `005_retiro.up.sql`, `005_tareas.up.sql`, `006_mensajes_nombres.up.sql`, `006_tareas_reasignables.up.sql` y `007_expulsiones.up.sql`. Se retiraron los delimitadores individuales y se usó una sola transacción con `psql` y `ON_ERROR_STOP`. Paquete aplicado: 6.281 bytes, SHA-256 `0862105f5937601b317f41293d219160c8d08b4f0574bb817332d3baa7eb47bb`. Para reproducibilidad, cotejar los bytes y el orden con las revisiones fuente, incluidos saltos de línea y delimitadores. La huella registra el paquete aplicado.
+
+Durante F01 apareció `permission denied for table arriendo` en `SELECT ... FOR UPDATE`. Se concedió `UPDATE(creado_en,version_ocupacion,estado)` sobre `convivencia_mensajeria.arriendo` y `SELECT,INSERT` a nivel de tabla sobre `arriendo` y `pertenencia` a `sql_convivencia_mensajeria`. RLS siguió habilitado. El bloqueo y F01 funcionaron después. Los grants de tabla son más amplios que las ACL por columna de [053](../../migration-proposals/SCRUM-101/053-convivencia-acl-rls.sql). Conciliar los permisos mínimos, bloqueos y políticas efectivas con los responsables antes de promoverlos como configuración reproducible. Estas notas registran cambios ya hechos y no constituyen instrucciones para reaplicarlos.
+
+### Persistencia, respaldo y recuperación
+
+| Aplicación | Pod anterior | Pod posterior registrado |
+|---|---|---|
+| Auth/Users | `54d7cc67d-hrlnm` | `68ccbd77c9-9bw8r` |
+| Listado | `7545fcd77d-8rk78` | `64cc6b9746-q9ms8` |
+| Match | `f96b94c65-w697r` | `6cc9bd86f-kkptg` |
+| Convivencia | `5887d6bcf-p29hs` | `84c8c4dd8b-66phh` |
+| Reportes | `5c99f5cb96-9gtk6` | `57487489fd-w4jg2` |
+| Gateway | `698bf76b69-7bkl6` | `5bb45bd7b8-f7xtz` |
+| PostgreSQL | `5889bcd6d7-6qrqw` | `7c896fffd7-2s5gc` |
+
+Tras los reinicios se recuperaron el perfil, publicaciones y postulación, cinco objetos de Storage, conexión aceptada, arriendo, pertenencia, mensaje y reporte. El Gateway conservó límites y timeouts. Tras actualizar PostgreSQL, `pg_isready` informó `accepting connections` y había ocho publicaciones. Perfil, publicación 40, conexiones aceptadas y reportes propios devolvieron 200. En el frontend se recuperaron el arriendo activo y el mensaje de ensayo. La evidencia cubre esos registros. Match tuvo una actualización posterior y un nuevo pod operativo. La causa de un código 137 visto en una consola previa queda indeterminada.
+
+El volumen informado es `roomies-pg-tls-test-data-v2`, 8 Gi, `ReadWriteOnce`, montado en `/var/lib/postgresql/data`, con `PGDATA=/var/lib/postgresql/data/pgdata`. Antes de actualizar PostgreSQL se generó un dump CUSTOM y un respaldo de roles y globals sin contraseñas. Se conservó una copia en el volumen fuera de `PGDATA` y otra cifrada independiente del volumen en Windows, fuera del repositorio.
+
+| Artefacto o comprobación | Evidencia |
+|---|---|
+| Dump | Catálogo de 509 entradas, lectura completa con `pg_restore`, `DUMP_READ_OK`. SHA-256 `88234f206d01c2de0ced9cb9b00bf9515dcbbcf2096df434ec9809e097ac2dbf`. |
+| Roles y globals | SHA-256 `d74bab9ca117d3db16dbb5e39e1ff807dd47c982f5ac7084a5fab1330068a75f`. Requiere un mecanismo autorizado para proveer credenciales al recuperar. |
+| Paquete externo | AES-256-CBC, PBKDF2 de 600.000 iteraciones, 31.360 bytes. Descifrado y listado comprobados. Transferencia Base64 con SHA-256 coincidente `9b0bc1ccec6491ee57b4468558e141c7220aa9b2558f2c76e19188ae16307172`. CBC carece de autenticación integrada. La verificación de la huella requiere una referencia independiente bajo custodia. |
+
+**Recuperación propuesta, pendiente de ensayo:** coordinar con el custodio una instancia aislada y compatible, con destino, volumen y autorización identificados. Verificar la huella externa antes de descifrar, cotejar las huellas internas, validar catálogo y restaurar allí roles y dump con un procedimiento aprobado. Comprobar esquema, ACL/RLS, secuencias, registros de control y referencias a Storage, y registrar tiempos y resultado. Mantener los consumidores desconectados durante ese ensayo. Para revertir una imagen o configuración de servicio, conservar primero digest y configuración previos, comprobar el rollout y repetir las sondas de referencia. Si se interviene PostgreSQL, preservar el PVC y evitar dos procesos sobre el mismo `PGDATA`. Una lectura completa del dump y el listado externo son comprobaciones del artefacto. La restauración completa de esta copia sigue pendiente.
+
+### Matriz de aceptación oficial y pendientes
+
+| Criterio de Jira | Estado al 1 de diciembre | Evidencia o pendiente |
+|---|---|---|
+| Gateway y cinco servicios separados, con proceso, rol, URL, imagen, secretos y probes identificados | Parcial | Aplicaciones y probes operativos con las etiquetas registradas. Completar digests, `imageID`, custodia de claves y trazabilidad del PR con destino `dev-web`. |
+| Entregar operaciones mínimas antes de la ventana de B01 | Pendiente de coordinación | Las operaciones cuentan con evidencia funcional posterior. Falta constancia de la coordinación en la ventana indicada. |
+| Gateway público, bloqueo de internos, autorización, orígenes, errores, límites y caída de upstream | Parcial | Sondas reales de acceso, CORS y multipart. Errores 502/503/504 cubiertos en local con dobles, caída real inducida fuera de alcance. Revisar OpenAPI público e inventario de rutas efectivas. |
+| Documentar URL común web y Expo | Parcial | URL documentada y comprobada con Next.js local. Falta registro de configuración efectiva de Expo. La aceptación física se sigue en E04/E06. |
+| PostgreSQL Kubero, Supabase Auth y Storage, roles y permisos | Superado en el alcance ensayado | TLS con los cinco roles y operaciones de Auth y Storage observadas. Mantener la revisión de custodia, la conciliación de ACL y el alcance específico de las operaciones de bucket. |
+| Evidencia autenticada de los cinco servicios | Superado para las operaciones exigidas registradas | Perfil, creación y lectura de aviso, relación aceptada vía canal interno, arriendo F01 y creación y lectura de reporte sobre publicación ajena. La proyección `id_arriendo` en Listado sigue en seguimiento contractual. |
+| Carga Gateway/BFF, lectura pública, rechazo directo y límites reales | Superado para las operaciones ensayadas | Cinco archivos de 5 MB más overhead, 201, lectura pública, rechazo directo probado y 413/415. Quedan fuera formatos adicionales y carga concurrente. |
+| Reiniciar y comprobar datos, objetos y referencias | Superado para la muestra | Reinicios y relecturas registrados por recurso. La restauración completa del respaldo actualizado queda como comprobación adicional de recuperación. |
+| Adjuntar SHA, entorno, PR y comprobaciones sanitizadas | Parcial | TEST y etiquetas registrados, con revisión y digest documentados para Auth/Users. Faltan cotejo de los demás digests y enlace al PR. |
+
+**Seguridad prioritaria:** coordinar la rotación de credenciales previamente expuestas y comprobar custodia y consumidores antes de dar por completa la entrega de seguridad. Las comprobaciones de aislamiento de red complementan la denylist del Ingress.
+
+**Dependencias y reproducibilidad:** SCRUM-103 debe completar la validación de autenticación, idempotencia y reintentos entre servicios. El éxito de Reportes → Match cubre esa llamada. La conciliación de migraciones y ACL manuales se coordina con SCRUM-101 y Convivencia. La conciliación de fotos históricas condiciona la reactivación del worker de Auth/Users. Confirmar el alcance de las imágenes ejecutadas contra los criterios vigentes. La prueba física de Expo se sigue con TI4 en E04/E06.
+
+**Seguimiento:** restauración integral del respaldo operativo, limpieza autorizada de aplicaciones auxiliares, revisión separada de vulnerabilidades npm, avisos OpenAPI y causa del código 137 de Match. La matriz mantiene SCRUM-102 abierto hasta cotejar la evidencia restante. SCRUM-103 y SCRUM-104 conservan su propio alcance.
