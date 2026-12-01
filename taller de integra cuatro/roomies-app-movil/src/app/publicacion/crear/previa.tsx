@@ -138,7 +138,7 @@ export default function Previa() {
       router.dismissAll();
       router.push({
         pathname: "/publicacion/[id]",
-        params: { id: String(resultado.datos.id) },
+        params: { id: String(resultado.datos.id), origen: "catalogo" },
       });
       return;
     }
@@ -230,14 +230,8 @@ export default function Previa() {
 
         {ENVIAR_ENLACE_REFERENCIA && valores.tipo === "Compartida" && enlace ? (
           <View style={styles.filaEnlace}>
-            <Ionicons
-              name="link-outline"
-              size={16}
-              color={paletaPublicacion.textoSecundario}
-            />
-            <Text style={styles.enlaceTexto} numberOfLines={1}>
-              {enlace}
-            </Text>
+            <Ionicons name="link-outline" size={16} color={paletaPublicacion.textoSecundario} />
+            <Text style={styles.enlaceTexto} numberOfLines={1}>{enlace}</Text>
           </View>
         ) : null}
 
