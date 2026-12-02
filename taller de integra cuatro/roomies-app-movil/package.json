@@ -51,6 +51,10 @@
     "test:convivencia": "node --test tests/convivencia.test.mjs",
     "test:arriendos": "node --test tests/arriendosService.test.mjs tests/miArriendo.test.mjs",
     "test:chat": "node --test tests/conversacionesService.test.mjs tests/chatArriendo.test.mjs",
+    "test:tareas": "node --test tests/tareasArriendo.test.mjs",
+    "test:acceso": "node --test tests/accesoConvivencia.test.mjs",
+    "test:contrato": "node --test tests/convivenciaContrato.test.mjs",
+    "verificar:contrato": "node scripts/verificar-contrato.mjs",
     "mock:arriendos": "node scripts/mock-arriendos.mjs"
   },
   "private": true

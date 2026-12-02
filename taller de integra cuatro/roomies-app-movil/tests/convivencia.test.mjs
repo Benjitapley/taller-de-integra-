@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+
+// M4S3-D05: las pruebas marcadas «[solo demo]» ejercitan la demostración (CONVIVENCIA_DEMO_ACTIVA=true), que ya no
+// es el camino real. El camino real se prueba en tests/{miArriendo,chatArriendo,tareasArriendo,accesoConvivencia,
+// convivenciaContrato}.test.mjs.
 import { runInNewContext } from "node:vm";
 import React from "react";
 import * as jsx from "react/jsx-runtime";
@@ -52,6 +56,10 @@ function cargar(ruta) {
         __esModule: true,
       };
       if (nombre === "@/components/chat/EncabezadoContextual") return { default: () => null, __esModule: true };
+      // M4S3-D04: el proveedor de acceso y el modo demo se simulan (esta prueba ejercita la demo).
+      if (nombre === "@/components/convivencia/ConvivenciaAccesoProvider") return { ConvivenciaAccesoProvider: host(React.Fragment) };
+      if (nombre === "@/config/modoDemo") return { CONVIVENCIA_DEMO_ACTIVA: true };
+      if (nombre === "@/components/convivencia/FuncionFueraDeAlcance") return { default: () => React.createElement("span", null, "no disponible"), __esModule: true };
       assert.ok(rutas[nombre], `Dependencia inesperada: ${nombre}`);
       return cargar(rutas[nombre]);
     },
@@ -96,7 +104,7 @@ test("un error de restauración mantiene Reintentar sin habilitar pantallas priv
   assert.doesNotMatch(html, /data-route=/);
 });
 
-test("dashboard y detalle pueden compartir las altas sin modificar los mocks originales", () => {
+test("[solo demo] dashboard y detalle pueden compartir las altas sin modificar los mocks originales", () => {
   const antes = JSON.stringify(datos.TAREAS_MOCK);
   const almacen = crearAlmacenConvivenciaDemo();
   const inicial = almacen.obtenerEstado();
@@ -109,7 +117,7 @@ test("dashboard y detalle pueden compartir las altas sin modificar los mocks ori
   assert.equal(JSON.stringify(datos.TAREAS_MOCK), antes);
 });
 
-test("las suscripciones comparten cambios y liberan oyentes al desmontar una pantalla", () => {
+test("[solo demo] las suscripciones comparten cambios y liberan oyentes al desmontar una pantalla", () => {
   const almacen = crearAlmacenConvivenciaDemo();
   let dashboard = 0;
   let detalle = 0;
@@ -124,7 +132,7 @@ test("las suscripciones comparten cambios y liberan oyentes al desmontar una pan
   assert.equal(detalle, 2);
 });
 
-test("dos almacenes de sesión no comparten tareas o recordatorios creados", () => {
+test("[solo demo] dos almacenes de sesión no comparten tareas o recordatorios creados", () => {
   const primeraSesion = crearAlmacenConvivenciaDemo();
   const segundaSesion = crearAlmacenConvivenciaDemo();
   const inicial = segundaSesion.obtenerEstado();
@@ -133,7 +141,7 @@ test("dos almacenes de sesión no comparten tareas o recordatorios creados", () 
   assert.equal(segundaSesion.obtenerEstado().recordatorios.some((r) => r.titulo === "Solo primera sesión"), false);
 });
 
-test("los recordatorios conservan campos opcionales y generan IDs distintos", () => {
+test("[solo demo] los recordatorios conservan campos opcionales y generan IDs distintos", () => {
   const almacen = crearAlmacenConvivenciaDemo();
   almacen.agregarRecordatorio({ titulo: "Uno", fechaTexto: "Lunes", horaTexto: "09:30", descripcion: "Detalle" });
   almacen.agregarRecordatorio({ titulo: "Dos", fechaTexto: "Martes" });
@@ -144,21 +152,21 @@ test("los recordatorios conservan campos opcionales y generan IDs distintos", ()
   assert.equal(dos.horaTexto, undefined);
 });
 
-test("el chat pendiente no habilita el compositor de demostración", () => {
+test("[solo demo] el chat pendiente no habilita el compositor de demostración", () => {
   chatId = "camila-soto";
   const html = renderToStaticMarkup(React.createElement(ChatContextual));
   assert.match(html, /preseleccionada/);
   assert.doesNotMatch(html, /data-compositor/);
 });
 
-test("el chat preseleccionado muestra su conversación y el compositor", () => {
+test("[solo demo] el chat preseleccionado muestra su conversación y el compositor", () => {
   chatId = "sofia-munoz";
   const html = renderToStaticMarkup(React.createElement(ChatContextual));
   assert.match(html, /data-compositor/);
   assert.match(html, /Gracias por escribirme/);
 });
 
-test("un chat desconocido muestra el estado vacío", () => {
+test("[solo demo] un chat desconocido muestra el estado vacío", () => {
   chatId = "inexistente";
   const html = renderToStaticMarkup(React.createElement(ChatContextual));
   assert.match(html, /No se encontró esta conversación/);

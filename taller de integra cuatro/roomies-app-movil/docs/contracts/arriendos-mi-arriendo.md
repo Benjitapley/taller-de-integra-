@@ -116,7 +116,7 @@ Ninguna se pide corregir a TI2 por ahora; se anotan para ajustar los documentos 
 - **D02 (Matías):** un chat de texto por arriendo, creado al incorporar o al consultar (6.4). Ya no se habla de
   nombres «Roomie»/«Arriendo»; viene un «nombre visible» en `GET /api/conversaciones`.
 - **D03 (Matías):** solo el asignado activo completa; sin borrado, fecha límite ni reapertura; `PATCH /api/tareas/{id}`
-  solo acepta `id_asignado` (6.3).
+  solo acepta `id_asignado` (6.3). Implementado en el móvil: ver [`docs/qa/d03-tareas.md`](../qa/d03-tareas.md).
 
 ## Verificación
 

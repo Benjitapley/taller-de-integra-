@@ -7,7 +7,13 @@ export type CargarMiArriendo = () => Promise<ResultadoMiArriendo>;
 
 const MENSAJE_FALLO_INESPERADO = "No pudimos consultar tu arriendo. Inténtalo otra vez.";
 
-export function crearAlmacenMiArriendo(cargar: CargarMiArriendo = () => consultarMiArriendo()) {
+/** Avisos al almacen de acceso compartido (M4S3-D04): Mi arriendo confirma o pierde la pertenencia. */
+export interface AvisosAcceso {
+  alConfirmar?: () => void;
+  alPerder?: () => void;
+}
+
+export function crearAlmacenMiArriendo(cargar: CargarMiArriendo = () => consultarMiArriendo(), avisos: AvisosAcceso = {}) {
   let estado: EstadoMiArriendo = { tipo: "cargando" };
   let generacion = 0;
   const oyentes = new Set<() => void>();
@@ -28,6 +34,7 @@ export function crearAlmacenMiArriendo(cargar: CargarMiArriendo = () => consulta
 
   function aplicar(resultado: ResultadoMiArriendo) {
     if (resultado.exito) {
+      avisos.alConfirmar?.();
       publicar({
         tipo: "datos",
         arriendo: resultado.arriendo,
@@ -40,10 +47,12 @@ export function crearAlmacenMiArriendo(cargar: CargarMiArriendo = () => consulta
     // Pérdida de pertenencia o de acceso (p. ej. retiro): se descartan los datos privados.
     if (resultado.codigo === "sin_pertenencia") {
       publicar({ tipo: "sin_pertenencia" });
+      avisos.alPerder?.();
       return;
     }
     if (resultado.codigo === "sin_permiso") {
       publicar({ tipo: "sin_permiso", error: resultado });
+      avisos.alPerder?.();
       return;
     }
     // Sin sesión o token rechazado: no se puede confirmar la pertenencia; no se conservan datos.
@@ -101,7 +110,18 @@ export function crearAlmacenMiArriendo(cargar: CargarMiArriendo = () => consulta
     generacion += 1;
   }
 
-  return { suscribir, obtenerEstado, recargar, invalidar };
+  /**
+   * M4S3-D04: otra pantalla (chat o tareas) detecto que ya no hay acceso. Se borran los datos privados de
+   * Mi arriendo (integrantes incluidos) y se descarta cualquier lectura en curso: volver atras no los recupera.
+   * No avisa de vuelta al almacen de acceso (ya lo sabe). La proxima vez que se enfoque, Mi arriendo se relee.
+   */
+  function revocar() {
+    if (estado.tipo !== "datos") return;
+    generacion += 1;
+    publicar({ tipo: "sin_pertenencia" });
+  }
+
+  return { suscribir, obtenerEstado, recargar, invalidar, revocar };
 }
 
 export type AlmacenMiArriendo = ReturnType<typeof crearAlmacenMiArriendo>;

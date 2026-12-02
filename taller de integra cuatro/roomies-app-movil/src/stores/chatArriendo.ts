@@ -39,6 +39,10 @@ export interface OpcionesControladorChat {
   generarId?: () => string;
   ahoraIso?: () => string;
   limite?: number;
+  /** M4S3-D04: se llama cuando ESTE controlador detecta que ya no hay acceso (403/404 con el chat abierto). */
+  alPerderAcceso?: () => void;
+  /** M4S3-D04: si ya se sabe que no hay acceso (otra pantalla lo detecto), no se piden datos. */
+  accesoBloqueado?: () => boolean;
 }
 
 export type ResultadoEnvio =
@@ -59,6 +63,8 @@ export function crearControladorChat(opciones: OpcionesControladorChat) {
   const ahoraIso = opciones.ahoraIso ?? (() => new Date().toISOString());
   const limite = opciones.limite ?? LIMITE_MENSAJES_POR_PAGINA;
   const idConversacionInicial = opciones.idConversacionInicial ?? null;
+  const alPerderAcceso = opciones.alPerderAcceso;
+  const accesoBloqueado = opciones.accesoBloqueado;
 
   let estado: EstadoChat = ESTADO_CHAT_INICIAL;
   // id_usuario de quien usa la app: la API no marca los mensajes propios, se comparan con este.
@@ -91,6 +97,7 @@ export function crearControladorChat(opciones: OpcionesControladorChat) {
     miIdUsuario = null;
     usuarioResuelto = false;
     despachar({ tipo: "sin_acceso" });
+    alPerderAcceso?.(); // M4S3-D04: Mi arriendo y las tareas se enteran
   }
 
   // Contrato v2: quien no es integrante activo (por ejemplo, fue retirado) recibe 403 sin_permiso,
@@ -123,6 +130,11 @@ export function crearControladorChat(opciones: OpcionesControladorChat) {
   /** Busca la conversacion y mi usuario (si hace falta) y carga la primera pagina. Tambien sirve para reintentar. */
   async function iniciar(): Promise<void> {
     if (iniciando) return;
+    // Acceso ya revocado: no se hace ninguna peticion; la pantalla muestra «sin acceso».
+    if (accesoBloqueado?.()) {
+      revocar();
+      return;
+    }
     iniciando = true;
     const gen = generacion;
     try {
@@ -275,6 +287,20 @@ export function crearControladorChat(opciones: OpcionesControladorChat) {
     iniciando = false;
   }
 
+  /**
+   * M4S3-D04: otra pantalla detecto el retiro (o la app volvio del segundo plano y lo confirmo).
+   * Borra mensajes, borradores en vuelo y mi id, y descarta toda respuesta pendiente (peticion en vuelo).
+   * No avisa de vuelta: quien llama ya lo sabe.
+   */
+  function revocar(): void {
+    if (estado.fase === "sin_acceso") return;
+    generacion += 1;
+    iniciando = false;
+    miIdUsuario = null;
+    usuarioResuelto = false;
+    despachar({ tipo: "sin_acceso" });
+  }
+
   return {
     suscribir,
     obtenerEstado,
@@ -286,6 +312,7 @@ export function crearControladorChat(opciones: OpcionesControladorChat) {
     reintentar,
     descartar,
     desactivar,
+    revocar,
   };
 }
 

@@ -80,12 +80,10 @@ e `/{id}/integrantes`.
 
 ## 4. Limitaciones conocidas de esta entrega
 
-- «Chat del arriendo» y «Organización de la casa» aparecen deshabilitados («Disponible próximamente»). D02 y D03
-  cambian `CHAT_ARRIENDO_REAL` / `TAREAS_ARRIENDO_REAL` en `src/constants/funcionesArriendo.ts` al integrar sus
-  pantallas reales. Las rutas `/arriendo/chat` y `/convivencia/tareas` siguen con su contenido demostrativo hasta
-  D02/D03; el bloqueo por ruta directa corresponde a D04.
-- La pestaña Chat conserva la tarjeta «Chats» con un contador de muestra (`CHATS_SIN_LEER_MOCK`): es un flujo
-  excluido del alcance (B05).
+- «Chat del arriendo» (D02) y «Organización de la casa» (D03) abren sus pantallas reales (`/arriendo/chat` y
+  `/convivencia/tareas`); las banderas están en `src/constants/funcionesArriendo.ts`. La revocación tras un retiro y la
+  limpieza de simulaciones (tarjeta «Chats» y contador de muestra solo en modo demo) son M4S3-D04
+  (`docs/qa/d04-revocacion-convivencia.md`).
 - El dashboard con datos de muestra sigue disponible solo con `EXPO_PUBLIC_CONVIVENCIA_DEMO=1`. Los candidatos y
   demostraciones con API real no deben definir esa variable.
 - Mientras `/integrantes` no exista, el chat (avatares) y la lista no muestran personas: es el comportamiento

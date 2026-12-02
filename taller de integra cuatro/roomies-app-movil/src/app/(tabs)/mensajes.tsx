@@ -15,23 +15,28 @@ export default function SelectorChatArriendo() {
   return (
     <View style={[styles.pantalla, { paddingTop: 20 + insets.top }]}>
       <Text style={styles.titulo}>Chat</Text>
-      <Text style={styles.subtitulo}>Elige dónde quieres entrar</Text>
+      <Text style={styles.subtitulo}>{CONVIVENCIA_DEMO_ACTIVA ? "Elige dónde quieres entrar" : "Tu espacio de convivencia"}</Text>
 
-      <Pressable style={styles.tarjeta} onPress={() => router.push("/chats")}>
-        <View style={styles.iconoCirculo}>
-          <Ionicons name="chatbubble-outline" size={22} color="#4F46E5" />
-        </View>
-        <View style={styles.tarjetaTextos}>
-          <Text style={styles.tarjetaTitulo}>Chats</Text>
-          <Text style={styles.tarjetaSubtitulo}>Tus conversaciones</Text>
-        </View>
-        {CHATS_SIN_LEER_MOCK > 0 && (
-          <View style={styles.badge}>
-            <Text style={styles.badgeTexto}>{CHATS_SIN_LEER_MOCK}</Text>
+      {/* M4S3-D04: «Chats» (conversaciones exploratorias y contador de muestra) solo existe en modo demo. */}
+      {CONVIVENCIA_DEMO_ACTIVA ? (
+        <>
+        <Pressable style={styles.tarjeta} onPress={() => router.push("/chats")}>
+          <View style={styles.iconoCirculo}>
+            <Ionicons name="chatbubble-outline" size={22} color="#4F46E5" />
           </View>
-        )}
-        <Ionicons name="chevron-forward" size={20} color="#4F46E5" />
-      </Pressable>
+          <View style={styles.tarjetaTextos}>
+            <Text style={styles.tarjetaTitulo}>Chats</Text>
+            <Text style={styles.tarjetaSubtitulo}>Tus conversaciones</Text>
+          </View>
+          {CHATS_SIN_LEER_MOCK > 0 && (
+            <View style={styles.badge}>
+              <Text style={styles.badgeTexto}>{CHATS_SIN_LEER_MOCK}</Text>
+            </View>
+          )}
+          <Ionicons name="chevron-forward" size={20} color="#4F46E5" />
+        </Pressable>
+        </>
+      ) : null}
 
       <Pressable style={styles.tarjeta} onPress={() => router.push("/arriendo")}>
         <View style={styles.iconoCirculo}>

@@ -1,8 +1,12 @@
 import { router } from "expo-router";
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import FuncionFueraDeAlcance from "@/components/convivencia/FuncionFueraDeAlcance";
+import { CONVIVENCIA_DEMO_ACTIVA } from "@/config/modoDemo";
 import { CHATS_EXPLORATORIOS_MOCK } from "@/data/chatsMock";
 
 export default function ListaChats() {
+  // M4S3-D04: los chats exploratorios y de postulacion estan fuera del alcance; sin modo demo no se muestran datos de muestra.
+  if (!CONVIVENCIA_DEMO_ACTIVA) return <FuncionFueraDeAlcance nombre="Los chats de postulación" />;
   return (
     <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenedor}>
       {CHATS_EXPLORATORIOS_MOCK.map((chat) => (

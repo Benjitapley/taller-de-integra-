@@ -34,7 +34,12 @@ const MAS_INTEGRANTES = [
 ];
 const EX_INTEGRANTE = { id_usuario: 99, nombre: "Ex Integrante", foto: null, es_responsable: false, fecha_ingreso: "2026-11-20", fecha_salida: "2026-11-24" };
 
+// M4S3-D03: con un escenario de tareas, el usuario simulado (id 7) es integrante del arriendo.
+const YO_INTEGRANTE = { id_usuario: 7, nombre: "Tomás Fuentes", foto: null, es_responsable: false, fecha_ingreso: "2026-11-20", fecha_salida: null };
+let incluirYo = false;
+
 function activos() {
+  if (incluirYo) return [YO_INTEGRANTE, INTEGRANTES[0], INTEGRANTES[1]];
   return escenario === "paginas" ? MAS_INTEGRANTES : INTEGRANTES;
 }
 
@@ -70,7 +75,7 @@ const CABECERAS = {
   "Cache-Control": "no-store",
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "Authorization, Content-Type",
-  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
 };
 
 function responder(res, estado, cuerpo) {
@@ -266,6 +271,188 @@ async function manejarChat(req, res, url) {
   return true;
 }
 
+
+// ---------------------------------------------------------------------------
+// Tareas del arriendo (M4S3-D03). Contrato Sprint 3 v2, cap. 6.3 + decision D04. SOLO DESARROLLO.
+// Se cambia de escenario con GET /__tareas/<nombre> (reinicia las tareas). El usuario simulado es
+// id_usuario 7 e integrante del arriendo 7 (con 11 y 12). Es independiente del chat.
+// Reglas que imita: solo integrantes activos; solo el asignado completa (otro: 403); PATCH
+// /api/tareas/{id} solo acepta id_asignado; sin borrado, fecha limite ni reapertura.
+// ---------------------------------------------------------------------------
+const ESCENARIOS_TAREAS = {
+  tareas: "6 tareas: 4 pendientes (1 asignada a ti, 1 a Camila, 1 sin asignar, 1 a Valentina) y 2 completadas.",
+  "tareas-vacio": "Sin tareas.",
+  "tareas-paginas": "55 tareas, páginas de 20 con cursor (prueba «Cargar más tareas» y el filtro).",
+  "tareas-retirado": "Todas las rutas de tareas responden 403 sin_permiso (retiro durante el uso).",
+  "tareas-retiro-al-completar": "Lista y creación funcionan, pero completar y asignar responden 403 y la siguiente lectura también (te retiran en ese momento).",
+  "tareas-falla-crear": "El primer POST de cada título se guarda pero responde 503 (la respuesta se «pierde»): al reintentar queda duplicada, porque no hay Idempotency-Key.",
+  "tareas-lento": "La lista tarda 6 s: prueba respuestas tardías al cambiar de filtro, de cuenta o al salir.",
+};
+let retirado = false;
+let escenarioTareas = null;
+let tareas = [];
+let siguienteIdTarea = 1;
+let tareasPerdidas = false;
+const tituloYaFallo = new Set();
+const ID_TAREAS_ARRIENDO = 7;
+const IDS_INTEGRANTES = [7, 11, 12];
+
+function agregarTarea(titulo, idAsignado = null, estado = "Pendiente", descripcion = null) {
+  const tarea = {
+    id_tarea: siguienteIdTarea++, id_arriendo: ID_TAREAS_ARRIENDO, titulo, descripcion,
+    id_asignado: idAsignado, estado, id_creador: 11,
+    fecha_creacion: new Date(Date.now() - (60 - siguienteIdTarea) * 3_600_000).toISOString().replace(/\.\d{3}Z$/, "Z"),
+  };
+  tareas.push(tarea);
+  return tarea;
+}
+
+function reiniciarTareas(nombre) {
+  escenarioTareas = nombre;
+  incluirYo = true;
+  tareas = [];
+  siguienteIdTarea = 1;
+  tareasPerdidas = false;
+  tituloYaFallo.clear();
+  if (nombre === "tareas-vacio") return;
+  if (nombre === "tareas-paginas") {
+    for (let i = 1; i <= 55; i++) agregarTarea(`Tarea de prueba ${i}`, IDS_INTEGRANTES[i % 3], i % 4 === 0 ? "Completada" : "Pendiente");
+    return;
+  }
+  agregarTarea("Aseo de la cocina", 7, "Pendiente", "Piso, mesón y loza pendiente");
+  agregarTarea("Sacar la basura", 11);
+  agregarTarea("Comprar pan y leche");
+  agregarTarea("Regar las plantas", 12);
+  agregarTarea("Limpiar el baño", 7, "Completada");
+  agregarTarea("Pagar la cuenta de internet", 11, "Completada");
+}
+
+const sinAccesoTareas = (res) => errorContrato(res, 403, "sin_permiso", "No eres integrante activo de este arriendo.");
+
+/** Devuelve true si la petición era de tareas y ya se respondió. */
+async function manejarTareas(req, res, url) {
+  const lista = url.pathname.match(/^\/api\/arriendos\/([1-9]\d*)\/tareas$/);
+  const una = url.pathname.match(/^\/api\/tareas\/([1-9]\d*)(\/estado)?$/);
+  if (!lista && !una) return false;
+  if (escenarioTareas === null) {
+    responder(res, 404, { detail: "Ruta no disponible." });
+    return true;
+  }
+  if (escenarioTareas === "tareas-retirado" || tareasPerdidas) {
+    sinAccesoTareas(res);
+    return true;
+  }
+
+  if (lista) {
+    if (Number(lista[1]) !== ID_TAREAS_ARRIENDO) {
+      sinAccesoTareas(res);
+      return true;
+    }
+    if (req.method === "POST") {
+      const cuerpo = await leerCuerpo(req);
+      const titulo = typeof cuerpo?.titulo === "string" ? cuerpo.titulo.trim() : "";
+      const descripcion = cuerpo?.descripcion;
+      const asignado = cuerpo?.id_asignado;
+      const clavesPermitidas = ["titulo", "descripcion", "id_asignado"];
+      const valido = cuerpo && typeof cuerpo === "object"
+        && Object.keys(cuerpo).every((k) => clavesPermitidas.includes(k))
+        && titulo.length >= 1 && titulo.length <= 120
+        && (descripcion === undefined || (typeof descripcion === "string" && descripcion.length <= 1000))
+        && (asignado === undefined || IDS_INTEGRANTES.includes(asignado));
+      if (!valido) {
+        errorContrato(res, 422, "validacion", "titulo (1-120), descripcion (<=1000) e id_asignado (integrante activo).");
+        return true;
+      }
+      const nueva = agregarTarea(titulo, asignado ?? null, "Pendiente", descripcion ?? null);
+      if (escenarioTareas === "tareas-falla-crear" && !tituloYaFallo.has(titulo)) {
+        tituloYaFallo.add(titulo);
+        errorContrato(res, 503, "dependencia_no_disponible", "La respuesta no pudo completarse.");
+        return true;
+      }
+      responder(res, 201, nueva);
+      return true;
+    }
+
+    const limite = Number(url.searchParams.get("limite") ?? 20);
+    if (!Number.isInteger(limite) || limite < 1 || limite > 100) {
+      errorContrato(res, 422, "validacion", "limite fuera de rango (1-100).");
+      return true;
+    }
+    const estadoFiltro = url.searchParams.get("estado");
+    if (estadoFiltro !== null && !["Pendiente", "Completada"].includes(estadoFiltro)) {
+      errorContrato(res, 422, "validacion", "estado inválido.");
+      return true;
+    }
+    const cursor = url.searchParams.get("cursor");
+    let desde = 0;
+    if (cursor !== null) {
+      // El cursor queda ligado al filtro: uno de otro filtro es inválido (contrato 1.3).
+      const m = cursor.match(/^(Todas|Pendiente|Completada):(\d+)$/);
+      if (!m || m[1] !== (estadoFiltro ?? "Todas")) {
+        errorContrato(res, 422, "validacion", "cursor inválido.");
+        return true;
+      }
+      desde = Number(m[2]);
+    }
+    if (escenarioTareas === "tareas-lento") await esperar(RETRASO_LENTO_MS);
+    // Orden total estable: id_tarea ascendente (keyset por id).
+    const candidatas = tareas.filter((t) => (estadoFiltro === null || t.estado === estadoFiltro) && t.id_tarea > desde)
+      .sort((a, b) => a.id_tarea - b.id_tarea);
+    const items = candidatas.slice(0, limite);
+    const hayMas = candidatas.length > limite;
+    responder(res, 200, { items, siguiente_cursor: hayMas ? `${estadoFiltro ?? "Todas"}:${items[items.length - 1].id_tarea}` : null });
+    return true;
+  }
+
+  const tarea = tareas.find((t) => t.id_tarea === Number(una[1]));
+  if (!tarea) {
+    errorContrato(res, 404, "no_encontrado", "La tarea no existe.");
+    return true;
+  }
+  if (req.method !== "PATCH") {
+    errorContrato(res, 405, "metodo_no_permitido", "Método no permitido.");
+    return true;
+  }
+  const cuerpo = await leerCuerpo(req);
+  if (escenarioTareas === "tareas-retiro-al-completar") {
+    tareasPerdidas = true;
+    sinAccesoTareas(res);
+    return true;
+  }
+
+  if (una[2]) {
+    // PATCH /api/tareas/{id}/estado: solo "Completada", y solo el asignado activo.
+    if (cuerpo?.estado !== "Completada" || Object.keys(cuerpo).length !== 1) {
+      errorContrato(res, 422, "validacion", "Solo se acepta estado = Completada (no se reabre).");
+      return true;
+    }
+    if (tarea.id_asignado !== 7) {
+      errorContrato(res, 403, "sin_permiso", "Solo el asignado activo puede completar la tarea.");
+      return true;
+    }
+    if (tarea.estado === "Completada") {
+      errorContrato(res, 409, "estado_invalido", "La tarea ya está completada.");
+      return true;
+    }
+    tarea.estado = "Completada";
+    responder(res, 200, tarea);
+    return true;
+  }
+
+  // PATCH /api/tareas/{id}: solo id_asignado (integrante activo).
+  if (!cuerpo || Object.keys(cuerpo).length !== 1 || !IDS_INTEGRANTES.includes(cuerpo.id_asignado)) {
+    errorContrato(res, 422, "validacion", "Solo se acepta id_asignado de un integrante activo.");
+    return true;
+  }
+  if (tarea.estado === "Completada") {
+    errorContrato(res, 409, "estado_invalido", "No se reasigna una tarea completada.");
+    return true;
+  }
+  tarea.id_asignado = cuerpo.id_asignado;
+  responder(res, 200, tarea);
+  return true;
+}
+
 createServer(async (req, res) => {
   const url = new URL(req.url ?? "/", "http://mock.local");
 
@@ -275,6 +462,8 @@ createServer(async (req, res) => {
   if (cambio) {
     if (!(cambio[1] in ESCENARIOS)) return responder(res, 404, { detail: "Escenario desconocido.", disponibles: Object.keys(ESCENARIOS) });
     escenario = cambio[1];
+    incluirYo = false;
+    escenarioTareas = null;
     console.log(`Escenario: ${escenario}`);
     return responder(res, 200, { escenario, descripcion: ESCENARIOS[escenario] });
   }
@@ -287,14 +476,41 @@ createServer(async (req, res) => {
     return responder(res, 200, { escenario: escenarioChat, descripcion: ESCENARIOS_CHAT[escenarioChat] });
   }
 
+  const cambioTareas = url.pathname.match(/^\/__tareas\/([a-z0-9-]+)$/);
+  if (cambioTareas) {
+    if (!(cambioTareas[1] in ESCENARIOS_TAREAS)) return responder(res, 404, { detail: "Escenario de tareas desconocido.", disponibles: Object.keys(ESCENARIOS_TAREAS) });
+    escenario = "activo";
+    reiniciarTareas(cambioTareas[1]);
+    console.log(`Escenario de tareas: ${escenarioTareas}`);
+    return responder(res, 200, { escenario: escenarioTareas, descripcion: ESCENARIOS_TAREAS[escenarioTareas] });
+  }
+
   const envioChat = req.method === "POST" && /^\/api\/conversaciones\/[1-9]\d*\/mensajes$/.test(url.pathname);
-  if (req.method !== "GET" && !envioChat) return error(res, 405, "metodo_no_permitido", "Método no permitido.");
+  const envioTareas = (req.method === "POST" && /^\/api\/arriendos\/[1-9]\d*\/tareas$/.test(url.pathname))
+    || (req.method === "PATCH" && /^\/api\/tareas\/[1-9]\d*(\/estado)?$/.test(url.pathname));
+  if (req.method !== "GET" && !envioChat && !envioTareas) return error(res, 405, "metodo_no_permitido", "Método no permitido.");
 
   if (!/^Bearer\s+\S+$/.test(req.headers.authorization ?? "")) return error(res, 401, "no_autenticado", "Se requiere sesión válida.");
 
   if (escenario === "error-503") return error(res, 503, "dependencia_no_disponible", "Otro servicio no respondió.");
 
+  // M4S3-D04: simula el retiro del usuario con las pantallas abiertas. GET /__retiro lo retira;
+  // GET /__reingreso lo devuelve al arriendo. Contrato 1.4: Mi arriendo da 404 (no hay arriendo activo) y
+  // cualquier recurso del arriendo (integrantes, chat, tareas) da 403 sin_permiso, historial incluido.
+  if (url.pathname === "/__retiro" || url.pathname === "/__reingreso") {
+    retirado = url.pathname === "/__retiro";
+    console.log(retirado ? "Usuario RETIRADO del arriendo" : "Usuario de vuelta en el arriendo");
+    return responder(res, 200, { retirado });
+  }
+  if (retirado) {
+    if (url.pathname === "/api/arriendos/mio") return errorContrato(res, 404, "no_encontrado", "No tienes un arriendo activo.");
+    if (/^\/api\/(arriendos\/[1-9]\d*|conversaciones|tareas)/.test(url.pathname)) {
+      return errorContrato(res, 403, "sin_permiso", "Ya no eres integrante activo de este arriendo.");
+    }
+  }
+
   if (await manejarChat(req, res, url)) return;
+  if (await manejarTareas(req, res, url)) return;
 
   if (url.pathname === "/api/arriendos/mio") {
     if (escenario === "sin-ruta") return responder(res, 404, { detail: "Ruta no disponible." });
@@ -349,4 +565,7 @@ createServer(async (req, res) => {
   console.log("Chat del arriendo (GET /__chat/<nombre>, reinicia los mensajes):");
   for (const [nombre, descripcion] of Object.entries(ESCENARIOS_CHAT)) console.log(`  ${nombre.padEnd(26)} ${descripcion}`);
   console.log(`Escenario de chat inicial: ${escenarioChat}`);
+  console.log("Retiro con pantallas abiertas: GET /__retiro (te retira) y GET /__reingreso (vuelves).");
+  console.log("Tareas del arriendo (GET /__tareas/<nombre>, activa el arriendo 7 con tu usuario y reinicia las tareas):");
+  for (const [nombre, descripcion] of Object.entries(ESCENARIOS_TAREAS)) console.log(`  ${nombre.padEnd(28)} ${descripcion}`);
 });

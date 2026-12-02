@@ -3,6 +3,8 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import ContenedorChat from "@/components/chat/ContenedorChat";
 import EncabezadoContextual from "@/components/chat/EncabezadoContextual";
+import FuncionFueraDeAlcance from "@/components/convivencia/FuncionFueraDeAlcance";
+import { CONVIVENCIA_DEMO_ACTIVA } from "@/config/modoDemo";
 import { CHATS_EXPLORATORIOS_MOCK } from "@/data/chatsMock";
 import { USUARIO_ACTUAL_MOCK } from "@/data/convivenciaMock";
 import type { MensajeConvivencia } from "@/types/Convivencia";
@@ -16,6 +18,8 @@ function horaActualTexto(): string {
 
 export default function ChatContextual() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  // M4S3-D04: sin modo demo, la ruta directa no muestra conversaciones de muestra.
+  if (!CONVIVENCIA_DEMO_ACTIVA) return <FuncionFueraDeAlcance nombre="Los chats de postulación" />;
   return <Conversacion key={id} id={id} />;
 }
 

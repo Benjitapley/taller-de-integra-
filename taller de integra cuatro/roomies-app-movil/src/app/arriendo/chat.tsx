@@ -63,6 +63,7 @@ function ChatConectado({ idConversacion }: { idConversacion: string | null }) {
       <PantallaEstado>
         <Text style={styles.titulo}>Ya no tienes acceso a este chat</Text>
         <Text style={styles.texto}>Los mensajes de esta conversación ya no están disponibles para tu cuenta.</Text>
+        <CustomButton titulo="Comprobar de nuevo" onPress={chat.comprobarAcceso} />
         <CustomButton titulo="Volver" variante="contorno" onPress={volver} />
       </PantallaEstado>
     );

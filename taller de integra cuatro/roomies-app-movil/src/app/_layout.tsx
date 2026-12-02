@@ -4,6 +4,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { CustomButton } from "@/components/CustomButton";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { iniciarCicloSesionSupabase } from "@/lib/supabase";
+import { ConvivenciaAccesoProvider } from "@/components/convivencia/ConvivenciaAccesoProvider";
 import { ConvivenciaDemoProvider } from "@/components/convivencia/ConvivenciaDemoProvider";
 
 export default function RootLayout() {
@@ -11,9 +12,11 @@ export default function RootLayout() {
 
   return (
     <AuthProvider>
-      <ConvivenciaDemoProvider>
-        <NavegacionPrincipal />
-      </ConvivenciaDemoProvider>
+      <ConvivenciaAccesoProvider>
+        <ConvivenciaDemoProvider>
+          <NavegacionPrincipal />
+        </ConvivenciaDemoProvider>
+      </ConvivenciaAccesoProvider>
     </AuthProvider>
   );
 }
