@@ -31,6 +31,12 @@ SCRUM-113 añadió el reenvío de Idempotency-Key y la migración 003 de dedupli
 
 La captura de Expo Web muestra un 503. El 01/12 se reprodujo con un GET sin credenciales al Gateway de Render en `/api/reportes/mios?limite=1`: HTTP 503 y `{"detail":"Servicio no configurado."}`. En el Gateway de main, la ausencia de un destino para esa ruta produce exactamente esa respuesta. TI2 debe comprobar `REPORTES_UPSTREAM_URL` en el despliegue del Gateway, la salud del servicio de Reportes y la versión desplegada. Tras configurarlo, verificar con una sesión de prueba que el GET devuelve 200 con `items` y `siguiente_cursor`.
 
+## Prueba de publicaciones en TEST · 02/12/2026
+
+La rama local `codex/integracion-local-reportes-publicaciones` (commit `058cc2f`) combina SCRUM-128 con el detalle real de SCRUM-131. Desde Expo Go se envió el reporte #3 y apareció en Mis reportes como Pendiente. El reporte #2, creado desde el navegador, pasó de Pendiente a En revisión y luego a Resuelto mediante la API administrativa. Al actualizar en el teléfono, el #2 mostró cada nuevo estado y el #3 siguió pendiente.
+
+En la rama del PR #93 queda pendiente integrar el detalle real y verificar el envío desde esa versión. La prueba del panel web administrativo queda pendiente. Se pospone el acceso «Reportar integrante» y su prueba con dos cuentas que comparten arriendo.
+
 ## Verificación de cierre pendiente
 
 1. En Expo Go abrir un aviso, elegir categoría, comprobar descripción vacía y mayor de 1000 caracteres.
