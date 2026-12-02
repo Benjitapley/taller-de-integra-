@@ -45,8 +45,8 @@ def test_doble_click_concurrente_libera_una_plaza(service,ports,repository):
 
 def test_pendientes_reasignables_completadas_intactas(service,ports,repository):
     setup(service,ports)
-    pending = repository.create_task(1,3,"Aseo",None,2)
-    completed = repository.create_task(1,3,"Compra",None,2)
+    pending = repository.create_task(1,2,"Aseo",None,2)
+    completed = repository.create_task(1,2,"Compra",None,2)
     repository.complete_task(completed["id_tarea"],2)
     service.expel(1,1,REASON)
     rows = {task["id_tarea"]:task for task in repository.list_tasks(1,3,None,None,20)[0]}
@@ -54,7 +54,7 @@ def test_pendientes_reasignables_completadas_intactas(service,ports,repository):
     assert rows[completed["id_tarea"]]["id_asignado"] == 2
     assert rows[completed["id_tarea"]]["estado"] == "Completada"
     assert repository.reassign_task(pending["id_tarea"],3,3)["id_asignado"] == 3
-    assert all(not member["es_responsable"] for member in repository.members(1,3))
+    assert next(member for member in repository.members(1,3) if member["id_usuario"]==3)["es_responsable"]
 
 
 def test_ultimo_finaliza_y_outbox_se_recupera(service,ports,repository,monkeypatch):

@@ -44,7 +44,7 @@ export default function LocationFields({ initialRegion, initialCommune }: { init
       <span aria-readonly="true" style={{ display: "block", padding: "11px 13px", minHeight: 42, border: "1px solid var(--line)", borderRadius: 12, background: "var(--soft)", color: "var(--foreground)" }}>{region?.nombre ?? "La Araucanía"}</span>
     </label>
     <label>Comuna de La Araucanía
-      <select data-publication-commune required={!initialCommune} disabled={!region} value={selected || (initialRegion === region?.id_region ? initialCommune ?? "" : "")} onChange={event => setSelected(event.target.value)}>
+      <select aria-label="Comuna de La Araucanía" data-publication-commune required={!initialCommune} disabled={!region} value={selected || (initialRegion === region?.id_region ? initialCommune ?? "" : "")} onChange={event => setSelected(event.target.value)}>
         <option value="">{initialCommune ? "Conservar comuna actual" : "Selecciona una comuna"}</option>
         {communes.map(item => <option value={item.id_comuna} key={item.id_comuna}>{item.nombre}</option>)}
       </select>

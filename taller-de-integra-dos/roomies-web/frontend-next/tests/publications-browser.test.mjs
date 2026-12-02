@@ -26,7 +26,7 @@ test("S3R-E01: cursor, errores canónicos, fotos recuperables, edición y cierre
   const upstream = createServer((request, response) => {
     response.setHeader("Content-Type", "application/json");
     const path = new URL(request.url, "http://fixture.local").pathname;
-    const body = path === "/local/v1/perfil" ? { nombre: "Cuenta E01" } :
+    const body = path === "/local/v1/perfil" ? { nombre: "Cuenta E01", id_usuario: 11 } :
       path === "/api/regiones" ? [{ id_region: 9, nombre: "La Araucanía" }, { id_region: 8, nombre: "Biobío" }] :
       path === "/api/regiones/9/comunas" ? [{ id_comuna: 9101, nombre: "Temuco", id_region: 9 }] :
       path === "/api/publicaciones/42" ? fixture : [];
@@ -158,6 +158,7 @@ test("S3R-E01: cursor, errores canónicos, fotos recuperables, edición y cierre
     }
     const data = await new Response(req.postDataBuffer(), { headers: { "Content-Type": req.headers()["content-type"] } }).formData();
     mutations.push({ method: req.method(), path: url.pathname, key: req.headers()["idempotency-key"], title: data.get("titulo"),
+      kind: data.get("tipo"),
       price: data.get("precio"), capacity: data.get("cupos_totales"), retained: data.get("imagenes_conservar"), files: await Promise.all(data.getAll("imagenes").map(async file => ({ name: file.name, bytes: Buffer.from(await file.arrayBuffer()).toString("base64") }))) });
     if (failure === "network") return route.abort("failed");
     if (failure) return route.fulfill({ status: failure, json: { codigo: failure === 409 ? "configuracion_bloqueada" : failure === 422 ? "validacion" : "dependencia_no_disponible",
@@ -165,32 +166,70 @@ test("S3R-E01: cursor, errores canónicos, fotos recuperables, edición y cierre
       ...(failure === 422 ? { detalles: [{ campo: "id_comuna", mensaje: "La comuna no pertenece a la región." }] } : {}) } });
     fixture.precio = Number(data.get("precio"));
     fixture.cupos_totales = Number(data.get("cupos_totales"));
+    fixture.tipo = data.get("tipo");
+    fixture.titulo = data.get("titulo");
     if (req.method() === "PUT") fixture.imagenes = [{ id_imagen: 12, url: "https://images.example.test/12.png", orden: 0 }, { id_imagen: 16, url: "https://images.example.test/16.png", orden: 1 }];
     return route.fulfill({ status: req.method() === "POST" ? 201 : 200, json: fixture });
   });
   await page.goto(base + "/publicar");
-  await page.getByRole("button", { name: "Continuar →", exact: true }).click();
-  await page.getByLabel("Título", { exact: true }).fill("Título conservado ante fallos");
+  await page.getByRole("heading", { name: "Compartir una oportunidad", exact: true }).waitFor();
+  await page.getByRole("button", { name: "Continuar: Publicar un arriendo", exact: true }).click();
+  await page.getByRole("heading", { name: "Crear publicación", exact: true }).waitFor();
+  assert.equal(await page.getByRole("list", { name: "Pasos para publicar" }).locator("li").count(), 2);
+  assert.equal(await page.getByRole("button", { name: "Publicar ahora", exact: true }).count(), 0);
+  await page.getByLabel("Título de publicación", { exact: true }).fill("Título conservado ante fallos");
   await page.getByLabel("Tipo de vivienda").selectOption("Habitacion");
   await page.getByLabel("Comuna de La Araucanía").selectOption("9101");
-  const priceInput = page.getByLabel("Precio del arriendo (CLP)", { exact: true });
+  let priceInput = page.getByLabel("Precio mensual (CLP)", { exact: true });
   await page.getByLabel("Capacidad total", { exact: true }).fill("2");
   await page.getByLabel("Descripción", { exact: true }).fill("Descripción que debe conservarse");
+  await page.getByText("Reglas de convivencia (opcional)", { exact: true }).click();
   await page.getByLabel("Regla 1", { exact: true }).fill("Sin humo");
-  await page.locator('input[type="file"]').setInputFiles(["equipo.png", "pieza.png", "entrada.png"].map(name => ({ name, mimeType: "image/png", buffer: png })));
-  for (const invalid of ["100.5", "-1", "1000000000000"]) {
-    await priceInput.fill(invalid);
-    await page.getByRole("button", { name: "Publicar ahora", exact: true }).click();
-    assert.equal(await priceInput.evaluate(input => input.validity.valid), false);
-    assert.equal(mutations.length, 0, "Un precio inválido no debe enviar ni confirmar una publicación");
+  await page.locator('input[type="file"]').setInputFiles(["equipo.png", "pieza.png", "entrada.png", "cuatro.png", "cinco.png", "seis.png"].map(name => ({ name, mimeType: "image/png", buffer: png })));
+  assert.equal(await page.locator('input[type="file"]').evaluate(input => input.files.length), 5);
+  await page.getByRole("alert").filter({ hasText: "hasta 5 fotos" }).waitFor();
+  await page.getByRole("button", { name: "Quitar foto 5", exact: true }).click();
+  await page.getByRole("button", { name: "Quitar foto 4", exact: true }).click();
+  for (const [input, expected] of [["100.5", "100"], ["-1", "0"], ["10000001", "10000000"], ["1000000000000", "10000000"]]) {
+    await priceInput.fill(input);
+    assert.equal(await priceInput.inputValue(), expected);
+    assert.equal(mutations.length, 0, "Corregir un valor no publica el aviso");
     assert.equal(await page.locator('input[type="file"]').evaluate(input => input.files.length), 3);
   }
+  await page.getByLabel("Capacidad total", { exact: true }).fill("11");
+  assert.equal(await page.getByLabel("Capacidad total", { exact: true }).inputValue(), "10");
+  await page.getByLabel("Capacidad total", { exact: true }).fill("2");
   await priceInput.fill("230000");
+  await page.getByRole("button", { name: "Guardar borrador", exact: true }).click();
+  await page.getByRole("status").filter({ hasText: "Borrador guardado con tus fotos" }).waitFor();
+  await page.reload();
+  await page.getByRole("button", { name: "Continuar: Publicar un arriendo", exact: true }).click();
+  await page.getByRole("button", { name: "Recuperar borrador", exact: true }).click();
+  assert.equal(await page.getByLabel("Título de publicación", { exact: true }).inputValue(), "Título conservado ante fallos");
+  assert.equal(await priceInput.inputValue(), "230000");
+  assert.equal(await page.locator('input[type="file"]').evaluate(input => input.files.length), 3, "El borrador conserva las fotografías tras recargar");
+  assert.equal(await page.locator('input[type="file"]').evaluate(input => input.files[0].name), "equipo.png");
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await page.getByRole("heading", { name: "Vista previa", exact: true }).waitFor();
+  const previewPhoto = page.getByRole("img", { name: "Fotografía de la vista previa", exact: true });
+  await previewPhoto.evaluate(image => image.decode());
+  assert.ok(await previewPhoto.evaluate(image => image.naturalWidth > 0), "La fotografía debe estar cargada, no solo ocupar espacio");
+  await page.getByRole("button", { name: "Foto siguiente", exact: true }).click();
+  await previewPhoto.evaluate(image => image.decode());
+  assert.equal(await page.getByRole("button", { name: "Ver fotografía 2", exact: true }).getAttribute("aria-pressed"), "true");
+  await page.getByRole("button", { name: "Ver fotografía 3", exact: true }).click();
+  await previewPhoto.evaluate(image => image.decode());
+  assert.equal(await page.getByRole("button", { name: "Ver fotografía 3", exact: true }).getAttribute("aria-pressed"), "true");
+  assert.equal(mutations.length, 0, "Continuar a vista previa no publica el aviso");
+  await page.getByRole("button", { name: "Volver a editar", exact: true }).click();
+  assert.equal(await page.getByLabel("Título de publicación", { exact: true }).inputValue(), "Título conservado ante fallos");
+  assert.equal(await page.locator('input[type="file"]').evaluate(input => input.files.length), 3);
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
   await page.getByRole("button", { name: "Publicar ahora", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "Las reglas están bloqueadas." }).waitFor();
-  assert.equal(await page.getByLabel("Título", { exact: true }).inputValue(), "Título conservado ante fallos");
+  assert.equal(await page.getByLabel("Título de publicación", { exact: true }).inputValue(), "Título conservado ante fallos");
   assert.equal(await page.locator('input[type="file"]').evaluate(input => input.files[0].name), "equipo.png");
-  assert.equal(await page.getByRole("img", { name: "Portada de la vista previa", exact: true }).isVisible(), true);
+  await previewPhoto.evaluate(image => image.decode());
   failure = 503;
   await page.getByRole("button", { name: "Publicar ahora", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "Storage temporalmente no disponible." }).waitFor();
@@ -212,16 +251,26 @@ test("S3R-E01: cursor, errores canónicos, fotos recuperables, edición y cierre
   await page.waitForURL("**/publicaciones/42");
   await page.getByRole("heading", { name: fixture.titulo, exact: true }).waitFor();
   assert.deepEqual(mutations.at(-1), mutations[0]);
-  assert.equal(await page.getByRole("img", { name: "Fotografía de la publicación", exact: true }).count(), 3);
+  assert.equal(await page.getByRole("button", { name: /^Ver fotografía / }).count(), 3);
+  await page.getByRole("button", { name: "Ver fotografía 3", exact: true }).click();
+  const detailPhoto = page.getByRole("img", { name: "Fotografía de la publicación", exact: true });
+  await detailPhoto.evaluate(image => image.decode());
+  assert.match(await detailPhoto.getAttribute("src"), /17\.png$/);
+  await page.getByRole("button", { name: "Foto siguiente", exact: true }).click();
+  assert.match(await detailPhoto.getAttribute("src"), /12\.png$/);
   await page.goto(base + "/editar-publicacion?id=42");
-  await page.getByLabel("Título", { exact: true }).waitFor();
+  await page.getByLabel("Título de publicación", { exact: true }).waitFor();
+  priceInput = page.getByLabel("Precio mensual (CLP)", { exact: true });
   assert.equal(await priceInput.inputValue(), "230000");
   await priceInput.fill("245000");
-  await page.getByRole("checkbox", { name: "Conservar imagen", exact: true }).nth(1).uncheck();
-  await page.getByRole("checkbox", { name: "Conservar imagen", exact: true }).nth(2).uncheck();
+  await page.getByRole("button", { name: "Quitar foto guardada 3", exact: true }).click();
+  await page.getByRole("button", { name: "Quitar foto guardada 2", exact: true }).click();
   assert.equal(mutations.at(-1).method, "POST", "Quitar vistas previas no debe guardar cambios remotos");
   await page.locator('input[type="file"]').setInputFiles({ name: "nueva.png", mimeType: "image/png", buffer: png });
   failure = 503;
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await page.getByRole("button", { name: "Ver fotografía 2", exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: /^Ver fotografía / }).count(), 2, "La edición muestra la fotografía conservada y la nueva");
   await page.getByRole("button", { name: "Guardar cambios", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "Storage temporalmente no disponible." }).waitFor();
   const failedEdit = mutations.at(-1);
@@ -229,8 +278,9 @@ test("S3R-E01: cursor, errores canónicos, fotos recuperables, edición y cierre
   assert.equal(failedEdit.files[0].name, "nueva.png");
   assert.equal(failedEdit.files.length, 1);
   assert.equal(failedEdit.price, "245000");
-  assert.equal(await page.getByRole("checkbox", { name: "Conservar imagen", exact: true }).nth(0).isChecked(), true);
-  assert.equal(await page.getByRole("checkbox", { name: "Conservar imagen", exact: true }).nth(1).isChecked(), false);
+  await page.getByRole("button", { name: "Volver a editar", exact: true }).click();
+  assert.equal(await page.getByRole("button", { name: /^Quitar foto guardada/ }).count(), 1);
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
   failure = 409;
   await page.getByRole("button", { name: "Guardar cambios", exact: true }).click();
   await page.getByRole("alert").filter({ hasText: "Las reglas están bloqueadas." }).waitFor();
@@ -245,7 +295,7 @@ test("S3R-E01: cursor, errores canónicos, fotos recuperables, edición y cierre
   await page.getByRole("heading", { name: fixture.titulo, exact: true }).waitFor();
   assert.equal(fixture.precio, 245000);
   assert.equal(await page.getByText("245.000 CLP", { exact: true }).count(), 2);
-  assert.equal(await page.getByRole("img", { name: "Fotografía de la publicación", exact: true }).count(), 2);
+  assert.equal(await page.getByRole("button", { name: /^Ver fotografía / }).count(), 2);
   await screenshot("detalle");
   let confirmations = 0;
   page.on("dialog", async dialog => { confirmations++; if (confirmations === 1) await dialog.dismiss(); else await dialog.accept(); });
@@ -255,10 +305,40 @@ test("S3R-E01: cursor, errores canónicos, fotos recuperables, edición y cierre
   await page.getByRole("button", { name: "Cerrar aviso", exact: true }).click();
   await page.getByText("Este aviso está cerrado y no recibe postulaciones.", { exact: true }).waitFor();
   assert.equal(confirmations, 2);
-  assert.equal(await page.getByRole("img", { name: "Fotografía de la publicación", exact: true }).count(), 2);
+  assert.equal(await page.getByRole("button", { name: /^Ver fotografía / }).count(), 2);
   await page.reload();
   assert.equal(await page.getByText("Este aviso está cerrado y no recibe postulaciones.", { exact: true }).isVisible(), true);
-  assert.equal(await page.getByRole("img", { name: "Fotografía de la publicación", exact: true }).count(), 2);
+  assert.equal(await page.getByRole("button", { name: /^Ver fotografía / }).count(), 2);
+  fixture.estado = "Disponible";
+  fixture.imagenes = [];
+  await page.goto(base + "/publicar");
+  await page.getByRole("button", { name: "Continuar: Compartir una oportunidad", exact: true }).click();
+  await page.getByLabel("Título de publicación", { exact: true }).fill("Busco dos personas para arrendar juntos");
+  await page.getByLabel("Precio mensual por persona (CLP)", { exact: true }).fill("190000");
+  await page.getByLabel("Comuna de La Araucanía", { exact: true }).selectOption("9101");
+  await page.getByLabel("Personas que buscas", { exact: true }).fill("2");
+  await page.getByLabel("Tipo de vivienda", { exact: true }).selectOption("Casa");
+  await page.getByLabel("Descripción", { exact: true }).fill("Encontré un lugar en Avenida Santa María y busco dos personas para compartirlo.");
+  await page.getByRole("button", { name: "Guardar borrador", exact: true }).click();
+  await page.getByRole("status").filter({ hasText: "Borrador guardado" }).waitFor();
+  await page.getByRole("button", { name: "Cambiar tipo de publicación", exact: true }).click();
+  await page.getByRole("button", { name: "Continuar: Publicar un arriendo", exact: true }).click();
+  assert.equal(await page.getByLabel("Título de publicación", { exact: true }).inputValue(), "", "Los borradores de ambos tipos no se mezclan");
+  await page.getByRole("button", { name: "Cambiar tipo de publicación", exact: true }).click();
+  await page.getByRole("button", { name: "Continuar: Compartir una oportunidad", exact: true }).click();
+  await page.getByRole("button", { name: "Recuperar borrador", exact: true }).click();
+  assert.equal(await page.getByLabel("Precio mensual por persona (CLP)", { exact: true }).inputValue(), "190000");
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await page.getByRole("heading", { name: "Vista previa", exact: true }).waitFor();
+  await page.getByText("Aviso para compartir arriendo", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Publicar ahora", exact: true }).click();
+  await page.waitForURL("**/publicaciones/42");
+  assert.equal(mutations.at(-1).kind, "Compartida");
+  assert.equal(mutations.at(-1).capacity, "2");
+  delete fixture.id_arriendo;
+  await page.reload();
+  await page.getByRole("button", { name: "Contactar usuario", exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "Postular al arriendo", exact: true }).count(), 0);
   assert.deepEqual(errors, []);
   t.diagnostic("Filtro vacío, precios inválidos sin envío, crear con tres imágenes, editar 230000→245000 conservando una y agregando otra, recarga y cierre: HTTP sintético. No acredita fotos del equipo, Storage/Gateway reales ni reinicio del backend.");
   for (const url of requests) t.diagnostic(`GET ${url.pathname}${url.search}`);

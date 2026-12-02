@@ -10,11 +10,21 @@ export async function handlePeopleSearch(request: Request, config: WebAuthConfig
   const expired = () => authReply(401, { detail: "Inicia sesión nuevamente." }, { "Set-Cookie": sessionCookie(config) });
   if (!token) return expired();
   const query = new URL(request.url).searchParams;
-  const allowed = ["presupuesto_max", "zona", "ocupacion"];
+  const allowed = ["presupuesto_max", "zona", "ocupacion", "consulta", "comuna", "edad_min", "edad_max", "id_region", "id_comuna"];
   if ([...query.keys()].some(key => !allowed.includes(key) || query.getAll(key).length !== 1)) {
     return authReply(422, { detail: "Revisa los filtros de búsqueda." });
   }
   try {
+    if (query.has("id_comuna")) {
+      if (!/^[1-9]\d{0,9}$/.test(query.get("id_comuna")!) || (query.get("id_region") ?? "9") !== "9") return authReply(422, { detail: "Selecciona una comuna de La Araucanía." });
+      const catalog = await transport(config.backend+"/api/regiones/9/comunas", { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000) });
+      if (!catalog.ok) throw new Error();
+      const rows = await catalog.json();
+      const commune = Array.isArray(rows) ? rows.find(row=>Number(row.id_comuna??row.id)===Number(query.get("id_comuna"))) : null;
+      if (!commune || typeof commune.nombre !== "string") return authReply(422,{detail:"Comuna no disponible."});
+      query.set("comuna",commune.nombre);
+    }
+    query.delete("id_comuna");query.delete("id_region");
     const url = new URL("/conexiones/usuarios/otros", config.backend);
     url.search = query.toString();
     const response = await transport(url.toString(), {
@@ -27,7 +37,7 @@ export async function handlePeopleSearch(request: Request, config: WebAuthConfig
     if (!response.ok) throw new Error("búsqueda no disponible");
     const people: unknown = await response.json();
     if (!Array.isArray(people)) throw new Error("respuesta inválida");
-    const fields = ["id_usuario_PK", "nombre", "edad", "presupuesto", "zona_interes", "ocupacion"];
+    const fields = ["id_usuario_PK", "nombre", "edad", "presupuesto", "zona_interes", "ocupacion", "ciudad"];
     return authReply(200, people.map(person => Object.fromEntries(fields.map(key => [key, person[key]]))));
   } catch {
     return authReply(503, { detail: "No se pudo cargar la búsqueda de personas." });

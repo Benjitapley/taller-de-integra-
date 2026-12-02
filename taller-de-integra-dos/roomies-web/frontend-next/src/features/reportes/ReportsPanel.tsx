@@ -1,20 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import { reportCategories, type Report, type ReportTarget } from "./contracts";
-import { useCursorList } from "../lists/useCursorList";
-import ListProgress from "../lists/ListProgress";
 import styles from "./reportes.module.css";
 
-const labels = { Pendiente: "Pendiente", En_Revision: "En revisión", Resuelto: "Resuelto", Descartado: "Descartado" };
-const reportId = (item: Report) => item.id_reporte;
 
 export default function ReportsPanel({ target }: { target?: ReportTarget }) {
-  const history = useCursorList<Report>("/web-api/reportes", reportId);
-  const { loading: reading } = history;
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
   const [sent, setSent] = useState<Report | null>(null);
@@ -55,9 +48,8 @@ export default function ReportsPanel({ target }: { target?: ReportTarget }) {
           data.id_usuario_reportado !== ("id_usuario_reportado" in target ? target.id_usuario_reportado : null) ||
           data.id_publicacion_reportada !== ("id_publicacion_reportada" in target ? target.id_publicacion_reportada : null)) throw new Error();
       setSent(data);
-      await history.load();
     } catch {
-      if (!controller.signal.aborted) setSendError("No pudimos confirmar el envío. Consulta tus reportes o reintenta sin crear un reporte duplicado.");
+      if (!controller.signal.aborted) setSendError("No pudimos confirmar el envío. Reintenta el mismo envío; conservaremos su identificador para evitar duplicados.");
     } finally {
       submitting.current = false;
       if (!controller.signal.aborted) setSending(false);
@@ -66,9 +58,9 @@ export default function ReportsPanel({ target }: { target?: ReportTarget }) {
 
   return <div className={styles.layout}>
     {target && <Card className={styles.panel}>
-      <h2>Enviar reporte</h2>
+      <h2>Enviar reporte</h2><p>El contenido se envía al equipo administrador. No se muestra a la persona reportada ni al resto de la comunidad.</p>
       {sent ? <div>
-        <p role="status">Recibimos el reporte #{sent.id_reporte}. Estado: {labels[sent.estado]}.</p>
+        <p role="status">Recibimos tu reporte. El equipo administrador lo revisará de forma confidencial.</p>
         <Button variant="secondary" onClick={() => { setSent(null); setCategory(""); setDescription(""); setConfirm(false); operation.current = null; }}>Enviar otro reporte</Button>
       </div> : <form onSubmit={send}>
         <p>{targetText}</p>
@@ -88,19 +80,5 @@ export default function ReportsPanel({ target }: { target?: ReportTarget }) {
         {sendError && <p role="alert">{sendError}</p>}
       </form>}
     </Card>}
-    <Card className={styles.panel}>
-      <h2>Mis reportes</h2>
-      <Button variant="secondary" disabled={reading} onClick={() => void history.load()}>Actualizar estados</Button>
-      {history.loaded && !reading && !history.error && !history.items.length && <p>Aún no tienes reportes. Puedes iniciar uno desde <Link href="/inicio">Inicio</Link> o desde el detalle de una publicación.</p>}
-      {history.items.length > 0 && <ul className={styles.history}>
-        {history.items.map(report => <li key={report.id_reporte}>
-          <strong>Reporte #{report.id_reporte} · {report.categoria}</strong>
-          <p>{report.tipo === "Usuario" ? `Usuario #${report.id_usuario_reportado}` : `Publicación #${report.id_publicacion_reportada}`} · {labels[report.estado]}</p>
-          <p className={styles.description}>{report.descripcion}</p>
-          <time dateTime={report.fecha}>{new Intl.DateTimeFormat("es-CL", { dateStyle: "medium", timeZone: "America/Santiago" }).format(new Date(report.fecha))}</time>
-        </li>)}
-      </ul>}
-      <ListProgress {...history} count={history.items.length} retry={() => void history.retryLoad()} more={() => void history.load(history.cursor)} />
-    </Card>
   </div>;
 }

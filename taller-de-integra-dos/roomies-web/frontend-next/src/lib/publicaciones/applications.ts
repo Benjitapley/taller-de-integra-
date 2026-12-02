@@ -92,7 +92,7 @@ export async function handleApplications(request: Request, config: WebAuthConfig
       if (row.incorporacion_pendiente !== undefined && typeof row.incorporacion_pendiente !== "boolean") throw new Error();
       if (row.estado === "Aceptada" && (!row.id_arriendo || row.incorporacion_pendiente !== false || response.status === 202)) throw new Error();
       if (row.incorporacion_pendiente === true && !row.operacion) throw new Error();
-      const result = Object.fromEntries(["id_postulacion", "id_publicacion", "id_usuario", "titulo", "estado", "motivo", "motivo_postulante", "fecha_postulacion", "id_arriendo", "incorporacion_pendiente"].filter(key => key in row).map(key => [key, row[key]]));
+      const result = Object.fromEntries(["id_postulacion", "id_publicacion", "id_usuario", "nombre_postulante", "titulo", "estado", "motivo", "motivo_postulante", "fecha_postulacion", "id_arriendo", "incorporacion_pendiente"].filter(key => key in row).map(key => [key, row[key]]));
       if (row.operacion !== undefined && row.operacion !== null) {
         if (typeof row.operacion !== "object" || Array.isArray(row.operacion)) throw new Error();
         const operation = row.operacion as Record<string, unknown>;

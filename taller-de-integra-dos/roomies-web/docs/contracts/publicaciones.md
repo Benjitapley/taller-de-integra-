@@ -62,9 +62,17 @@ remota y la garantía de admisión concurrente corresponden a C03/C04/F01.
 
 Campos obligatorios: `titulo`, `descripcion`, `precio`, `cupos_totales`, `tipo`,
 `tipo_vivienda`, `id_region` e `id_comuna`. `mascota` es opcional y por defecto vale `no`.
-La interfaz permite de 1 a 8 cupos. En `Compartida`, el precio corresponde a
+La interfaz y la validación de escritura admiten de 1 a 10 personas y un precio
+entero de $0 a $10.000.000 CLP. Al escribir fuera del rango, el formulario web
+ajusta inmediatamente el valor al extremo más cercano. La API rechaza valores
+fuera del rango con 422. En `Compartida`, el precio corresponde a
 cada persona y el aviso representa una búsqueda; no concede cupos de un arriendo
 propio ni usa la aceptación de postulaciones de Arrendador.
+Si se omite `categoria`, el servicio deriva `ofrezco` para Arrendador y `busco`
+para Compartida. El tipo original se conserva al editar. La web ofrece ambos
+formularios en dos pasos, con borradores separados por cuenta y tipo de aviso.
+La vista previa y el detalle permiten recorrer las cinco fotos con flechas y
+miniaturas; las fotos nuevas solo se suben al confirmar la publicación.
 `reglas_arrendador` admite una lista JSON opcional de hasta 20 textos de 300 caracteres.
 Omitir las reglas en una edición las conserva. Cambiarlas cuando el aviso está Activa o Cerrada devuelve 409.
 La API deriva `ubicacion` del catálogo si el cliente omite el texto. Se siguen aceptando

@@ -106,7 +106,7 @@ MULTIPART={
             "categoria":{"type":"string","enum":["ofrezco","busco"],"description":"Intención del aviso: ofrezco para Arrendador, busco para Compartida."},
             "tipo_vivienda":{"type":"string","enum":["casa","departamento","habitacion"]},
             "mascota":{"type":"string","enum":["si","no"],"default":"no"},
-            "cupos_totales":{"type":"integer","minimum":1,"maximum":2147483647},
+            "cupos_totales":{"type":"integer","minimum":1,"maximum":10,"description":"Capacidad total: de 1 a 10 personas."},
             "id_region":{"type":"integer","minimum":1},"id_comuna":{"type":"integer","minimum":1},
             "reglas_arrendador":{"type":"string","description":"Lista JSON de hasta 20 reglas textuales, 1-300 caracteres por regla."},
             "reglas":{"type":"string","deprecated":True,"description":"Alias de transición. No se admite junto con reglas_arrendador."},

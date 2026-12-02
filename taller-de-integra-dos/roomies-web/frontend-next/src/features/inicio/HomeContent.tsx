@@ -14,7 +14,7 @@ import { publicationPage, appendPublications, type Publication } from "../public
 import { CatalogLocationFilters } from "../publicaciones/LocationFields";
 import styles from "./inicio.module.css";
 
-const items = [{ value: "arriendos", label: "ARRIENDOS" }] as const;
+const items = [{ value: "arriendos", label: "ARRIENDOS" }, { value: "personas", label: "PERSONAS" }] as const;
 type SearchFilters = {
   consulta: string;
   precio_min: string;
@@ -26,19 +26,23 @@ type SearchFilters = {
   tipo_vivienda: string;
   mascota: string;
   presupuesto_max: string;
+  edad_min: string;
+  edad_max: string;
   ocupacion: string;
 };
 type Person = {
   id_usuario_PK: number;
   nombre: string;
   presupuesto: number | null;
+  edad: number | null;
+  ciudad: string | null;
   zona_interes: string | null;
   ocupacion: string | null;
 };
 
 const emptyFilters: SearchFilters = {
   consulta: "", precio_min: "", precio_max: "", cupos_disponibles: "", categoria: "",
-  tipo_vivienda: "", mascota: "", presupuesto_max: "", ocupacion: "", id_region: "", id_comuna: "",
+  tipo_vivienda: "", mascota: "", presupuesto_max: "", ocupacion: "", id_region: "", id_comuna: "", edad_min: "", edad_max: "",
 };
 
 function publicationFilters(filters: SearchFilters, cursor?: string) {
@@ -65,6 +69,7 @@ function people(value: unknown): Person[] {
     }
     return {
       id_usuario_PK: item.id_usuario_PK as number, nombre: item.nombre,
+      edad: typeof item.edad === "number" ? item.edad : null, ciudad: typeof item.ciudad === "string" ? item.ciudad : null,
       presupuesto: typeof item.presupuesto === "number" ? item.presupuesto : null,
       zona_interes: typeof item.zona_interes === "string" ? item.zona_interes : null,
       ocupacion: typeof item.ocupacion === "string" ? item.ocupacion : null,
@@ -89,6 +94,22 @@ export default function HomeContent({ canReport = false }: { canReport?: boolean
   const [filtersOpen, setFiltersOpen] = useState(true);
   const [sending, setSending] = useState<number | null>(null);
   const [connectionMessage, setConnectionMessage] = useState("");
+  const [connections, setConnections] = useState<Record<number,{id:number;estado:string}>>({});
+  useEffect(()=>{
+    const controller=new AbortController();
+    void (async()=>{try{
+      const responses=await Promise.all(["/web-api/auth/sesion",...['aceptadas','recibidas','enviadas'].map(view=>`/web-api/conexiones?vista=${view}`)].map(url=>fetch(url,{cache:"no-store",signal:controller.signal})));
+      if(responses.some(response=>!response.ok))return;
+      const [session,...lists]=await Promise.all(responses.map(response=>response.json()));
+      const mine=session.user?.id_usuario;const next:Record<number,{id:number;estado:string}>={};
+      for(const item of lists.flat()) if(['Pendiente','Aceptada'].includes(item.estado)) {
+        const person=item.id_solicitante_FK===mine?item.id_receptor_FK:item.id_solicitante_FK;
+        if(!next[person]||item.estado==='Aceptada')next[person]={id:item.id_conexion,estado:item.estado};
+      }
+      if(!controller.signal.aborted)setConnections(next);
+    }catch{/* El envío seguirá verificando la relación en el servidor. */}})();
+    return()=>controller.abort();
+  },[]);
   const [results, setResults] = useState<{
     key: string;
     listings: Publication[];
@@ -109,8 +130,8 @@ export default function HomeContent({ canReport = false }: { canReport?: boolean
     const controller = new AbortController();
     const query = isPeople ? new URLSearchParams() : publicationFilters(applied);
     if (isPeople) {
-      if (applied.consulta.trim()) query.set("zona", applied.consulta.trim());
-      if (applied.presupuesto_max) query.set("presupuesto_max", applied.presupuesto_max);
+      if (applied.consulta.trim()) query.set("consulta", applied.consulta.trim());
+      for (const key of ["edad_min","edad_max","id_region","id_comuna"] as const) if (applied[key]) query.set(key,applied[key]);
       if (applied.ocupacion) query.set("ocupacion", applied.ocupacion);
     }
     const suffix: "" | `?${string}` = query.size ? `?${query.toString()}` : "";
@@ -174,6 +195,7 @@ export default function HomeContent({ canReport = false }: { canReport?: boolean
     try {
       const response = await fetch("/web-api/conexiones", { method: "POST", headers: { "Content-Type": "application/json", "X-Haycupo-CSRF": "1" }, body: JSON.stringify({ id_receptor_FK: id }) });
       if (response.status === 401) { router.replace("/"); return; }
+      if(response.ok){const item=await response.json();setConnections(previous=>({...previous,[id]:{id:item.id_conexion,estado:item.estado}}));}
       setConnectionMessage(response.ok ? "Solicitud enviada. Puedes consultarla en Mis conexiones." : "No se pudo enviar la solicitud. Revisa si ya existe una conexión con esta persona.");
     } catch { setConnectionMessage("No se pudo confirmar la solicitud. Revisa Mis conexiones antes de volver a intentarlo."); }
     finally { setSending(null); }
@@ -187,16 +209,17 @@ export default function HomeContent({ canReport = false }: { canReport?: boolean
     <form className={styles.searchForm} onSubmit={search}>
       <div className={styles.searchRow}><label className={styles.search} aria-label="Buscar publicaciones y personas">
         <Icon name="search" size={22} />
-        <input aria-label={isPeople ? "Buscar por comuna o zona" : "Buscar por título, comuna o descripción"} value={filters.consulta}
+        <input aria-label={isPeople ? "Buscar personas por nombre o palabra clave" : "Buscar por título, comuna o descripción"} value={filters.consulta}
           onChange={(event) => setFilters({ ...filters, consulta: event.target.value })} maxLength={250}
-          placeholder={isPeople ? "Comuna o zona de interés..." : "Comuna, sector o palabra clave..."} />
+          placeholder={isPeople ? "Nombre, comuna o palabra clave..." : "Comuna, sector o palabra clave..."} />
       </label>
       <Button type="submit">{loading ? "Buscando…" : "Buscar"}</Button></div>
-      <div className={styles.filterBar}><span>Precio · Comuna · Cupos</span><Button type="button" variant="secondary" aria-expanded={filtersOpen} aria-controls="publication-filters" onClick={() => setFiltersOpen(open => !open)}>Filtros</Button></div>
+      <div className={styles.filterBar}><span>{isPeople ? "Edad · Comuna · Ocupación" : "Precio · Comuna · Cupos"}</span><Button type="button" variant="secondary" aria-expanded={filtersOpen} aria-controls="publication-filters" onClick={() => setFiltersOpen(open => !open)}>Filtros</Button></div>
       <div id="publication-filters" className={styles.filterGrid} hidden={!filtersOpen}>
         {isPeople ? <>
-          <label>Presupuesto máximo (CLP)<input type="number" min="0" max="2147483647" value={filters.presupuesto_max}
-            onChange={(event) => setFilters({ ...filters, presupuesto_max: event.target.value })} /></label>
+          <CatalogLocationFilters regionId={filters.id_region} communeId={filters.id_comuna} onChange={(id_region,id_comuna)=>setFilters(current=>({...current,id_region,id_comuna}))} />
+          <label>Edad mínima<input type="number" min="18" max="120" value={filters.edad_min} onChange={event=>setFilters({...filters,edad_min:event.target.value})} /></label>
+          <label>Edad máxima<input type="number" min="18" max="120" value={filters.edad_max} onChange={event=>setFilters({...filters,edad_max:event.target.value})} /></label>
           <label>Ocupación<select value={filters.ocupacion} onChange={(event) => setFilters({ ...filters, ocupacion: event.target.value })}>
             <option value="">Todas</option><option>Estudiante</option><option>Trabajador</option><option>Ambos</option>
           </select></label>
@@ -227,22 +250,22 @@ export default function HomeContent({ canReport = false }: { canReport?: boolean
     {error && <p className={styles.error} role="alert">{error} <Button onClick={() => currentResults?.cursor ? void loadMore() : setRetry(value => value + 1)}>Reintentar</Button></p>}
     {connectionMessage && <p role="status">{connectionMessage} <Link href="/mis-conexiones">Ver conexiones</Link></p>}
     {!loading && !error && isPeople && (profiles.length
-      ? <div className={styles.results}>{profiles.map((person) => <article className={styles.resultCard} key={person.id_usuario_PK}>
+      ? <div className={styles.personGrid}>{profiles.map((person) => <article className={styles.personCard} key={person.id_usuario_PK}>
         <span className={styles.avatar}>{person.nombre.trim().slice(0, 1).toUpperCase() || "?"}</span>
-        <div><h3>{person.nombre}</h3><p>{person.ocupacion || "Ocupación no informada"}</p>
-          <small>{person.zona_interes || "Zona no informada"}{person.presupuesto !== null ? ` · Presupuesto ${price(person.presupuesto)}` : ""}</small></div>
-        <div>
-          <Button disabled={sending !== null} onClick={() => void connect(person.id_usuario_PK)}>{sending === person.id_usuario_PK ? "Enviando…" : "Conectar"}</Button>
+        <div><h3><Link href={`/personas/${person.id_usuario_PK}`}>{person.nombre}</Link></h3><p>{person.edad !== null ? `${person.edad} años · ` : ""}{person.ciudad || person.zona_interes || "Comuna no informada"}</p><p>{person.ocupacion || "Ocupación no informada"}</p>
+          </div>
+        <div className={styles.personActions}>
+          {connections[person.id_usuario_PK]?.estado==='Aceptada' ? <Link className={styles.profileDisclosure} href={`/mis-conexiones?chat=${connections[person.id_usuario_PK].id}`}>Conversar</Link> : <Button disabled={sending !== null || connections[person.id_usuario_PK]?.estado==='Pendiente'} onClick={() => void connect(person.id_usuario_PK)}>{connections[person.id_usuario_PK]?.estado==='Pendiente' ? "Solicitud pendiente" : sending === person.id_usuario_PK ? "Enviando…" : "Enviar solicitud"}</Button>}
           {canReport && <p><Link href={`/mis-reportes?usuario=${person.id_usuario_PK}`} aria-label={`Reportar a ${person.nombre}`}>Reportar</Link></p>}
         </div>
       </article>)}</div>
-      : <EmptyState icon="user" title="No hay personas para estos filtros" description="Prueba con otra comuna, presupuesto u ocupación." />)}
+      : <EmptyState icon="user" title="No hay personas para estos filtros" description="Prueba con otro nombre, rango de edad, comuna u ocupación." />)}
     {!loading && !isPeople && (listings.length
       ? <div className={styles.listingGrid}>{listings.map((publication) => <article className={styles.listingCard} key={publication.id_publicacion}>
         {publication.imagenes[0]?.url && <Image className={styles.publicationImage} src={publication.imagenes[0].url} alt="" width={180} height={140} unoptimized />}
-        <div className={styles.publicationDetails}><p className={styles.badge}>{"⌂ Arriendo"}</p>
+        <div className={styles.publicationDetails}><p className={styles.badge}>{publication.tipo === "Compartida" ? "Busco roomies" : "Arriendo del propietario"}</p>
           <h3><Link href={`/publicaciones/${publication.id_publicacion}`}>{publication.titulo}</Link></h3><p>⌖ {publication.comuna?.nombre ?? publication.ubicacion}</p><strong>{price(publication.precio)}</strong>
-          <small>{publication.tipo ?? "Publicación"} · {publication.tipo_vivienda || "Vivienda sin especificar"} · {publication.cupos_disponibles ?? "Por confirmar"} cupos disponibles · Mascotas: {publication.mascota === "si" ? "sí" : "no"}</small>
+          <small>{publication.tipo === "Compartida" ? `Aviso para compartir · Busca ${publication.cupos_totales ?? "—"} personas · Precio por persona` : `${publication.tipo_vivienda || "Vivienda sin especificar"} · ${publication.cupos_disponibles ?? "Por confirmar"} cupos disponibles`}</small>
           {publication.descripcion && <p className={styles.description}>{publication.descripcion}</p>}</div>
       </article>)}</div>
       : !error && <EmptyState icon="home" title="No hay publicaciones para estos filtros" description="Prueba con otros términos o amplía los filtros de precio y vivienda." />)}

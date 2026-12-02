@@ -28,6 +28,5 @@ export const navigationItems: readonly NavigationItem[] = [
   { label: "Publicar", icon: "plus", href: routes.publish },
   { label: "Mis publicaciones", icon: "file", href: "/mis-publicaciones" },
   { label: "Mis postulaciones", icon: "file", href: "/mis-postulaciones" },
-  { label: "Mis reportes", icon: "file", href: "/mis-reportes" },
   { label: "Perfil", icon: "user", href: routes.profile },
 ];

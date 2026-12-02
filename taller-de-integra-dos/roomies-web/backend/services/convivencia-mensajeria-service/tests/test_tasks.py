@@ -40,8 +40,10 @@ def test_permissions_invalid_assignee_and_retirement(tasks_http):
     assert client.patch(complete, json={"estado": "Completada"}).status_code == 403
     actor.user_id = 3
     assert client.patch(complete, json={"estado": "Completada"}).json()["estado"] == "Completada"
-    assert client.patch(f"/api/tareas/{task_id}", json={"id_asignado": 2}).status_code == 409
+    assert client.patch(f"/api/tareas/{task_id}", json={"id_asignado": 2}).status_code == 403
+    actor.user_id = 2
     pending = client.post(url, json={"titulo": "Cocina", "id_asignado": 3}).json()
+    actor.user_id = 3
     service.expel(1, 1, {"id_usuario": 3, "motivo": "Prueba retiro", "confirmo": True})
     assert client.get(url).status_code == 403
     assert client.post(url, json={"titulo": "No autorizada"}).status_code == 403

@@ -8,7 +8,7 @@ import { join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 
-test("SCRUM-113 en navegador: error, reintento estable, historial y contexto de integrante", {
+test("SCRUM-113 en navegador: envío confidencial, reintento estable y contexto de integrante", {
   skip: !process.env.REPORTS_PLAYWRIGHT_PATH || !process.env.REPORTS_BROWSER_PATH, timeout: 180_000,
 }, async t => {
   const { chromium } = createRequire(import.meta.url)(process.env.REPORTS_PLAYWRIGHT_PATH);
@@ -94,7 +94,7 @@ test("SCRUM-113 en navegador: error, reintento estable, historial y contexto de 
   const page = await context.newPage(); page.on("pageerror", error => errors.push(error.message));
   page.setDefaultTimeout(12_000);
   await page.goto(base + "/mis-reportes?publicacion=42");
-  await page.getByText("Reporte #143 · Otro", { exact: true }).waitFor();
+  await page.getByRole("heading", { name: "Enviar reporte", exact: true }).waitFor();
   // El toast «Insight» de Next cubre el botón al hacer scroll en móvil.
   // Se cierra mediante su propio control; los errores runtime siguen comprobados.
   const insight = page.locator("nextjs-portal").locator("[data-issues-collapse]");
@@ -103,27 +103,21 @@ test("SCRUM-113 en navegador: error, reintento estable, historial y contexto de 
     await mkdir(process.env.REPORTS_QA_DIR, { recursive: true });
     await page.screenshot({ path: join(process.env.REPORTS_QA_DIR, "reportes-mobile.png"), fullPage: true });
   }
-  await page.getByRole("button", { name: "Cargar más", exact: true }).click();
-  await page.getByRole("button", { name: "Reintentar carga", exact: true }).waitFor();
-  assert.equal(await page.getByText("Reporte #143 · Otro", { exact: true }).isVisible(), true);
-  await page.getByRole("button", { name: "Reintentar carga", exact: true }).click();
-  await page.getByText("Reporte #104 · Otro", { exact: true }).waitFor();
-  await page.getByRole("button", { name: "Cargar más", exact: true }).click();
-  await page.getByText("Llegaste al final de la lista.", { exact: true }).waitFor();
-  assert.equal(await page.locator("strong").filter({ hasText: /^Reporte #/ }).count(), 43);
+  assert.equal(await page.getByRole("heading", { name: "Mis reportes", exact: true }).count(), 0);
   await page.getByLabel("Categoría", { exact: true }).selectOption("Otro");
   await page.getByLabel("Descripción", { exact: true }).fill("Reporte de prueba recuperable");
   await page.getByLabel("Confirmo que quiero enviar este reporte.", { exact: true }).check();
   await page.getByRole("button", { name: "Enviar reporte", exact: true }).click();
   await page.getByRole("alert").waitFor();
   assert.equal(await page.getByLabel("Descripción", { exact: true }).inputValue(), "Reporte de prueba recuperable");
-  assert.equal(await page.getByText(/Recibimos el reporte/).count(), 0);
+  assert.equal(await page.getByText(/Recibimos tu reporte/).count(), 0);
   await page.getByRole("button", { name: "Enviar reporte", exact: true }).click();
-  await page.getByText("Recibimos el reporte #201. Estado: Pendiente.", { exact: true }).waitFor();
+  await page.getByText("Recibimos tu reporte. El equipo administrador lo revisará de forma confidencial.", { exact: true }).waitFor();
   assert.equal(keys[0], keys[1]); assert.equal(created, 1);
   assert.doesNotMatch(await page.locator("body").innerText(), /PRIVATE_SENTINEL/);
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
-  await page.reload(); await page.getByText("Reporte #201 · Otro", { exact: true }).waitFor();
+  await page.reload(); await page.getByRole("heading", { name: "Enviar reporte", exact: true }).waitFor();
+  assert.equal(await page.getByRole("heading", { name: "Mis reportes", exact: true }).count(), 0);
   await page.goto(base + "/mi-arriendo");
   await page.getByRole("button", { name: "Consultar integrantes", exact: true }).waitFor();
   if (await insight.isVisible()) await insight.click();

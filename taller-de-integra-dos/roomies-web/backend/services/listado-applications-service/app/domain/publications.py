@@ -28,7 +28,7 @@ def available(publication, occupancy: OccupancyPort):
 def validate_publication(data):
     limits={"titulo":200,"ubicacion":250,"descripcion":5000}
     normalized=dict(data)
-    data = {"categoria": "ofrezco", "mascota": "no", **data}
+    data = {"categoria": "busco" if data.get("tipo") == "Compartida" else "ofrezco", "mascota": "no", **data}
     if "reglas_arrendador" in data and "reglas" in data:
         raise RuleViolation("Envía un solo campo de reglas.")
     if isinstance(data.get("tipo_vivienda"), str):
@@ -48,10 +48,10 @@ def validate_publication(data):
         if not price.is_finite() or price<0 or price>Decimal("10000000") or price != price.to_integral_value():
             raise ValueError()
         total=int(str(data["cupos_totales"]))
-        if str(total)!=str(data["cupos_totales"]) or not 1<=total<=2147483647:
+        if str(total)!=str(data["cupos_totales"]) or not 1<=total<=10:
             raise ValueError()
     except (ValueError,TypeError,KeyError,InvalidOperation):
-        raise RuleViolation("El precio debe ser un entero entre 0 y 10000000 CLP y los cupos deben ser válidos.") from None
+        raise RuleViolation("El precio debe ser un entero entre 0 y 10000000 CLP y la capacidad debe estar entre 1 y 10 personas.") from None
     normalized.update(precio=int(price),cupos_totales=total)
     try:
         for key in ("id_region", "id_comuna"):

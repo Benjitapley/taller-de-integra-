@@ -1,3 +1,5 @@
+import { publicationPriceMax, publicationCapacityMax } from "./publication-limits";
+
 export const publicationImageLimit = 5_000_000;
 export const publicationBodyLimit = 26_000_000;
 const allowedFields = new Set([
@@ -12,9 +14,10 @@ export function validatePublicationForm(form: FormData): string | null {
   const text = (name: string) => typeof form.get(name) === "string" ? String(form.get(name)).trim() : "";
   if (!text("titulo") || text("titulo").length > 200) return "El título es obligatorio y debe tener hasta 200 caracteres.";
   if (!text("descripcion") || text("descripcion").length > 5000) return "La descripción es obligatoria y debe tener hasta 5000 caracteres.";
-  if (text("tipo") !== "Arrendador") return "Selecciona una publicación de arrendador.";
+  if (!["Arrendador", "Compartida"].includes(text("tipo"))) return "Selecciona arriendo u oportunidad compartida.";
   if (!["Casa", "Departamento", "Habitacion"].includes(text("tipo_vivienda"))) return "Selecciona un tipo de vivienda válido.";
-  if (!/^\d{1,12}$/.test(text("precio"))) return "El precio debe ser un entero entre 0 y 999999999999 CLP.";
+  if (!/^\d{1,8}$/.test(text("precio")) || Number(text("precio")) > publicationPriceMax) return "El precio debe ser un entero entre 0 y 10000000 CLP.";
+  if (!/^[1-9]\d?$/.test(text("cupos_totales")) || Number(text("cupos_totales")) > publicationCapacityMax) return "La capacidad debe estar entre 1 y 10 personas.";
   for (const name of ["cupos_totales", "id_region", "id_comuna"]) {
     if (!/^[1-9]\d{0,9}$/.test(text(name)) || Number(text(name)) > 2147483647) return "Selecciona región, comuna y cupos válidos.";
   }

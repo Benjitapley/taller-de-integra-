@@ -38,7 +38,7 @@ def scenario(database, monkeypatch):
     monkeypatch.setenv("REPORTES_CURSOR_SECRET", "isolated-report-cursor-" + "x" * 32)
     with psycopg.connect(database) as connection:
         connection.execute("TRUNCATE reportes.reporte, reportes.operacion_envio RESTART IDENTITY CASCADE")
-    person = [Actor(uuid4(), 1, True)]
+    person = [Actor(uuid4(), 1, True, True)]
     app.dependency_overrides[actor] = lambda: person[0]
     app.dependency_overrides[reports] = lambda: Reports(ReportRepository(), Relationships())
     try:
@@ -90,7 +90,7 @@ def test_permissions_verified_email_and_private_history(scenario):
     assert send(client, "related", {**user, "id_usuario_reportado": 2}).status_code == 201
     person[0] = Actor(uuid4(), 3, False)
     assert send(client, "unconfirmed").status_code == 403
-    assert client.get("/api/reportes/mios").json()["items"] == []
+    assert client.get("/api/reportes/mios").status_code == 403
 
 
 def test_more_than_two_pages_state_refresh_and_cursor_scoped_to_user(scenario, database):
@@ -101,10 +101,10 @@ def test_more_than_two_pages_state_refresh_and_cursor_scoped_to_user(scenario, d
     cursor = page["siguiente_cursor"]
     seen = [row["id_reporte"] for row in page["items"]]
     assert len(seen) == 20 and cursor
-    person[0] = Actor(uuid4(), 2, True)
+    person[0] = Actor(uuid4(), 2, True, True)
     assert client.get("/api/reportes/mios", params={"cursor": cursor}).status_code == 422
     assert client.get("/api/reportes/mios").json()["items"] == []
-    person[0] = Actor(uuid4(), 1, True)
+    person[0] = Actor(uuid4(), 1, True, True)
     while cursor:
         response = client.get("/api/reportes/mios", params={"cursor": cursor})
         assert response.status_code == 200
@@ -159,3 +159,11 @@ def test_operation_key_validation_and_same_key_isolated_between_accounts(scenari
     person[0] = Actor(uuid4(), 2, True)
     second = send(client, "shared-key").json()
     assert first["id_reporte"] != second["id_reporte"]
+
+
+def test_normal_account_cannot_read_reports(scenario):
+    client, person = scenario
+    person[0] = Actor(uuid4(), 1, True, False)
+    assert send(client, "confidential-report").status_code == 201
+    assert client.get("/api/reportes/mios").status_code == 403
+    assert client.get("/api/admin/reportes").status_code == 403

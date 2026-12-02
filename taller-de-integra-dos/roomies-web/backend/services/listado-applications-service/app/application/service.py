@@ -20,7 +20,7 @@ class Repository(Protocol):
     def image(self, id, reference, order): ...
     def order_image(self, id, image_id, order): ...
     def remove_image(self, id, image_id): ...
-    def postulate(self, id, user_id): ...
+    def postulate(self, id, user_id, motive=""): ...
     def application(self, id, lock=False): ...
     def applications(self, owner=None, publication=None): ...
     def change(self, id, state, reason): ...
@@ -33,6 +33,7 @@ class ImagesPort(Protocol):
 
 class OwnersPort(Protocol):
     def exists(self, user_id: int) -> bool: ...
+    def summaries(self, user_ids: list[int]) -> dict: ...
 
 
 class Publications:
@@ -127,7 +128,7 @@ class Publications:
             return
         self.repository.update_occupancy(row["id_publicacion"],count,version)
 
-    def postulate(self,actor_id,id):
+    def postulate(self,actor_id,id,motive=""):
         with self.repository.transaction():
             row=self.repository.publication(id,lock=True)
             if row is None:
@@ -138,7 +139,9 @@ class Publications:
                 raise RuleViolation("La publicación requiere revisar su propietario antes de recibir postulaciones.",409)
             if row["estado"]=="Cerrada" or available(row,self.occupancy)<1:
                 raise RuleViolation("No hay cupos para postular.",409)
-            return self.repository.postulate(id,actor_id)
+            if not isinstance(motive,str) or not motive.strip() or len(motive)>1000 or "\x00" in motive:
+                raise RuleViolation("Escribe un motivo de 1 a 1000 caracteres.")
+            return self.repository.postulate(id,actor_id,motive.strip())
 
     def applicants(self,actor_id,id):
         self.get(id,actor_id)
@@ -154,6 +157,13 @@ class Publications:
         after=pagination.decode(cursor,scope) if cursor is not None else None
         rows=self.repository.applications(owner=actor_id if publication is None else None,publication=publication,limit=limit+1,after=after,state=state)
         items=rows[:limit]
+        if publication is not None and self.owners is not None:
+            try:
+                profiles=self.owners.summaries(sorted({item["id_usuario"] for item in items}))
+                if isinstance(profiles,dict):
+                    items=[{**item,"nombre_postulante":profiles.get(item["id_usuario"],{}).get("nombre")} for item in items]
+            except DependencyUnavailable:
+                pass
         last={"fecha_publicacion":items[-1]["fecha_postulacion"],"id_publicacion":items[-1]["id_postulacion"]} if items else None
         return {"items":items,"siguiente_cursor":pagination.encode(last,scope) if len(rows)>limit else None}
 

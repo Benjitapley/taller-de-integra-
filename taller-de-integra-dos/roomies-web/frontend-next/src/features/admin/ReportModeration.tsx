@@ -170,7 +170,7 @@ export function ReportDetail({ id, initialReport, initialError }: { id: string; 
           </select></label>
           <label>Nota interna (opcional)<textarea rows={4} maxLength={1000} value={note} onChange={event => setNote(event.target.value)} /></label>
           <Button type="submit">{busy ? "Guardando…" : "Guardar cambio"}</Button>
-        </fieldset></form><p>La nota es privada para administración y no aparece en Mis reportes.</p></Card>
+        </fieldset></form><p>La nota es privada para el equipo administrador.</p></Card>
         : <Card><p>Este reporte está cerrado y no admite más transiciones.</p>{note && <label>Nota que estabas editando<textarea readOnly value={note} /></label>}</Card>}
       {saved && <p role="status">Se guardó el cambio y quedó registrado en la bitácora.</p>}
       <Button variant="secondary" disabled={busy} onClick={reload}>Consultar estado actualizado</Button>

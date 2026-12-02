@@ -47,9 +47,8 @@ export async function profileBrowser({base,cookie,setProfileMode,setVerification
     assert.equal(await page.getByRole("button",{name:/Editar perfil/}).count(),1);
     await nav.focus();
     assert.equal(await nav.evaluate(link=>link===document.activeElement),true);
-    await page.getByRole("button",{name:"Información de cuenta",exact:true}).click();
-    assert.equal(await page.getByRole("link",{name:"Ver mi perfil",exact:true}).isVisible(),true);
-    await page.keyboard.press("Escape");
+    assert.equal(await page.getByRole("button",{name:"Información de cuenta",exact:true}).count(),0);
+    assert.equal(await page.getByRole("button",{name:"Cerrar sesión",exact:true}).isVisible(),true);
     for(const width of [1440,768,390]) {
       await page.setViewportSize({width,height:1000});
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true,`horizontal overflow ${width}`);

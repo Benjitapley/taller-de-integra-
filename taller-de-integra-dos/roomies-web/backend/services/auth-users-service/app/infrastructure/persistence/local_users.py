@@ -67,6 +67,13 @@ class PostgresUsers:
                 where.append("u.presupuesto<=%s"); params.append(value)
             elif key == "zona":
                 where.append("u.zona_interes ILIKE %s"); params.append("%"+value.replace("\\","\\\\").replace("%","\\%").replace("_","\\_")+"%")
+            elif key in {"consulta", "comuna"}:
+                text = "%"+value.replace("\\","\\\\").replace("%","\\%").replace("_","\\_")+"%"
+                columns = ["u.nombre", "u.ciudad", "u.zona_interes", "u.ocupacion"] if key == "consulta" else ["u.ciudad", "u.zona_interes"]
+                where.append("("+" OR ".join(column+" ILIKE %s" for column in columns)+")")
+                params.extend([text]*len(columns))
+            elif key in {"edad_min", "edad_max"}:
+                where.append("DATE_PART('year', AGE(CURRENT_DATE,u.fecha_nacimiento))" + (">=%s" if key == "edad_min" else "<=%s")); params.append(value)
             elif key == "ocupacion":
                 where.append("u.ocupacion=%s"); params.append(value)
             else:

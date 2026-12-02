@@ -100,7 +100,7 @@ def create(data: ReportInput, identity: Annotated[Actor, Depends(confirmed_actor
 
 @app.get("/api/reportes/mios", response_model=ReportPage)
 def mine(
-    identity: Annotated[Actor, Depends(actor)],
+    identity: Annotated[Actor, Depends(admin_actor)],
     service: Annotated[Reports, Depends(reports)],
     limite: Annotated[int, Query(ge=1, le=100)] = 20,
     cursor: Annotated[str | None, Query(min_length=1, max_length=512)] = None,

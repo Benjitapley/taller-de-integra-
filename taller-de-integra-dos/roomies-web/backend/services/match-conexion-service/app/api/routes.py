@@ -1,7 +1,8 @@
 """Adaptadores compatibles con las rutas actuales de conexiones."""
 from typing import Annotated, Literal
-from fastapi import APIRouter,Depends,Header,Query,Response
-from pydantic import BaseModel,ConfigDict,Field
+from uuid import UUID
+from fastapi import APIRouter,Depends,Header,Query,Response,Path
+from pydantic import BaseModel,ConfigDict,Field,field_validator
 from app.application.service import Connections
 from app.infrastructure.repository import PostgresConnections
 from app.infrastructure.clients import HttpProfiles,HttpPublications
@@ -35,6 +36,26 @@ class Create(BaseModel):
 class Respond(BaseModel):
     model_config=ConfigDict(extra="forbid")
     estado:Literal["Aceptada","Rechazada"]
+
+class DirectMessage(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    contenido: str=Field(min_length=1,max_length=2000,pattern=r"[^\x00]+")
+    id_cliente: UUID
+
+    @field_validator("contenido")
+    @classmethod
+    def valid_message(cls, value):
+        if "\x00" in value or not value.strip():
+            raise ValueError("Mensaje inválido")
+        return value
+
+@router.get("/{id}/mensajes")
+def messages(id:Annotated[int,Path(gt=0,le=9223372036854775807)], antes: int|None=Query(None,gt=0), identity=Depends(confirmed_actor), app=Depends(service)):
+    return app.repository.messages(id,identity.user_id,antes)
+
+@router.post("/{id}/mensajes",status_code=201)
+def direct_message(id:Annotated[int,Path(gt=0,le=9223372036854775807)],data:DirectMessage,identity=Depends(confirmed_actor),app=Depends(service)):
+    return app.repository.send_message(id,identity.user_id,identity.display_name or "Contacto",data.contenido,data.id_cliente)
 
 
 @router.post("/",status_code=201)
@@ -80,6 +101,10 @@ def search(presupuesto_max:int|None=Query(None,ge=0,le=2147483647),zona:str|None
 
 @router.get("/usuarios/otros")
 def discover_people(
+    consulta: str | None = Query(None,max_length=250),
+    comuna: str | None = Query(None,max_length=250),
+    edad_min: int | None = Query(None,ge=18,le=120),
+    edad_max: int | None = Query(None,ge=18,le=120),
     presupuesto_max: int | None = Query(None, ge=0, le=2147483647),
     zona: str | None = Query(None, max_length=250),
     ocupacion: str | None = Query(None, max_length=100),
@@ -88,7 +113,7 @@ def discover_people(
 ):
     filters = {
         key: value
-        for key, value in {"presupuesto_max": presupuesto_max, "zona": zona, "ocupacion": ocupacion}.items()
+        for key, value in {"consulta":consulta,"comuna":comuna,"edad_min":edad_min,"edad_max":edad_max,"presupuesto_max": presupuesto_max, "zona": zona, "ocupacion": ocupacion}.items()
         if value is not None
     }
     return app.profiles.search({**filters, "excluir_id": identity.user_id})

@@ -31,6 +31,20 @@ def headers(key=None):
 
 
 class HttpIdentity:
+    def names(self, user_ids):
+        if not user_ids:
+            return {}
+        try:
+            url = service_url("AUTH_USERS_UPSTREAM_URL", docker_hosts=("auth-users",))
+            with httpx.Client(timeout=3, trust_env=False, follow_redirects=False) as client:
+                response = client.get(url + "/local/v1/usuarios/publicos", params={"ids": ",".join(map(str, user_ids))})
+                response.raise_for_status()
+                rows = response.json()
+            return {row["id_usuario_PK"]: row["nombre"] for row in rows
+                    if row.get("id_usuario_PK") in user_ids and isinstance(row.get("nombre"), str)}
+        except Exception:
+            raise unavailable() from None
+
     def enabled(self, user_id):
         try:
             url = service_url("AUTH_USERS_UPSTREAM_URL", docker_hosts=("auth-users",))

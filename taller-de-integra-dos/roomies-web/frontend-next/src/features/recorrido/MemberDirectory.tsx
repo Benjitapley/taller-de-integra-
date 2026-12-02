@@ -5,12 +5,13 @@ import Link from "next/link";
 import PageHeader from "@/components/layout/PageHeader";
 import Button from "@/components/ui/Button";
 import RemoveMember from "./RemoveMember";
+import ChangeResponsible from "./ChangeResponsible";
 import { MembersView } from "@/features/recorrido/ConvivenciaViews";
 import type { EstadoRecurso, IntegranteArriendoDto } from "@/features/recorrido/types";
 
 type Rental = { id_arriendo: number };
 
-export default function MemberDirectory({ rentalId }: { rentalId?: string }) {
+export default function MemberDirectory({ rentalId, embedded = false, onMembersChanged }: { rentalId?: string; embedded?: boolean; onMembersChanged?: () => void }) {
   const [state, setState] = useState<EstadoRecurso<IntegranteArriendoDto[]>>({ status: "loading" });
   const [notice, setNotice] = useState("");
   const [canRemove, setCanRemove] = useState(false);
@@ -79,13 +80,15 @@ export default function MemberDirectory({ rentalId }: { rentalId?: string }) {
     setVersion(value => value + 1);
   }
 
-  return <main>
-    <PageHeader title="Integrantes" description="Responsable de convivencia e integrantes activos del arriendo." />
-    <p><Link href={rentalId ? `/mi-arriendo/${rentalId}` : "/mi-arriendo"}>Volver al arriendo</Link></p>
+  const Surface = embedded ? "section" : "main";
+  return <Surface>
+    {!embedded && <><PageHeader title="Integrantes" description="Responsable de convivencia e integrantes activos del arriendo." />
+    <p><Link href={rentalId ? `/mi-arriendo/${rentalId}` : "/mi-arriendo"}>Volver al arriendo</Link></p></>}
     {notice ? <p role="status">{notice}</p> : null}
     <MembersView state={state} emptyTitle={emptyMessage} />
-    {canRemove && resolvedRentalId && state.status === "ready" ? <RemoveMember rentalId={resolvedRentalId} members={state.data} onRemoved={message => { setNotice(message); retry(); }} /> : null}
+    {canRemove && resolvedRentalId && state.status === "ready" && <ChangeResponsible key={state.data.find(member=>member.es_responsable)?.id_usuario??"none"} rentalId={resolvedRentalId} members={state.data} onChanged={()=>{setNotice("Responsable de convivencia actualizado.");retry();onMembersChanged?.();}} />}
+    {canRemove && resolvedRentalId && state.status === "ready" ? <RemoveMember rentalId={resolvedRentalId} members={state.data} onRemoved={message => { setNotice(message); retry(); onMembersChanged?.(); }} /> : null}
     {state.status === "error" ? <Button variant="secondary" onClick={retry}>Reintentar</Button> : null}
     {cursor && state.status === "ready" ? <Button variant="secondary" disabled={loadingMore} onClick={() => void more()}>{loadingMore ? "Cargando…" : "Más integrantes"}</Button> : null}
-  </main>;
+  </Surface>;
 }

@@ -209,8 +209,8 @@ async def update_profile(request: Request, who=Depends(identity), service=Depend
 
 @router.get("/local/v1/usuarios/publicos")
 @router.get("/api/v1/usuarios/publicos")
-def public_profiles(ids: str | None=None, incluir_foto: bool=False, presupuesto_max: int | None=Query(None,ge=0,le=2147483647), zona: str | None=Query(None,max_length=250), ocupacion: str | None=Query(None,max_length=100), excluir_id: int | None=Query(None,ge=1,le=2147483647), service=Depends(users)):
-    filters={k:v for k,v in {"presupuesto_max":presupuesto_max,"zona":zona,"ocupacion":ocupacion,"excluir_id":excluir_id}.items() if v is not None}
+def public_profiles(consulta: str | None=Query(None,max_length=250), comuna: str | None=Query(None,max_length=250), edad_min: int | None=Query(None,ge=18,le=120), edad_max: int | None=Query(None,ge=18,le=120), ids: str | None=None, incluir_foto: bool=False, presupuesto_max: int | None=Query(None,ge=0,le=2147483647), zona: str | None=Query(None,max_length=250), ocupacion: str | None=Query(None,max_length=100), excluir_id: int | None=Query(None,ge=1,le=2147483647), service=Depends(users)):
+    filters={k:v for k,v in {"consulta":consulta,"comuna":comuna,"edad_min":edad_min,"edad_max":edad_max,"presupuesto_max":presupuesto_max,"zona":zona,"ocupacion":ocupacion,"excluir_id":excluir_id}.items() if v is not None}
     if ids is not None:
         try:
             parsed=[int(v) for v in ids.split(",")]

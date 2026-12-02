@@ -5,6 +5,10 @@ import Link from "next/link";
 import PageHeader from "@/components/layout/PageHeader";
 import Button from "@/components/ui/Button";
 import Card from "@/components/ui/Card";
+import Image from "next/image";
+import Icon from "@/components/ui/Icon";
+import { publicImageURL } from "./contracts";
+import styles from "./my-publications.module.css";
 
 import { publicationError, type PublicationError } from "./validation";
 import PublicationErrorNotice from "./PublicationErrorNotice";
@@ -79,8 +83,8 @@ export default function MyPublications() {
   }
 
   return <main>
-    <PageHeader title="Mis publicaciones" description="Administra tus publicaciones y edita el contenido cuando lo necesites." />
-    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, gap: 12, flexWrap: "wrap" }}>
+    <PageHeader title="Mis publicaciones" description="Tus espacios y avisos, en un solo lugar. Revisa solicitudes y administra lo que compartes." />
+    <div className={styles.toolbar}>
       <label>Estado
         <select value={status} disabled={closing !== null || deleting !== null} onChange={event => { setError(null); setStatus(event.target.value); }}>
           <option value="">Todos los estados</option>
@@ -89,37 +93,38 @@ export default function MyPublications() {
           <option value="Cerrada">Cerrada</option>
         </select>
       </label>
-      <Link href="/publicar" style={{ textDecoration: "none", display: "inline-block", background: "#382384", color: "#fff", padding: "12px 16px", borderRadius: 8, fontWeight: 700 }}>Crear publicación</Link>
+      <Link href="/publicar" className={styles.createButton}><Icon name="plus" size={18} />Crear publicación</Link>
     </div>
 
     {error && <Card><PublicationErrorNotice error={error} /><Button disabled={loading} onClick={() => { setError(null); void list.load(); }}>Actualizar listado</Button></Card>}
     {list.loaded && !loading && !list.error && items.length === 0 ? <Card><p>{status ? "No tienes publicaciones en este estado." : "Aún no tienes publicaciones creadas."}</p>{!status && <Link href="/publicar">Crear la primera</Link>}</Card> : null}
 
-    {items.length > 0 ? <div style={{ display: "grid", gap: 16 }}>
-      {items.map((item) => <Card key={item.id_publicacion}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
-          <div>
-            <h2 style={{ margin: "0 0 8px" }}>{item.titulo}</h2>
-            <p style={{ margin: 0, color: "#4b5563" }}>{[item.comuna?.nombre, item.region?.nombre].filter(Boolean).join(", ") || item.ubicacion || "Sin ubicación"}</p>
+    {items.length > 0 ? <div className={styles.grid}>
+      {items.map(item => {
+        const shared = item.tipo === "Compartida";
+        const cover = publicImageURL(item.imagenes?.[0]?.url);
+        return <article className={styles.item} key={item.id_publicacion}>
+          <Link href={`/publicaciones/${item.id_publicacion}`} className={styles.cover} aria-label={`Ver detalle: ${item.titulo}`}>
+            {cover ? <Image className={styles.image} src={cover} width={560} height={220} alt="" unoptimized /> : <div className={styles.imagePlaceholder}><Icon name={shared ? "search" : "home"} size={40} /><span>{shared ? "Un lugar para compartir" : "Tu próximo hogar"}</span></div>}
+            <span className={`${styles.status} ${item.estado === "Cerrada" ? styles.closed : item.estado === "Activa" ? styles.active : ""}`}>{item.estado || "Disponible"}</span>
+          </Link>
+          <div className={styles.content}>
+            <span className={`${styles.kind} ${shared ? styles.shared : ""}`}>{shared ? "Busco roomies" : "Arriendo del propietario"}</span>
+            <h2><Link href={`/publicaciones/${item.id_publicacion}`}>{item.titulo}</Link></h2>
+            <p className={styles.location}><Icon name="home" size={15} />{[item.comuna?.nombre, item.region?.nombre].filter(Boolean).join(", ") || item.ubicacion || "Sin ubicación"}</p>
+            <strong className={styles.price}>{formatPrice(item.precio)} <small>{shared ? "/ persona al mes" : "/ mes"}</small></strong>
+            <p className={styles.meta}>{shared ? `Aviso para compartir arriendo · Busca ${item.cupos_totales ?? "—"} personas` : `${item.cupos_disponibles ?? "Por confirmar"} cupos disponibles · ${item.cupos_totales ?? "—"} personas de capacidad`}</p>
+            <div className={styles.actions}>
+              <Link className={shared ? styles.primaryAction : styles.secondaryAction} href={`/publicaciones/${item.id_publicacion}`}>Ver detalle</Link>
+              {!shared && <Link className={styles.primaryAction} href={`/postulantes/${item.id_publicacion}`}>Revisar solicitudes</Link>}
+              {item.id_arriendo && <Link className={styles.secondaryAction} href={`/mi-arriendo/${item.id_arriendo}`}>Ver integrantes</Link>}
+            </div>
           </div>
-          <span style={{ padding: "6px 10px", borderRadius: 999, background: "#eef2ff", color: "#3730a3", fontWeight: 700 }}>
-            {item.estado || "Disponible"}
-          </span>
-        </div>
-        <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 12, color: "#111827" }}>
-          <strong>{formatPrice(item.precio)}</strong>
-          <span>{item.tipo || "Sin tipo"}</span>
-          <span>{item.cupos_disponibles ?? "Por confirmar"} cupos disponibles · {item.cupos_totales ?? "—"} totales</span>
-        </div>
-        <div style={{ display: "flex", gap: 12, marginTop: 16, flexWrap: "wrap" }}>
-          <Link href={`/publicaciones/${item.id_publicacion}`}>Ver detalle</Link>
-          {item.id_arriendo ? <Link href={`/mi-arriendo/${item.id_arriendo}`}>Ver integrantes del arriendo</Link> : null}
-          {item.tipo === "Arrendador" && <Link href={`/postulantes/${item.id_publicacion}`}>Ver postulantes</Link>}
-          <Link href={`/editar-publicacion?id=${item.id_publicacion}`} style={{ display: "inline-block", textDecoration: "none", padding: "10px 14px", borderRadius: 8, background: "#e5e7eb", color: "#111827", fontWeight: 700 }}>Editar</Link>
-          <Button variant="secondary" disabled={item.estado === "Cerrada" || closing !== null || deleting !== null} onClick={() => void close(item.id_publicacion)}>{closing === item.id_publicacion ? "Cerrando…" : "Cerrar publicación"}</Button>
-          <Button variant="secondary" disabled={closing !== null || deleting !== null} onClick={() => void remove(item.id_publicacion)}>{deleting === item.id_publicacion ? "Eliminando…" : "Eliminar publicación"}</Button>
-        </div>
-      </Card>)}
+          <footer className={styles.footer}><Link href={`/editar-publicacion?id=${item.id_publicacion}`} className={styles.editLink}><Icon name="file" size={16} />Editar publicación</Link>
+            <details className={styles.more}><summary>Más opciones</summary><div><Button variant="secondary" disabled={item.estado === "Cerrada" || closing !== null || deleting !== null} onClick={() => void close(item.id_publicacion)}>{closing === item.id_publicacion ? "Cerrando…" : "Cerrar publicación"}</Button><Button variant="secondary" disabled={closing !== null || deleting !== null} onClick={() => void remove(item.id_publicacion)}>{deleting === item.id_publicacion ? "Eliminando…" : "Eliminar publicación"}</Button></div></details>
+          </footer>
+        </article>;
+      })}
     </div> : null}
     <ListProgress {...list} count={items.length} retry={() => void list.retryLoad()} more={() => void list.load(list.cursor)} />
   </main>;

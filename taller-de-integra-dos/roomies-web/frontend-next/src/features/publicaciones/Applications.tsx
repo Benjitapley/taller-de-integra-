@@ -8,6 +8,7 @@ import { PostulationStatus } from "@/features/recorrido/JourneyStatus";
 import type { Application } from "./application-contract";
 import { useCursorList, applicationId } from "./ApplicationList";
 import ListProgress from "../lists/ListProgress";
+import styles from "./applications.module.css";
 const confirmed = (item: Application) => item.estado === "Aceptada" && item.incorporacion_pendiente === false && Number.isSafeInteger(item.id_arriendo) && Number(item.id_arriendo) > 0;
 
 export default function Applications({ publication }: { publication?: number }) {
@@ -44,7 +45,7 @@ function ApplicationList({ publication }: { publication?: number }) {
     const item: Application = await response.json();
     if (item.id_postulacion !== id) throw new Error();
     remember(item);
-    setItems(previous => previous.map(current => current.id_postulacion === id ? item : current));
+    setItems(previous => previous.map(current => current.id_postulacion === id ? { ...current, ...item } : current));
     return item;
   }
   async function recover(id: number) {
@@ -88,15 +89,15 @@ function ApplicationList({ publication }: { publication?: number }) {
       const saved: Application = await response.json();
       if (saved.id_postulacion !== item.id_postulacion) throw new Error();
       remember(saved);
-      setItems(previous => previous.map(current => current.id_postulacion === saved.id_postulacion ? saved : current));
+      setItems(previous => previous.map(current => current.id_postulacion === saved.id_postulacion ? { ...current, ...saved } : current));
       setRecovery(previous => { const next = { ...previous }; delete next[saved.id_postulacion]; return next; });
     } catch {
       if (estado === "Aceptada") await recover(item.id_postulacion);
       else setError("No se confirmó el cambio. Actualiza el listado antes de repetirlo.");
     } finally { inFlight.current = false; setPending(false); }
   }
-  return <div style={{ display: "grid", gap: 16 }} aria-busy={pending}>
-    <label>Filtrar por estado<select aria-label="Filtrar por estado" value={filter} disabled={pending} onChange={event => setFilter(event.target.value)}>
+  return <div className={styles.list} aria-busy={pending}>
+    <label className={styles.filter}>Filtrar por estado<select aria-label="Filtrar por estado" value={filter} disabled={pending} onChange={event => setFilter(event.target.value)}>
       <option value="">Todos</option>{["Pendiente", "Preseleccionada", "Aceptada", "Rechazada", "Cancelada"].map(value => <option key={value}>{value}</option>)}
     </select></label>
     {error && <Card><p role="alert">{error}</p><Button disabled={pending} onClick={() => { setError(""); void list.load(); }}>Actualizar</Button></Card>}
@@ -104,10 +105,10 @@ function ApplicationList({ publication }: { publication?: number }) {
     {items.map(item => {
       const waiting = item.operacion?.estado === "Pendiente" || Boolean(recovery[item.id_postulacion]);
       const accepted = confirmed(item);
-      return <Card key={item.id_postulacion}>
-        <h2>{publication ? `Postulación ${item.id_postulacion}` : item.titulo || "Publicación"}</h2>
-        <p>Estado: <PostulationStatus estado={item.estado === "Aceptada" && !accepted ? "Preseleccionada" : item.estado} /></p>
-        {item.motivo && <p>Motivo: {item.motivo}</p>}
+      return <Card key={item.id_postulacion} className={styles.application}>
+        <div className={styles.heading}><div><small className={styles.eyebrow}>Solicitud #{item.id_postulacion}</small><h2>{publication ? item.nombre_postulante || `Postulante #${item.id_usuario}` : item.titulo || "Publicación"}</h2></div><PostulationStatus estado={item.estado === "Aceptada" && !accepted ? "Preseleccionada" : item.estado} /></div>
+        {item.motivo_postulante && <section className={styles.motive}><h3>{publication ? "Motivo del postulante" : "Tu motivo"}</h3><p>{item.motivo_postulante}</p></section>}
+        {item.motivo && <p><strong>Respuesta del arrendador:</strong> {item.motivo}</p>}
         {(waiting || (item.estado === "Aceptada" && !accepted)) && <p role="status">La incorporación al arriendo aún no está confirmada.</p>}
         {recovery[item.id_postulacion] && <p role="alert">{recovery[item.id_postulacion]}</p>}
         {item.estado === "Preseleccionada" && item.operacion?.estado === "Rechazada" && <p>La incorporación no se completó. La postulación sigue preseleccionada.</p>}
@@ -115,7 +116,7 @@ function ApplicationList({ publication }: { publication?: number }) {
         <p><Link href={`/publicaciones/${item.id_publicacion}`}>Ver publicación</Link></p>
         {(waiting || (item.estado === "Aceptada" && !accepted)) && <Button disabled={pending} onClick={() => void consult(item)}>Consultar estado</Button>}
         {["Pendiente", "Preseleccionada"].includes(item.estado) && <>
-          <label>Motivo<input disabled={pending || waiting} value={reasons[item.id_postulacion] || ""} maxLength={1000} onChange={event => setReasons(previous => ({ ...previous, [item.id_postulacion]: event.target.value }))} /></label>
+          {publication && <label>Motivo de la decisión<input aria-label={`Motivo de la decisión ${item.id_postulacion}`} placeholder="Necesario al rechazar una solicitud" disabled={pending || waiting} value={reasons[item.id_postulacion] || ""} maxLength={1000} onChange={event => setReasons(previous => ({ ...previous, [item.id_postulacion]: event.target.value }))} /></label>}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginTop: 12 }}>
             {publication ? <>
               {item.estado === "Pendiente" && <Button disabled={pending} onClick={() => void decide(item, "Preseleccionada")}>Preseleccionar</Button>}

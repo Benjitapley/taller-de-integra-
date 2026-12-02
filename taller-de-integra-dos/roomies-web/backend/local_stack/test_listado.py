@@ -22,6 +22,20 @@ def test_cupos_no_inventa_ocupacion():
 def test_rechaza_publicacion_invalida(key, value):
     with pytest.raises(RuleViolation): validate_publication({**DATA, key: value})
 
+
+def test_capacidad_hasta_diez_y_precio_hasta_diez_millones():
+    assert validate_publication({**DATA, "cupos_totales":"10", "precio":"10000000"})["cupos_totales"] == 10
+    assert validate_publication({**DATA, "precio":"0"})["precio"] == 0
+    for changes in ({"cupos_totales":"11"}, {"cupos_totales":"0"}, {"precio":"10000001"}):
+        with pytest.raises(RuleViolation): validate_publication({**DATA, **changes})
+
+
+def test_compartida_sin_categoria_se_guarda_como_busqueda():
+    data = {**DATA, "tipo":"Compartida"}
+    data.pop("categoria", None)
+    assert validate_publication(data)["categoria"] == "busco"
+    with pytest.raises(RuleViolation): validate_publication({**data, "categoria":"ofrezco"})
+
 @pytest.mark.parametrize("actor,target", [(2, "Aceptada"), (3, "Rechazada"), (1, "Cancelada"), (3, "Cancelada")])
 def test_decisiones_segun_pertenencia(actor, target):
     with pytest.raises(RuleViolation) as error: transition(APP, PUB, actor, target, "Motivo")
