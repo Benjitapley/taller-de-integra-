@@ -229,6 +229,17 @@ export default function DetallePublicacionPropia() {
             </Seccion>
           ) : null}
 
+          <CustomButton
+            titulo="Ver postulantes"
+            iconoIzquierdo="people-outline"
+            onPress={() =>
+              router.push({
+                pathname: "/publicaciones/[id]/postulantes",
+                params: { id: String(publicacion.idPublicacion) },
+              })
+            }
+          />
+
           {publicacion.estado !== "Cerrada" ? (
             <>
               <CustomButton
