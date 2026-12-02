@@ -1,5 +1,5 @@
 # Overlay local: docker compose -f docker-compose.local.yml -f docker-compose.convivencia.yml up --build
-# Aplicar primero las migraciones 001-006 de Convivencia y 001-004 de Listado.
+# Aplicar primero las migraciones 001-008 de Convivencia y 001-005 de Listado.
 # El bootstrap antiguo no crea este rol/esquema; sin migracion, operaciones fallan cerradas.
 # C03 conserva una operación pendiente hasta recibir la pertenencia confirmada.
 services:
@@ -14,12 +14,16 @@ services:
       CONVIVENCIA_AUTH_JWT_KEY: ${ROOMIES_CONVIVENCIA_AUTH_JWT_KEY:?Clave exclusiva de avisos requerida}
       AUTH_USERS_UPSTREAM_URL: http://auth-users:8000
       LISTADO_UPSTREAM_URL: http://listado-applications:8000
-      ROOMIES_INTERNAL_TOKEN: ${ROOMIES_LOCAL_SERVICE_TOKEN:?Token interno local requerido}
+      LISTADO_CONVIVENCIA_JWT_KEY: ${LISTADO_CONVIVENCIA_JWT_KEY:?Clave Listado a Convivencia requerida}
+      CONVIVENCIA_LISTADO_JWT_KEY: ${CONVIVENCIA_LISTADO_JWT_KEY:?Clave Convivencia a Listado requerida}
+      CONVIVENCIA_CURSOR_SECRET: ${CONVIVENCIA_CURSOR_SECRET:?Clave de cursores de Convivencia requerida}
       CONVIVENCIA_DATABASE_URL: postgresql://sql_convivencia_mensajeria:${ROOMIES_CONVIVENCIA_SQL_PASSWORD:?Password exclusivo de Convivencia requerido}@roomies-db:5432/roomies_sprint2_disposable
     depends_on:
       roomies-db: {condition: service_healthy}
   listado-applications:
     environment:
+      LISTADO_CONVIVENCIA_JWT_KEY: ${LISTADO_CONVIVENCIA_JWT_KEY:?Clave Listado a Convivencia requerida}
+      CONVIVENCIA_LISTADO_JWT_KEY: ${CONVIVENCIA_LISTADO_JWT_KEY:?Clave Convivencia a Listado requerida}
       CONVIVENCIA_UPSTREAM_URL: http://convivencia-mensajeria:8000
   api-gateway:
     environment:

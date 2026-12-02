@@ -53,7 +53,11 @@ def main():
                 "CONVIVENCIA_TEST_ADMIN_DSN": make_conninfo(server, dbname=database),
                 "CONVIVENCIA_DATABASE_URL": runtime,
                 "ROOMIES_LOCAL_MODE": "1", "ROOMIES_RUNTIME_MODE": "disposable",
-                "ROOMIES_INTERNAL_TOKEN": secrets.token_hex(32),
+                "LISTADO_CONVIVENCIA_JWT_KEY": secrets.token_hex(32),
+                "CONVIVENCIA_LISTADO_JWT_KEY": secrets.token_hex(32),
+                "CONVIVENCIA_AUTH_JWT_KEY": secrets.token_hex(32),
+                "LISTADO_AUTH_JWT_KEY": secrets.token_hex(32),
+                "CONVIVENCIA_CURSOR_SECRET": secrets.token_hex(32),
                 "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
             })
             import pytest

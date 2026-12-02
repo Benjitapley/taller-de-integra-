@@ -5,11 +5,14 @@ Auth/Users, Gateway, transacciones, avisos y worker de outbox son reales.
 """
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
+from time import time
+
+import jwt
 
 from run_c03 import eventually
 
 
-def exercise_departures(client, gateway, people, database, identity, callbacks, restart, internal_token):
+def exercise_departures(client, gateway, people, database, identity, callbacks, restart, listing_key):
     def request(method, path, person=0, expected=(200,), **kwargs):
         response = client.request(method, gateway + path, headers={
             "Authorization": "Bearer " + people[person]["access_token"],
@@ -132,8 +135,11 @@ def exercise_departures(client, gateway, people, database, identity, callbacks, 
     assert request("GET", base)["estado"] == "Finalizado"
     assert request("GET", f"/api/publicaciones/{pub}")["estado"] == "Cerrada"
     # Una confirmación retrasada de ingreso no reabre el aviso ni repone cupos.
+    now = int(time())
+    token = jwt.encode({"iss": "convivencia-mensajeria", "aud": "listado-applications", "iat": now, "exp": now + 60},
+                       listing_key, algorithm="HS256")
     delayed = client.put(callbacks.target + f"/internal/publicaciones/{pub}/ocupacion",
-                         headers={"X-Roomies-Service": internal_token},
+                         headers={"Authorization": f"Bearer {token}", "Idempotency-Key": str(uuid4())},
                          json={"ocupacion": 2, "version_ocupacion": 2, "finalizado": False})
     assert delayed.status_code == 200
     assert request("GET", f"/api/publicaciones/{pub}")["estado"] == "Cerrada"

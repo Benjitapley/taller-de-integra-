@@ -2,6 +2,7 @@
 import httpx
 
 from .contracts import DependencyUnavailable
+from .delivery import DeliveryFailure, response_failure
 from .reporting_security import service_token
 from .settings import service_url
 
@@ -15,8 +16,11 @@ PRODUCERS = {
 
 def send_notification(event, *, transport=None):
     issuer, variable = PRODUCERS[event["tipo"]]
-    token = service_token(issuer, "auth-users", variable)
-    url = service_url("AUTH_USERS_UPSTREAM_URL", docker_hosts=("auth-users",))
+    try:
+        token = service_token(issuer, "auth-users", variable)
+        url = service_url("AUTH_USERS_UPSTREAM_URL", docker_hosts=("auth-users",))
+    except DependencyUnavailable:
+        raise DeliveryFailure("configuration") from None
     try:
         with httpx.Client(timeout=3, trust_env=False, follow_redirects=False, transport=transport) as client:
             response = client.post(
@@ -24,8 +28,13 @@ def send_notification(event, *, transport=None):
                 headers={"Authorization": f"Bearer {token}", "Idempotency-Key": event["event_key"]},
                 json=event,
             )
-        response.raise_for_status()
+        if not response.is_success:
+            raise response_failure(response.status_code)
         if response.json() != {"success": True}:
             raise ValueError()
-    except (httpx.HTTPError, ValueError):
-        raise DependencyUnavailable() from None
+    except httpx.TimeoutException:
+        raise DeliveryFailure("timeout") from None
+    except httpx.RequestError:
+        raise DeliveryFailure("transport") from None
+    except ValueError:
+        raise DeliveryFailure("response") from None

@@ -45,7 +45,7 @@ def kubero_test(monkeypatch):
         "ROOMIES_AUTH_PROVIDER_URL": AUTH_ORIGIN,
         "AUTH_USERS_UPSTREAM_URL": "http://auth-users:8000",
         "CONVIVENCIA_UPSTREAM_URL": "http://convivencia-mensajeria:8000",
-        "ROOMIES_INTERNAL_TOKEN": INTERNAL_TOKEN,
+        "LISTADO_CONVIVENCIA_JWT_KEY": INTERNAL_TOKEN,
         "ROOMIES_SUPABASE_STORAGE_KEY": STORAGE_KEY,
     }.items():
         monkeypatch.setenv(name, value)
@@ -163,7 +163,9 @@ def test_incorporation_uses_private_convivencia(http_handler):
     request, = http_handler.call_args.args
     assert request.method == "POST"
     assert str(request.url) == "http://convivencia-mensajeria:8000/internal/incorporaciones"
-    assert request.headers["x-roomies-service"] == INTERNAL_TOKEN
+    from backend.service_runtime.reporting_security import verify_service_token
+    verify_service_token(request.headers["Authorization"], "listado-applications",
+                         "convivencia-mensajeria", "LISTADO_CONVIVENCIA_JWT_KEY")
     assert request.headers["idempotency-key"] == INCORPORATION_KEY
 
 

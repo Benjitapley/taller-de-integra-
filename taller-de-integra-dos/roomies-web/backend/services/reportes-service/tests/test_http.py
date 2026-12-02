@@ -87,3 +87,21 @@ def test_failed_notification_is_retried_with_same_key_and_without_internal_note(
     repo.mark_delivered.assert_not_called()
     assert delivery.deliver_next()
     repo.mark_delivered.assert_called_once_with(5)
+
+
+@pytest.mark.parametrize("status, delay", [(401, 300), (403, 300), (409, 300), (503, None)])
+def test_fallo_de_aviso_conserva_pendiente_y_distingue_espera(monkeypatch, status, delay):
+    monkeypatch.setenv("ROOMIES_LOCAL_MODE", "1")
+    monkeypatch.setenv("AUTH_USERS_UPSTREAM_URL", "http://127.0.0.1:9980")
+    monkeypatch.setenv("REPORTES_AUTH_JWT_KEY", "synthetic-report-auth-key-" * 2)
+    repo = Mock()
+    repo.next_notification.return_value = {"id_actuacion": 5, "id_usuario": 3, "referencia_id": 9,
+                                           "estado": "En_Revision"}
+    transport = Mock(side_effect=lambda request: httpx.Response(status))
+    assert NotificationDelivery(repo, httpx.MockTransport(transport)).deliver_next()
+    transport.assert_called_once()
+    repo.mark_delivered.assert_not_called()
+    if delay:
+        repo.defer_notification.assert_called_once_with(5, delay)
+    else:
+        repo.defer_notification.assert_not_called()

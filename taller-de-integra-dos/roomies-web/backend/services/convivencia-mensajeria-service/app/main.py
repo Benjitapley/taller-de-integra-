@@ -1,7 +1,6 @@
 import asyncio
 import base64
 from contextlib import asynccontextmanager
-import hmac
 import os
 import re
 from typing import Annotated, Literal
@@ -17,19 +16,15 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from backend.service_runtime.contracts import DependencyUnavailable
 from backend.service_runtime.http import configure
 from backend.service_runtime.security import confirmed_actor, access_token
-from backend.service_runtime.reporting_security import verify_report_service
+from backend.service_runtime.reporting_security import verify_report_service, verify_service_token
 from app.models import ErrorResponse, Incorporation, Receipt, Rental, ServiceError, Conversation, ConversationPage, Message, MessageCreate, MessagePage, Expulsion, Task, TaskPage, TaskCreate, TaskAssign, TaskState, unavailable
 from app.ports import HttpIdentity, HttpPublications
 from app.repository import PostgresRepository
 from app.service import Convivencia
 
 
-def internal_service(x_roomies_service: Annotated[str | None, Header()] = None):
-    expected = os.environ.get("ROOMIES_INTERNAL_TOKEN", "")
-    if len(expected) < 32 or not expected.isascii():
-        raise unavailable()
-    if x_roomies_service is None or not x_roomies_service.isascii() or not hmac.compare_digest(expected, x_roomies_service):
-        raise ServiceError("FORBIDDEN", "Credencial de servicio inválida.", 403)
+def internal_service(authorization: Annotated[str | None, Header()] = None):
+    verify_service_token(authorization, "listado-applications", "convivencia-mensajeria", "LISTADO_CONVIVENCIA_JWT_KEY")
 
 
 def service(request: Request):
@@ -151,7 +146,7 @@ def create_app(instance=None, run_recovery=True):
                 limite: Annotated[int, Query(ge=1, le=100)] = 20,
                 cursor: Annotated[str | None, Query(min_length=1, max_length=2048)] = None, identity=Depends(confirmed_actor),
                 token=Depends(access_token), application_service=Depends(service)):
-        secret = os.environ.get("ROOMIES_INTERNAL_TOKEN", "")
+        secret = os.environ.get("CONVIVENCIA_CURSOR_SECRET", "")
         if len(secret) < 32:
             raise unavailable()
         context = {"rental": id, "actor": identity.user_id, "limit": limite}
@@ -185,7 +180,7 @@ def create_app(instance=None, run_recovery=True):
     def conversations(limite: Annotated[int, Query(ge=1, le=100)] = 20,
                       cursor: Annotated[str | None, Query(min_length=1, max_length=1024)] = None,
                       identity=Depends(confirmed_actor), application_service=Depends(service)):
-        secret = os.environ.get("ROOMIES_INTERNAL_TOKEN", "")
+        secret = os.environ.get("CONVIVENCIA_CURSOR_SECRET", "")
         if len(secret) < 32:
             raise unavailable()
         context = {"kind": "conversations", "actor": identity.user_id, "limit": limite}

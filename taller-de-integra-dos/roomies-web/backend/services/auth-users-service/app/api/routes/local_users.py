@@ -1,5 +1,4 @@
 """Contratos comunes del recorrido acordados entre Web, Móvil (TI4) y Servicios — SCRUM-93."""
-import hmac
 import os
 import re
 from datetime import date, datetime
@@ -83,12 +82,8 @@ def internal_identity(request: Request, who=Depends(identity), service=Depends(u
             "nombre":user.nombre}
 
 
-def admission_service(x_roomies_service: Annotated[str | None, Header()] = None):
-    expected = os.environ.get("ROOMIES_INTERNAL_TOKEN", "")
-    if len(expected) < 32 or not expected.isascii():
-        raise DependencyUnavailable()
-    if not x_roomies_service or not x_roomies_service.isascii() or not hmac.compare_digest(expected, x_roomies_service):
-        raise HTTPException(403, "Servicio no autorizado.")
+def admission_service(authorization: Annotated[str | None, Header()] = None):
+    verify_service_token(authorization, "convivencia-mensajeria", "auth-users", "CONVIVENCIA_AUTH_JWT_KEY")
 
 
 def admission_identity():
@@ -232,15 +227,17 @@ class Notification(BaseModel):
 
 
 @router.post("/internal/v1/notificaciones")
-def notify(data: Notification, request: Request, service=Depends(users)):
-    expected=os.environ.get("ROOMIES_INTERNAL_TOKEN", "")
-    supplied = request.headers.get("x-roomies-service", "")
-    if len(expected)<32 or not expected.isascii() or not supplied.isascii() or not hmac.compare_digest(supplied,expected):
-        raise HTTPException(403,"Servicio no autorizado.")
-    if data.event_key != f"postulacion:{data.referencia_id}:{data.estado}":
-        raise HTTPException(422,"Evento inconsistente.")
+def notify(
+    data: Notification,
+    idempotency_key: Annotated[str, Header(max_length=150)],
+    authorization: Annotated[str | None, Header()] = None,
+    service=Depends(users),
+):
+    verify_service_token(authorization, "listado-applications", "auth-users", "LISTADO_AUTH_JWT_KEY")
+    if idempotency_key != data.event_key or data.event_key != f"postulacion:{data.referencia_id}:{data.estado}":
+        raise HTTPException(422, "Evento inconsistente.")
     persist_notification(service.repository, data.model_dump(), APPLICATION_TYPE)
-    return {"success":True}
+    return {"success": True}
 
 
 APPLICATION_STATES = {"Preseleccionada", "Aceptada", "Rechazada", "Cancelada"}

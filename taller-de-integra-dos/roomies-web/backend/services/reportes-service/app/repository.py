@@ -132,6 +132,13 @@ class ReportRepository:
                 JOIN reportes.reporte r USING (id_reporte)
             """).fetchone()
 
+    def defer_notification(self, action_id, delay):
+        with self.connect() as connection:
+            connection.execute(
+                """UPDATE reportes.outbox SET proximo_intento=clock_timestamp() + %s * interval '1 second'
+                   WHERE id_actuacion=%s AND entregado_en IS NULL""", (delay, action_id),
+            )
+
     def mark_delivered(self, action_id):
         with self.connect() as connection:
             connection.execute(

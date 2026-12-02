@@ -57,14 +57,14 @@ class FaultProxy:
                         return self.reply(503, b'{}')
                     if mode == "unavailable":
                         return self.reply(503, b'{}')
-                    headers = {name: self.headers[name] for name in ("Content-Type", "Authorization", "X-Roomies-Service", "Idempotency-Key") if name in self.headers}
+                    headers = {name: self.headers[name] for name in ("Content-Type", "Authorization", "Idempotency-Key") if name in self.headers}
                     with httpx.Client(timeout=15, trust_env=False, follow_redirects=False) as client:
                         response = client.request(self.command, proxy.target + self.path, content=body, headers=headers)
                     if mode == "drop" and response.status_code == 201:
                         self.close_connection = True
                         return
                     self.reply(response.status_code, response.content, response.headers.get("Idempotency-Replayed"))
-                except (httpx.HTTPError, BrokenPipeError, ConnectionResetError):
+                except (httpx.HTTPError, ConnectionError):
                     self.close_connection = True
 
             def reply(self, status, body, replay=None):
@@ -188,13 +188,19 @@ def scenarios(client, gateway, people, database, admission_proxy, callbacks, res
     admission_proxy.set("drop")
     pub, _ = publication(1)
     id, key = application(pub, 7), str(uuid4())
-    accept(id, key, (200, 202))
+    before = len(admission_proxy.keys)
+    accept(id, key, (202,))
     eventually(lambda: count(publication_id=pub) == 1)
+    restart_listado()
     admission_proxy.set("pass")
-    assert terminal(id)["estado"] == "Aceptada"
+    accepted = terminal(id)
+    assert accepted["estado"] == "Aceptada"
+    listed = request("GET", "/api/publicaciones/mias").json()["items"]
+    assert {row["id_publicacion"]: row["id_arriendo"] for row in listed}[pub] == accepted["id_arriendo"]
+    assert set(admission_proxy.keys[before:]) == {key}
     accept(id, key, (200,))
     assert count(publication_id=pub) == 1
-    print("PASS respuesta perdida después del commit converge sin duplicados", flush=True)
+    print("PASS respuesta perdida después del commit y reinicio: misma UUID, sin duplicados, id_arriendo visible", flush=True)
 
     callbacks.set("unavailable")
     pub, _ = publication(1)
@@ -282,10 +288,19 @@ def main():
         admin_key = "sb_secret_disposable_c03_only_000000000000"
         with IdentityFixture(admin_key=admin_key) as identity, FaultProxy(origins["convivencia"], lambda method, path: path == "/internal/incorporaciones") as admission_proxy, FaultProxy(origins["listado"], lambda method, path: method in {"PUT", "DELETE"} and ("/reservas/" in path or (args.departures and path.endswith("/ocupacion")))) as callbacks, httpx.Client(timeout=20, trust_env=False) as client:
             allowed = [pg_port, identity.server.server_port, admission_proxy.server.server_port, callbacks.server.server_port, *[int(value.rsplit(":", 1)[1]) for value in origins.values()]]
-            common = {**clean, "ROOMIES_LOCAL_MODE": "1", "ROOMIES_RUNTIME_MODE": "disposable", "ROOMIES_PERSISTENCE_LAYOUT": "private-v1", "ROOMIES_TEST_RUNNER": "disposable-only", "ROOMIES_ALLOWED_PORTS": json.dumps(allowed), "ROOMIES_AUTH_PROVIDER_URL": identity.origin, "ROOMIES_AUTH_PUBLISHABLE_KEY": identity.publishable_key, "ROOMIES_INTERNAL_TOKEN": "synthetic-c03-service-key-000000000000", "ROOMIES_CURSOR_SECRET": "synthetic-c03-cursor-key-000000000000", "AUTH_USERS_UPSTREAM_URL": origins["auth"], "LISTADO_UPSTREAM_URL": origins["listado"], "CONVIVENCIA_UPSTREAM_URL": admission_proxy.origin}
+            common = {**clean, "ROOMIES_LOCAL_MODE": "1", "ROOMIES_RUNTIME_MODE": "disposable", "ROOMIES_PERSISTENCE_LAYOUT": "private-v1", "ROOMIES_TEST_RUNNER": "disposable-only", "ROOMIES_ALLOWED_PORTS": json.dumps(allowed), "ROOMIES_AUTH_PROVIDER_URL": identity.origin, "ROOMIES_AUTH_PUBLISHABLE_KEY": identity.publishable_key, "ROOMIES_CURSOR_SECRET": "synthetic-c03-cursor-key-000000000000", "AUTH_USERS_UPSTREAM_URL": origins["auth"], "LISTADO_UPSTREAM_URL": origins["listado"], "CONVIVENCIA_UPSTREAM_URL": admission_proxy.origin}
             roles = {"auth": "sql_auth_users", "listado": "sql_listado_applications", "convivencia": "sql_convivencia_mensajeria"}
-            if args.departures:
-                common["CONVIVENCIA_AUTH_JWT_KEY"] = "synthetic-e05-notification-key-000000000000"
+            fixture_keys = {
+                "CONVIVENCIA_AUTH_JWT_KEY": "synthetic-c03-convivencia-auth-key-000000000000",
+                "LISTADO_AUTH_JWT_KEY": "synthetic-c03-listado-auth-key-000000000000",
+                "LISTADO_CONVIVENCIA_JWT_KEY": "synthetic-c03-listado-convivencia-key-000000000000",
+                "CONVIVENCIA_LISTADO_JWT_KEY": "synthetic-c03-convivencia-listado-key-000000000000",
+            }
+            pairs = {
+                "auth": ("CONVIVENCIA_AUTH_JWT_KEY", "LISTADO_AUTH_JWT_KEY"),
+                "listado": ("LISTADO_AUTH_JWT_KEY", "LISTADO_CONVIVENCIA_JWT_KEY", "CONVIVENCIA_LISTADO_JWT_KEY"),
+                "convivencia": ("CONVIVENCIA_AUTH_JWT_KEY", "LISTADO_CONVIVENCIA_JWT_KEY", "CONVIVENCIA_LISTADO_JWT_KEY"),
+            }
             variables = {"auth": "AUTH_USERS_DATABASE_URL", "listado": "LISTADO_DATABASE_URL", "convivencia": "CONVIVENCIA_DATABASE_URL"}
             if args.reports:
                 common.update(REPORTES_UPSTREAM_URL=origins["reportes"],REPORTES_CURSOR_SECRET="synthetic-reportes-cursor-key-000000000000",REPORTES_LISTADO_JWT_KEY="synthetic-reportes-listado-key-000000000000")
@@ -294,11 +309,14 @@ def main():
 
             def start(name):
                 env = {**common, "ROOMIES_PORT": origins[name].rsplit(":", 1)[1]}
+                env.update({key: fixture_keys[key] for key in pairs.get(name, ())})
                 if name == "auth":
                     env["ROOMIES_SUPABASE_AUTH_ADMIN_KEY"] = admin_key
                     env["ROOMIES_SUPABASE_STORAGE_KEY"] = admin_key
                 if name in roles: env[variables[name]] = f"postgresql://{roles[name]}@127.0.0.1:{pg_port}/roomies_sprint2_disposable"
-                if name == "convivencia": env["LISTADO_UPSTREAM_URL"] = callbacks.origin
+                if name == "convivencia":
+                    env["LISTADO_UPSTREAM_URL"] = callbacks.origin
+                    env["CONVIVENCIA_CURSOR_SECRET"] = "synthetic-c03-convivencia-cursor-000000000000"
                 log = (temporary / f"{name}.log").open("ab")
                 logs.append(log)
                 process = subprocess.Popen([sys.executable, "-I", "-B", str(ROOT / "backend/local_stack/serve.py"), name], env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log, creationflags=flags)
@@ -327,7 +345,7 @@ def main():
                     sys.path.insert(0, str(Path(__file__).resolve().parent))
                     from e05 import exercise_departures
                     exercise_departures(client, origins["gateway"], people, database, identity, callbacks,
-                                        lambda name: (stop(name), start(name)), common["ROOMIES_INTERNAL_TOKEN"])
+                                        lambda name: (stop(name), start(name)), fixture_keys["CONVIVENCIA_LISTADO_JWT_KEY"])
                 else:
                     scenarios(client, origins["gateway"], people, database, admission_proxy, callbacks, lambda: (stop("listado"), start("listado")))
                 if args.web:

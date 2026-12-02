@@ -373,7 +373,7 @@
           },
           {
             "in": "header",
-            "name": "x-roomies-service",
+            "name": "authorization",
             "required": false,
             "schema": {
               "anyOf": [
@@ -384,7 +384,7 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Roomies-Service"
+              "title": "Authorization"
             }
           }
         ],

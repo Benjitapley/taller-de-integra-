@@ -39,7 +39,7 @@ iniciar la API.
 
 ## Contrato y recuperación
 
-- `POST /internal/incorporaciones`: credencial `X-Roomies-Service` e
+- `POST /internal/incorporaciones`: JWT de servicio en `Authorization` e
   `Idempotency-Key` UUID. Payload estricto: `id_postulacion`, `id_publicacion`,
   `id_usuario`, `version_capacidad` (enteros positivos).
 - `GET /api/arriendos/mio` y `GET /api/arriendos/{id}`: identidad autenticada y
