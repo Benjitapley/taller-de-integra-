@@ -1,6 +1,12 @@
 import { solicitarJson } from "@/services/httpClient";
 import type { ErrorHttp } from "@/types/Http";
-import type { EstadoPostulacion, PaginaPostulaciones, Postulacion } from "@/types/Postulacion";
+import type {
+  EstadoPostulacion,
+  PaginaPostulaciones,
+  PaginaPostulantes,
+  Postulacion,
+  Postulante,
+} from "@/types/Postulacion";
 
 export type EstadoPostulacionDto = EstadoPostulacion;
 
@@ -363,4 +369,318 @@ async function verificarRetiro(
     return { exito: true, datos: consulta.datos, estadoHttp: consulta.estadoHttp };
   }
   return original;
+}
+
+// ---------------------------------------------------------------------------
+// Postulantes y decisión del arrendador (M4S3-C04)
+// ---------------------------------------------------------------------------
+
+export const rutaPostulantes = (idPublicacion: number): string =>
+  `/api/publicaciones/${idPublicacion}/postulantes`;
+export const rutaDecision = (idPostulacion: number): string =>
+  `/api/postulaciones/${idPostulacion}/estado`;
+
+/** Decisiones que el dueño puede tomar (contrato 4.2); Cancelada nunca es manual. */
+export type DecisionDueno = "Preseleccionada" | "Aceptada" | "Rechazada";
+
+/** Transiciones permitidas: Pendiente → Preseleccionada o Rechazada; Preseleccionada → Aceptada o Rechazada. */
+export const DECISIONES_POR_ESTADO: Readonly<Record<EstadoPostulacion, readonly DecisionDueno[]>> = {
+  Pendiente: ["Preseleccionada", "Rechazada"],
+  Preseleccionada: ["Aceptada", "Rechazada"],
+  Aceptada: [],
+  Rechazada: [],
+  Cancelada: [],
+};
+
+export const decisionesPosibles = (estado: EstadoPostulacion): readonly DecisionDueno[] =>
+  DECISIONES_POR_ESTADO[estado];
+
+/** Contrato (formularios): el motivo del arrendador tiene como máximo 500 caracteres. */
+export const MAX_LARGO_MOTIVO_DECISION = 500;
+
+const UUID_CANONICO = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function textoNoVacio(valor: unknown): string | undefined {
+  return typeof valor === "string" && valor.trim() ? valor.trim() : undefined;
+}
+
+function objeto(valor: unknown): Record<string, unknown> | null {
+  return typeof valor === "object" && valor !== null && !Array.isArray(valor)
+    ? (valor as Record<string, unknown>)
+    : null;
+}
+
+/**
+ * Una postulación más el resumen público del postulante. El resumen puede venir plano
+ * (`nombre`) o dentro de `postulante`/`usuario`; si no viene, la pantalla usa el id.
+ */
+export function leerPostulante(fila: unknown): Postulante | null {
+  const base = leerPostulacion(fila);
+  if (!base) return null;
+  const f = fila as Record<string, unknown>;
+  const resumen = objeto(f.postulante) ?? objeto(f.usuario) ?? objeto(f.resumen) ?? {};
+
+  const nombre = textoNoVacio(f.nombre) ?? textoNoVacio(resumen.nombre);
+  const edadCruda = f.edad ?? resumen.edad;
+  const edad =
+    typeof edadCruda === "number" && Number.isSafeInteger(edadCruda) && edadCruda >= 0 ? edadCruda : undefined;
+  const fotoUrl =
+    textoNoVacio(f.foto_url) ?? textoNoVacio(resumen.foto_url) ?? textoNoVacio(resumen.foto);
+
+  const op = objeto(f.operacion);
+  const operacion =
+    op && typeof op.estado === "string" && op.estado
+      ? {
+          estado: op.estado,
+          ...(typeof op.id_operacion === "string" && op.id_operacion ? { idOperacion: op.id_operacion } : {}),
+          ...(typeof op.codigo_error === "string" && op.codigo_error ? { codigoError: op.codigo_error } : {}),
+        }
+      : undefined;
+
+  return {
+    ...base,
+    ...(nombre ? { nombre } : {}),
+    ...(edad !== undefined ? { edad } : {}),
+    ...(fotoUrl ? { fotoUrl } : {}),
+    incorporacionPendiente: f.incorporacion_pendiente === true,
+    ...(operacion ? { operacion } : {}),
+  };
+}
+
+export interface OpcionesPostulantes {
+  /** Cursor opaco de la página anterior (`siguiente_cursor`). */
+  cursor?: string;
+  /** 1–100; por defecto el servidor usa 20. */
+  limite?: number;
+  estado?: EstadoPostulacion;
+}
+
+export type ResultadoPostulantes =
+  | { exito: true; datos: PaginaPostulantes; estadoHttp: number }
+  | ErrorHttp;
+
+function rutaListaPostulantes(idPublicacion: number, opciones: OpcionesPostulantes): string | null {
+  const parametros: string[] = [];
+  if (opciones.limite !== undefined) {
+    if (!Number.isInteger(opciones.limite) || opciones.limite < 1 || opciones.limite > 100) return null;
+    parametros.push(`limite=${opciones.limite}`);
+  }
+  if (opciones.estado !== undefined) {
+    if (!ESTADOS_POSTULACION.includes(opciones.estado)) return null;
+    parametros.push(`estado=${encodeURIComponent(opciones.estado)}`);
+  }
+  if (opciones.cursor !== undefined) {
+    if (typeof opciones.cursor !== "string" || !opciones.cursor) return null;
+    parametros.push(`cursor=${encodeURIComponent(opciones.cursor)}`);
+  }
+  const base = rutaPostulantes(idPublicacion);
+  return parametros.length ? `${base}?${parametros.join("&")}` : base;
+}
+
+/**
+ * GET /api/publicaciones/{id}/postulantes (solo el dueño). Acepta `{ items,
+ * siguiente_cursor }` y también el arreglo simple que Listado responde hoy, que se
+ * trata como una sola página. Una fila ilegible invalida toda la respuesta.
+ */
+export async function listarPostulantes(
+  idPublicacion: number,
+  opciones: OpcionesPostulantes = {},
+  enviar: EnviarPostulacion = solicitarJson,
+): Promise<ResultadoPostulantes> {
+  const ruta = esEnteroPositivo(idPublicacion) ? rutaListaPostulantes(idPublicacion, opciones) : null;
+  if (!ruta) {
+    return {
+      exito: false,
+      codigo: "peticion_invalida",
+      error: "Los datos de la consulta de postulantes no son válidos.",
+    };
+  }
+
+  const resultado = await enviar(ruta);
+  if (!resultado.exito) return resultado;
+
+  const cuerpo = resultado.datos;
+  let items: unknown;
+  let siguiente_cursor: unknown = null;
+  if (Array.isArray(cuerpo)) {
+    items = cuerpo;
+  } else if (typeof cuerpo === "object" && cuerpo !== null) {
+    ({ items, siguiente_cursor } = cuerpo as Record<string, unknown>);
+  } else {
+    return respuestaInvalida(resultado.estadoHttp);
+  }
+  if (!Array.isArray(items)) return respuestaInvalida(resultado.estadoHttp);
+  if (siguiente_cursor !== null && (typeof siguiente_cursor !== "string" || !siguiente_cursor)) {
+    return respuestaInvalida(resultado.estadoHttp);
+  }
+
+  const postulantes: Postulante[] = [];
+  for (const fila of items) {
+    const postulante = leerPostulante(fila);
+    if (!postulante) return respuestaInvalida(resultado.estadoHttp);
+    postulantes.push(postulante);
+  }
+  return {
+    exito: true,
+    datos: { items: postulantes, siguienteCursor: siguiente_cursor },
+    estadoHttp: resultado.estadoHttp,
+  };
+}
+
+export type ResultadoPostulante =
+  | { exito: true; datos: Postulante; estadoHttp: number }
+  | ErrorHttp;
+
+/** GET /api/postulaciones/{id} con los campos de la operación de aceptación. */
+export async function obtenerPostulante(
+  idPostulacion: number,
+  enviar: EnviarPostulacion = solicitarJson,
+): Promise<ResultadoPostulante> {
+  if (!esEnteroPositivo(idPostulacion)) return idInvalido();
+  const resultado = await enviar(rutaPostulacion(idPostulacion));
+  if (!resultado.exito) return resultado;
+
+  const postulante = leerPostulante(resultado.datos);
+  if (!postulante || postulante.idPostulacion !== idPostulacion) {
+    return respuestaInvalida(resultado.estadoHttp);
+  }
+  return { exito: true, datos: postulante, estadoHttp: resultado.estadoHttp };
+}
+
+export interface SolicitudDecision {
+  /** Estado que la pantalla muestra ahora; sirve para no enviar una transición imposible. */
+  desde: EstadoPostulacion;
+  decision: DecisionDueno;
+  /** Obligatorio al rechazar; opcional al preseleccionar o aceptar (≤ 500). */
+  motivo?: string;
+  /** UUID canónico, obligatorio al aceptar: el mismo valor en cada reintento del mismo gesto. */
+  clave?: string;
+}
+
+export type ResultadoDecision =
+  | {
+      exito: true;
+      /** true: el servidor aún no confirma el ingreso; la postulación no está Aceptada. */
+      pendiente: boolean;
+      datos: Postulante;
+      estadoHttp: number;
+    }
+  | ErrorHttp;
+
+const peticionInvalida = (error: string): ErrorHttp => ({
+  exito: false,
+  codigo: "peticion_invalida",
+  error,
+});
+
+/**
+ * PATCH /api/postulaciones/{id}/estado (solo el dueño).
+ *
+ * - Valida antes de enviar: transición permitida, motivo al rechazar y clave UUID al aceptar.
+ * - Aceptar manda `Idempotency-Key`; reintentar con la misma clave no incorpora dos veces.
+ * - Un 202 (o una respuesta con la incorporación pendiente) NO es Aceptada: se devuelve
+ *   `pendiente: true` y la pantalla consulta el estado real.
+ * - Si la respuesta es ambigua (corte, tiempo agotado, cuerpo ilegible) se consulta la
+ *   postulación en vez de suponer: si ya tiene la decisión, es éxito; si no, se devuelve
+ *   el error original para que reintentar sea seguro.
+ */
+export async function decidirPostulacion(
+  idPostulacion: number,
+  solicitud: SolicitudDecision,
+  enviar: EnviarPostulacion = solicitarJson,
+): Promise<ResultadoDecision> {
+  if (!esEnteroPositivo(idPostulacion)) return idInvalido();
+
+  const { desde, decision } = solicitud;
+  if (!decisionesPosibles(desde).includes(decision)) {
+    return peticionInvalida("Esta postulación ya no admite esa decisión.");
+  }
+  const motivo = typeof solicitud.motivo === "string" ? solicitud.motivo.trim() : "";
+  if (decision === "Rechazada" && !motivo) return peticionInvalida("Indica un motivo para rechazar.");
+  if (motivo.length > MAX_LARGO_MOTIVO_DECISION) {
+    return peticionInvalida(`El motivo admite hasta ${MAX_LARGO_MOTIVO_DECISION} caracteres.`);
+  }
+  if (decision === "Aceptada" && !(typeof solicitud.clave === "string" && UUID_CANONICO.test(solicitud.clave))) {
+    return peticionInvalida("No pudimos preparar la aceptación. Inténtalo de nuevo.");
+  }
+
+  const resultado = await enviar(rutaDecision(idPostulacion), {
+    metodo: "PATCH",
+    cuerpo: { estado: decision, ...(motivo ? { motivo } : {}) },
+    ...(decision === "Aceptada" ? { headers: { "Idempotency-Key": solicitud.clave as string } } : {}),
+  });
+
+  if (!resultado.exito) {
+    if (!esResultadoAmbiguo(resultado)) return resultado;
+    return verificarDecision(idPostulacion, decision, resultado, enviar);
+  }
+
+  const leida = leerPostulante(resultado.datos);
+  if (!leida || leida.idPostulacion !== idPostulacion) {
+    return verificarDecision(idPostulacion, decision, respuestaInvalida(resultado.estadoHttp), enviar);
+  }
+  if (leida.estado === decision) {
+    return { exito: true, pendiente: false, datos: leida, estadoHttp: resultado.estadoHttp };
+  }
+  if (decision === "Aceptada" && (resultado.estadoHttp === 202 || leida.incorporacionPendiente)) {
+    return { exito: true, pendiente: true, datos: leida, estadoHttp: resultado.estadoHttp };
+  }
+  // 2xx pero el estado no coincide con lo pedido: se comprueba en el servidor.
+  return verificarDecision(idPostulacion, decision, respuestaInvalida(resultado.estadoHttp), enviar);
+}
+
+async function verificarDecision(
+  idPostulacion: number,
+  decision: DecisionDueno,
+  original: ErrorHttp,
+  enviar: EnviarPostulacion,
+): Promise<ResultadoDecision> {
+  const consulta = await obtenerPostulante(idPostulacion, enviar);
+  if (!consulta.exito) return original;
+  if (consulta.datos.estado === decision) {
+    return { exito: true, pendiente: false, datos: consulta.datos, estadoHttp: consulta.estadoHttp };
+  }
+  if (decision === "Aceptada" && consulta.datos.incorporacionPendiente) {
+    return { exito: true, pendiente: true, datos: consulta.datos, estadoHttp: consulta.estadoHttp };
+  }
+  return original;
+}
+
+export interface CuposAviso {
+  /** Cupos libres; null si el servidor no lo informa. */
+  disponibles: number | null;
+  totales: number;
+  cerrada: boolean;
+}
+
+export type ResultadoCuposAviso = { exito: true; datos: CuposAviso; estadoHttp: number } | ErrorHttp;
+
+/**
+ * GET /api/publicaciones/{id}: solo los cupos y el estado del aviso, para mostrarlos junto a
+ * los postulantes. Lee el detalle sin depender de la pantalla de "Mis publicaciones".
+ */
+export async function consultarCuposAviso(
+  idPublicacion: number,
+  enviar: EnviarPostulacion = solicitarJson,
+): Promise<ResultadoCuposAviso> {
+  if (!esEnteroPositivo(idPublicacion)) return idInvalido();
+  const resultado = await enviar(`/api/publicaciones/${idPublicacion}`);
+  if (!resultado.exito) return resultado;
+
+  const crudo = resultado.datos as Record<string, unknown> | null;
+  if (typeof crudo !== "object" || crudo === null) return respuestaInvalida(resultado.estadoHttp);
+  const totales = crudo.cupos_totales;
+  const disponibles = crudo.cupos_disponibles;
+  if (typeof totales !== "number" || !Number.isInteger(totales) || totales < 0) {
+    return respuestaInvalida(resultado.estadoHttp);
+  }
+  return {
+    exito: true,
+    estadoHttp: resultado.estadoHttp,
+    datos: {
+      totales,
+      disponibles: typeof disponibles === "number" && Number.isInteger(disponibles) ? disponibles : null,
+      cerrada: crudo.estado === "Cerrada",
+    },
+  };
 }
