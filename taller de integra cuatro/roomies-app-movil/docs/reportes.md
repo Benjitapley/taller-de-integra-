@@ -6,7 +6,7 @@ Comparación del 01/12/2026 con SRS 1.4, pág. 15, contrato Sprint 3 v2 y v2 edi
 
 - Perfil → Mis reportes. Consulta al enfocar, filtro de estado, actualización manual y carga por cursor.
 - Detalle de publicación → Reportar publicación.
-- El detalle de esta rama aún consulta publicacionesMock. Ese acceso marca demostracion=1 y deshabilita el envío para evitar usar IDs ficticios contra la API. Al integrar el detalle real, retirar ese parámetro y probar con un aviso ajeno real.
+- El detalle de publicación usa el ID real del aviso para abrir el formulario.
 - El formulario admite un usuario mediante la ruta /reportes/crear?idUsuario=ID. El acceso desde integrantes se conectará al integrar la pantalla real de D01 con su ID de negocio.
 - POST /api/reportes envía exactamente un objetivo, categoría y descripción recortada de 1–1000 caracteres.
 - GET /api/reportes/mios usa limite=20 y cursor opaco. Cada página recibida se filtra por estado y tipo seleccionados. Si quedan páginas por consultar, una página sin coincidencias permite continuar la búsqueda.
@@ -35,13 +35,13 @@ La captura de Expo Web muestra un 503. El 01/12 se reprodujo con un GET sin cred
 
 La rama local `codex/integracion-local-reportes-publicaciones` (commit `058cc2f`) combina SCRUM-128 con el detalle real de SCRUM-131. Desde Expo Go se envió el reporte #3 y apareció en Mis reportes como Pendiente. El reporte #2, creado desde el navegador, pasó de Pendiente a En revisión y luego a Resuelto mediante la API administrativa. Al actualizar en el teléfono, el #2 mostró cada nuevo estado y el #3 siguió pendiente.
 
-En la rama del PR #93 queda pendiente integrar el detalle real y verificar el envío desde esa versión. La prueba del panel web administrativo queda pendiente. Se pospone el acceso «Reportar integrante» y su prueba con dos cuentas que comparten arriendo.
+En la rama del PR #93 se incorporó el detalle real y queda pendiente verificar el envío desde esta versión. La prueba del panel web administrativo queda pendiente. Se pospone el acceso «Reportar integrante» y su prueba con dos cuentas que comparten arriendo.
 
 ## Verificación de cierre pendiente
 
 1. En Expo Go abrir un aviso, elegir categoría, comprobar descripción vacía y mayor de 1000 caracteres.
 2. Interrumpir o rechazar un envío y comprobar que conserva el texto.
-3. Crear un reporte de aviso ajeno y otro de integrante con relación válida.
+3. Crear un reporte de publicación ajena desde el detalle real de esta rama.
 4. Reintentar el mismo POST con igual clave y comprobar un único reporte.
 5. Probar rechazo de aviso propio, usuario sin relación y datos inválidos.
 6. Cargar dos páginas y cambiar de cuenta. Ninguna fila anterior debe aparecer.

@@ -4,11 +4,16 @@ import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { colors } from '@/theme/colors';
 import { CustomButton } from '@/components/CustomButton';
-import { usuariosMock } from '@/mocks';
-import { obtenerPublicacionPorId } from '@/services/publicacionesService';
+import {
+    consultarMembresiaPublicacion,
+    consultarPropiedadPublicacion,
+    obtenerCuposPublicacion,
+    obtenerPublicacionPorId,
+} from '@/services/publicacionesService';
 import type { Publicacion } from '@/types/Publicacion';
 import { useAuth } from '@/hooks/useAuth';
-import { postularAPublicacion } from '@/services/postulacionesService';
+import { obtenerMisPostulaciones, postularAPublicacion } from '@/services/postulacionesService';
+import type { EstadoPostulacion } from '@/types/Postulacion';
 import { TITULO_PUBLICACION, configPorEstado, configPorOrigen, ctaPorOrigen, estiloPorTipo, paletaPublicacion } from '@/constants/origenPublicacion';
 
 const MI_POSTULACION_LISTA = true;
@@ -18,15 +23,27 @@ function formatoPrecio(precio: number): string {
 }
 
 export default function PublicacionDetallePantalla() {
-    const { id } = useLocalSearchParams<{ id: string }>();
-    return <DetallePublicacion key={id} id={id} />;
+    const { id, origen } = useLocalSearchParams<{ id: string; origen?: string }>();
+    // Cambiar entre catálogo y otro origen reinicia los estados de esta pantalla.
+    return <DetallePublicacion key={`${id}:${origen ?? ''}`} id={id} />;
 }
 
 function DetallePublicacion({ id }: { id: string }) {
     const router = useRouter();
-    const { estaAutenticado, cerrarSesion } = useAuth();
+    const { estaAutenticado, usuarioActual, cerrarSesion } = useAuth();
     const [postulando, setPostulando] = useState(false);
     const [postulada, setPostulada] = useState(false);
+    const [postulacionNoDisponible, setPostulacionNoDisponible] = useState(false);
+    const [propiedadVerificada, setPropiedadVerificada] = useState<{
+        identidad: string;
+        esPropietario: boolean;
+    } | null>(null);
+    const [estadoPostulacion, setEstadoPostulacion] = useState<{
+        identidad: string;
+        estado: EstadoPostulacion;
+    } | null>(null);
+    const [esMiembro, setEsMiembro] = useState<{ identidad: string; valor: boolean } | null>(null);
+    const [cupos, setCupos] = useState<{ clave: string; totales: number; disponibles: number } | null>(null);
     const postulandoRef = useRef(false); // evita el doble toque antes del re-render
     const [publicacion, setPublicacion] = useState<Publicacion | null>(null);
     const [cargando, setCargando] = useState(true);
@@ -35,12 +52,46 @@ function DetallePublicacion({ id }: { id: string }) {
 
     useEffect(() => {
         let activo = true;
-        obtenerPublicacionPorId(id)
+        obtenerPublicacionPorId(id, estaAutenticado)
             .then((datos) => { if (activo) setPublicacion(datos); })
             .catch(() => { if (activo) setErrorCarga(true); })
             .finally(() => { if (activo) setCargando(false); });
         return () => { activo = false; };
-    }, [id, intento]);
+    }, [id, intento, estaAutenticado]);
+
+    useEffect(() => {
+        let activo = true;
+        const clave = `${id}:${intento}:${estaAutenticado}`;
+        void obtenerCuposPublicacion(id, estaAutenticado)
+            .then((datos) => {
+                if (activo) setCupos({ clave, totales: datos.cuposTotales, disponibles: datos.cuposDisponibles });
+            })
+            .catch(() => {
+                // El detalle sigue disponible aunque el endpoint de cupos falle;
+                // la vista lo marcará como no verificado, sin inventar una cifra.
+            });
+        return () => { activo = false; };
+    }, [id, intento, estaAutenticado]);
+
+    useEffect(() => {
+        let activo = true;
+        const identidad = usuarioActual?.identidad.id;
+        if (!estaAutenticado || !identidad) return () => { activo = false; };
+
+        void consultarPropiedadPublicacion(id).then((resultado) => {
+            if (activo && resultado.exito) setPropiedadVerificada({ identidad, esPropietario: resultado.esPropietario });
+        });
+        void obtenerMisPostulaciones().then((resultado) => {
+            if (!activo || !resultado.exito) return;
+            const propia = resultado.datos.find((postulacion) => postulacion.idPublicacion === Number(id));
+            if (propia) setEstadoPostulacion({ identidad, estado: propia.estado });
+        });
+        void consultarMembresiaPublicacion(id).then((resultado) => {
+            if (activo && resultado.exito) setEsMiembro({ identidad, valor: resultado.esMiembro });
+        });
+
+        return () => { activo = false; };
+    }, [id, estaAutenticado, usuarioActual?.identidad.id]);
 
     const opcionesHeader = {
         headerShown: true,
@@ -115,6 +166,9 @@ function DetallePublicacion({ id }: { id: string }) {
 
         if (resultado.exito) {
             setPostulada(true);
+            if (usuarioActual?.identidad.id) {
+                setEstadoPostulacion({ identidad: usuarioActual.identidad.id, estado: resultado.datos.estado });
+            }
             const mensaje = `Tu postulación quedó en estado ${resultado.datos.estado}.`;
             Alert.alert(
                 'Postulación enviada',
@@ -168,6 +222,15 @@ function DetallePublicacion({ id }: { id: string }) {
             return;
         }
 
+        if (resultado.estadoHttp === 404) {
+            setPostulacionNoDisponible(true);
+            Alert.alert(
+                'Postulación no disponible en este entorno',
+                'El Gateway no encontró la ruta de postulación. Puedes seguir viendo la publicación, pero esta acción no está operativa ahora.',
+            );
+            return;
+        }
+
         // El backend usa 409 (ya postulaste, sin cupos o publicación cerrada) y 403
         // (publicación propia o correo sin confirmar). El cliente HTTP los reduce a un
         // mensaje genérico, así que aquí se explican con las reglas conocidas.
@@ -190,6 +253,14 @@ function DetallePublicacion({ id }: { id: string }) {
     };
 
     const accionPrincipal = () => {
+        if (esPropietario) {
+            Alert.alert('Tu publicación', 'No puedes postular a una publicación que te pertenece.');
+            return;
+        }
+        if (esMiembroActual || estadoPostulacionActual === 'Aceptada') {
+            router.push('/arriendo');
+            return;
+        }
         // Compartida no recibe postulaciones: su contacto depende de Match (TI2).
         if (publicacion.tipo !== 'Arrendador') {
             Alert.alert(cta.etiqueta, cta.avisoPendiente);
@@ -197,11 +268,24 @@ function DetallePublicacion({ id }: { id: string }) {
         }
         void postular();
     };
-    const autor = usuariosMock.find((u) => u.idUsuario === publicacion.idUsuario);
-    const cuposTexto =
-        publicacion.cuposDisponibles > 0
-            ? `${publicacion.cuposDisponibles} de ${publicacion.cuposTotales} cupos disponibles`
-            : 'Sin cupos disponibles';
+    const identidadActual = usuarioActual?.identidad.id;
+    const esPropietario = estaAutenticado && propiedadVerificada?.identidad === identidadActual && propiedadVerificada?.esPropietario === true;
+    const estadoPostulacionActual = estaAutenticado && estadoPostulacion?.identidad === identidadActual
+        ? estadoPostulacion?.estado ?? null
+        : null;
+    const postulacionActiva = estadoPostulacionActual !== null &&
+        estadoPostulacionActual !== 'Rechazada' && estadoPostulacionActual !== 'Cancelada';
+    const postulacionEnCurso = postulacionActiva && estadoPostulacionActual !== 'Aceptada';
+    const postulacionEnviadaLocal = estaAutenticado && postulada;
+    const esMiembroActual = estaAutenticado && esMiembro?.identidad === identidadActual && esMiembro?.valor === true;
+    const claveCuposActual = `${id}:${intento}:${estaAutenticado}`;
+    const cuposActuales = cupos?.clave === claveCuposActual ? cupos : null;
+    const sinCupos = cuposActuales !== null && cuposActuales.disponibles <= 0;
+    const cuposTexto = cuposActuales
+        ? cuposActuales.disponibles > 0
+            ? `${cuposActuales.disponibles} de ${cuposActuales.totales} cupos disponibles`
+            : 'Sin cupos disponibles'
+        : 'No se pudieron verificar los cupos';
 
     return (
         <>
@@ -256,42 +340,16 @@ function DetallePublicacion({ id }: { id: string }) {
 
                     <Text style={styles.seccionTitulo}>Descripción</Text>
                     <Text style={styles.descripcion}>{publicacion.descripcion}</Text>
-                    {estaAutenticado && (
-                        <CustomButton titulo="Reportar publicación" variante="contorno"
-                            onPress={() => router.push({ pathname: "/reportes/crear", params: { idPublicacion: String(publicacion.idPublicacion), demostracion: "1" } })} />
-                    )}
 
-                    {autor ? (
+                    {publicacion.idUsuario !== undefined ? (
                         <>
                             <Text style={styles.seccionTitulo}>Publicado por</Text>
                             <View style={styles.autor}>
-                                {autor.fotoPerfilUrl ? (
-                                    <Image source={{ uri: autor.fotoPerfilUrl }} style={styles.avatar} />
-                                ) : (
-                                    <Ionicons name="person-circle" size={48} color={colors.primary} />
-                                )}
+                                <Ionicons name="person-circle" size={48} color={colors.primary} />
                                 <View style={styles.autorTexto}>
-                                    <View style={styles.autorNombreFila}>
-                                        <Text style={styles.autorNombre}>{autor.nombre}</Text>
-                                        {autor.estadoVerificacion === 'Verificada' ? (
-                                            <Ionicons
-                                                name="checkmark-circle"
-                                                size={16}
-                                                color={colors.primary}
-                                                style={styles.autorVerificado}
-                                            />
-                                        ) : null}
-                                    </View>
+                                    <Text style={styles.autorNombre}>Propietario de la publicación</Text>
                                     <Text style={styles.autorRol}>{config.rolPublicador}</Text>
                                 </View>
-                                {autor.calificacionPromedio !== undefined ? (
-                                    <View style={styles.calificacion}>
-                                        <Ionicons name="star" size={16} color={colors.primary} />
-                                        <Text style={styles.calificacionTexto}>
-                                            {autor.calificacionPromedio.toFixed(1)}
-                                        </Text>
-                                    </View>
-                                ) : null}
                             </View>
                         </>
                     ) : null}
@@ -302,13 +360,39 @@ function DetallePublicacion({ id }: { id: string }) {
             <View style={styles.pie}>
                 <CustomButton
                     titulo={
-                        cerrada ? 'Publicación cerrada' : postulada ? 'Postulación enviada' : cta.etiqueta
+                        cerrada
+                            ? 'Publicación cerrada'
+                            : esPropietario
+                              ? 'Tu publicación'
+                              : postulacionNoDisponible
+                                ? 'Postulación no disponible'
+                              : esMiembroActual
+                                ? 'Ir a Mi arriendo'
+                              : estadoPostulacionActual === 'Aceptada'
+                                ? 'Ir a Mi arriendo'
+                                : sinCupos
+                                  ? 'Sin cupos disponibles'
+                                : postulacionActiva
+                                  ? `Postulación: ${estadoPostulacionActual}`
+                                  : postulacionEnviadaLocal
+                                    ? 'Postulación enviada'
+                                    : cta.etiqueta
                     }
                     onPress={accionPrincipal}
                     cargando={postulando}
-                    deshabilitado={cerrada || postulada}
+                    deshabilitado={cerrada || postulacionNoDisponible || (sinCupos && !esMiembroActual) || esPropietario || postulacionEnCurso || postulacionEnviadaLocal}
                 />
                 {!cerrada ? <Text style={styles.pieNota}>{cta.nota}</Text> : null}
+                {estaAutenticado && !esPropietario && (
+                    <CustomButton
+                        titulo="Reportar publicación"
+                        variante="contorno"
+                        onPress={() => router.push({
+                            pathname: '/reportes/crear',
+                            params: { idPublicacion: String(publicacion.idPublicacion) },
+                        })}
+                    />
+                )}
             </View>
         </>
     );
