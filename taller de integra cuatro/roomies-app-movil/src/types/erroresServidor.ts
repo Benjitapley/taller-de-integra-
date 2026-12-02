@@ -58,6 +58,39 @@ export const mensajeDePostulacion = (error: ErrorHttp): string => {
   }
   return elegir(error, MENSAJES_POSTULACION);
 };
+// Mensajes de la decisión del arrendador (PATCH /api/postulaciones/{id}/estado).
+const MENSAJES_DECISION: Record<string, string> = {
+  estado_invalido: "La postulación cambió de estado. Actualiza la lista y revisa qué puedes hacer.",
+  sin_cupos: "Ya no quedan cupos disponibles en esta publicación.",
+  publicacion_cerrada: "Esta publicación está cerrada: ya no se pueden aceptar postulaciones.",
+  ya_pertenece_a_arriendo: "Esta persona ya pertenece a un arriendo, así que no puede ser aceptada.",
+  reingreso_no_permitido: "Esta persona no puede volver a este arriendo.",
+  sin_permiso: "Solo el dueño de la publicación puede decidir sobre sus postulaciones.",
+  no_encontrado: "No encontramos esta postulación.",
+  validacion: "Revisa el motivo: es obligatorio al rechazar y admite hasta 500 caracteres.",
+  demasiados_intentos: "Demasiados intentos. Espera un momento e inténtalo otra vez.",
+  // Códigos con que Listado registra una incorporación rechazada (operacion.codigo_error), en minúscula.
+  no_capacity: "Ya no quedan cupos disponibles: la persona no pudo ingresar al arriendo.",
+  application_already_processed: "Esta postulación ya tiene otra aceptación. Actualiza la lista.",
+  user_not_enabled: "La persona no está habilitada para incorporarse a un arriendo.",
+  forbidden: "No se pudo completar el ingreso. Inténtalo más tarde.",
+  invalid_request: "No se pudo completar el ingreso. Inténtalo más tarde.",
+};
+
+// Listado todavía responde {"detail": ...} sin `codigo` en estas decisiones: sin código,
+// el estado HTTP es lo único que distingue el caso.
+export const mensajeDeDecision = (error: ErrorHttp): string => {
+  if (!error.codigoServidor) {
+    if (error.estadoHttp === 409) {
+      return "No se pudo aplicar la decisión: la postulación cambió, no quedan cupos, la publicación está cerrada o hay una aceptación en curso. Actualiza la lista.";
+    }
+    if (error.estadoHttp === 403) return "Solo el dueño de la publicación puede decidir sobre sus postulaciones.";
+    if (error.estadoHttp === 404) return "No encontramos esta postulación.";
+    if (error.estadoHttp === 422) return "Revisa el motivo: es obligatorio al rechazar y admite hasta 500 caracteres.";
+  }
+  return elegir(error, MENSAJES_DECISION);
+};
+
 // Listado responde el retiro sin `codigo`: 403 si no es el postulante, 404 si no existe.
 // El 409 reúne dos causas (incorporación en curso o estado no retirable); el mensaje las menciona.
 export const mensajeDeRetiro = (error: ErrorHttp): string => {
