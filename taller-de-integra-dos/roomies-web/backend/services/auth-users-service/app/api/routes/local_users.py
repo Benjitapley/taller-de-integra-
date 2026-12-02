@@ -4,7 +4,7 @@ import re
 from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Query, Path
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Query, Path, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from starlette.datastructures import UploadFile
 from app.application.local_users import Users, require_confirmed_email
@@ -16,7 +16,7 @@ from app.infrastructure.security.admission_provider import SupabaseAdmissionIden
 from backend.service_runtime.contracts import DependencyUnavailable
 from backend.service_runtime.security import access_token, verified_claims
 from backend.service_runtime.notifications import PRODUCERS
-from backend.service_runtime.reporting_security import verify_service_token
+from backend.service_runtime.reporting_security import verify_service_token, verify_report_service
 from backend.service_runtime.images import Images
 
 router = APIRouter()
@@ -202,9 +202,7 @@ async def update_profile(request: Request, who=Depends(identity), service=Depend
     return {"success": True}
 
 
-@router.get("/local/v1/usuarios/publicos")
-@router.get("/api/v1/usuarios/publicos")
-def public_profiles(consulta: str | None=Query(None,max_length=250), comuna: str | None=Query(None,max_length=250), edad_min: int | None=Query(None,ge=18,le=120), edad_max: int | None=Query(None,ge=18,le=120), ids: str | None=None, incluir_foto: bool=False, presupuesto_max: int | None=Query(None,ge=0,le=2147483647), zona: str | None=Query(None,max_length=250), ocupacion: str | None=Query(None,max_length=100), excluir_id: int | None=Query(None,ge=1,le=2147483647), service=Depends(users)):
+def profile_filters(consulta: str | None=Query(None,max_length=250), comuna: str | None=Query(None,max_length=250), edad_min: int | None=Query(None,ge=18,le=120), edad_max: int | None=Query(None,ge=18,le=120), ids: str | None=None, presupuesto_max: int | None=Query(None,ge=0,le=2147483647), zona: str | None=Query(None,max_length=250), ocupacion: str | None=Query(None,max_length=100), excluir_id: int | None=Query(None,ge=1,le=2147483647)):
     filters={k:v for k,v in {"consulta":consulta,"comuna":comuna,"edad_min":edad_min,"edad_max":edad_max,"presupuesto_max":presupuesto_max,"zona":zona,"ocupacion":ocupacion,"excluir_id":excluir_id}.items() if v is not None}
     if ids is not None:
         try:
@@ -213,9 +211,29 @@ def public_profiles(consulta: str | None=Query(None,max_length=250), comuna: str
         except ValueError:
             raise HTTPException(422,"Identificadores inválidos.") from None
         filters["ids"]=parsed
-    users = service.repository.public_search(filters)
-    return [{**user.public(), "foto_perfil": user.foto_perfil} if incluir_foto and ids is not None else user.public()
-            for user in users]
+    return filters
+
+
+@router.get("/local/v1/usuarios/publicos")
+@router.get("/api/v1/usuarios/publicos")
+def public_profiles(incluir_foto: bool = False, filters: dict = Depends(profile_filters), service=Depends(users)):
+    if "consulta" in filters or "comuna" in filters:
+        raise HTTPException(422, "Estos filtros requieren una sesión confirmada.")
+    return [
+        {**user.public(), "foto_perfil": user.foto_perfil} if incluir_foto and "ids" in filters else user.public()
+        for user in service.repository.public_search(filters)
+    ]
+
+
+@router.get("/internal/v1/usuarios/perfiles")
+def authenticated_profiles(response: Response, filters: dict = Depends(profile_filters), who=Depends(identity), service=Depends(users)):
+    require_confirmed_email(who[1])
+    service.own(who[0])
+    response.headers["Cache-Control"] = "no-store"
+    return [
+        {**user.public(), "ciudad": user.ciudad, "sobre_mi": user.sobre_mi}
+        for user in service.repository.public_search(filters)
+    ]
 
 
 class Notification(BaseModel):
@@ -352,3 +370,28 @@ def administration_messages(who=Depends(identity), service=Depends(users),
 def read_administration_messages(data: AdministrationRead, who=Depends(identity), service=Depends(users)):
     user = service.own(who[0])
     return service.repository.read_administration_messages(user.id_usuario, data.ids)
+
+
+@router.get('/internal/reportes/perfiles')
+def report_profile_names(response: Response, authorization: Annotated[str | None, Header()] = None,
+                         ids: str | None = Query(None, max_length=2100),
+                         consulta: str | None = Query(None, min_length=1, max_length=200), service=Depends(users)):
+    verify_report_service(authorization, 'auth-users', 'REPORTES_AUTH_JWT_KEY')
+    if (ids is None) == (consulta is None):
+        raise HTTPException(422, 'Indica los identificadores o una búsqueda.')
+    filters = {}
+    if ids is not None:
+        try:
+            identifiers = [int(value) for value in ids.split(',')]
+            if not 1 <= len(identifiers) <= 100 or any(not 0 < value <= MAX_ID for value in identifiers):
+                raise ValueError()
+        except ValueError:
+            raise HTTPException(422, 'Identificadores inválidos.') from None
+        filters['ids'] = identifiers
+    else:
+        if not consulta.strip() or '\x00' in consulta:
+            raise HTTPException(422, 'Búsqueda inválida.')
+        filters['consulta'] = consulta.strip()
+    response.headers['Cache-Control'] = 'no-store'
+    return {'items': [{'id_usuario_PK': user.id_usuario, 'nombre': user.nombre}
+                      for user in service.repository.public_search(filters)]}

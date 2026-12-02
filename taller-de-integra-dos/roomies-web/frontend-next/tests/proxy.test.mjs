@@ -305,7 +305,7 @@ test("rewrites HTTP con servidor aislado: sin FastAPI, usuarios ni base de datos
   await t.test("navegación de verificación local, sin correos ni sesión", async () => {
     for (const path of ["/", "/registro"]) {
       const html = await (await fetch(`${base}${path}`)).text();
-      assert.match(html, /href="\/verificar"/);
+      assert.doesNotMatch(html, /href="\/verificar"/);
     }
     const response = await fetch(`${base}/verificar`);
     assert.equal(response.status, 200);

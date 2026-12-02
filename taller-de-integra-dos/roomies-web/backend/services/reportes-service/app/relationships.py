@@ -60,17 +60,14 @@ class Relationships:
         return overlap
 
     def profiles(self, **params):
-        url = service_url("AUTH_USERS_UPSTREAM_URL", docker_hosts=("auth-users",))
-        try:
-            with httpx.Client(timeout=3, trust_env=False, follow_redirects=False, transport=self.transport) as client:
-                response = client.get(url + "/local/v1/usuarios/publicos", params=params)
-            response.raise_for_status()
-            rows = response.json()
-            if not isinstance(rows, list) or any(not isinstance(row, dict) or type(row.get("id_usuario_PK")) is not int for row in rows):
-                raise ValueError()
-            return rows
-        except (httpx.HTTPError, ValueError):
-            raise DependencyUnavailable() from None
+        payload = self._read('auth-users', 'AUTH_USERS_UPSTREAM_URL', 'REPORTES_AUTH_JWT_KEY',
+                             '/internal/reportes/perfiles', params=params)
+        rows = payload.get('items')
+        if not isinstance(rows, list) or len(rows) > 100 or any(
+                not isinstance(row, dict) or type(row.get('id_usuario_PK')) is not int
+                or row['id_usuario_PK'] < 1 or not isinstance(row.get('nombre'), str) for row in rows):
+            raise DependencyUnavailable()
+        return [{'id_usuario_PK': row['id_usuario_PK'], 'nombre': row['nombre']} for row in rows]
 
     def publications(self, **params):
         data = self._read("listado-applications", "LISTADO_UPSTREAM_URL", "REPORTES_LISTADO_JWT_KEY",

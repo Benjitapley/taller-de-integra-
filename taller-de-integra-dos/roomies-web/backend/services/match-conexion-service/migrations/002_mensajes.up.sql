@@ -12,5 +12,5 @@ CREATE TABLE match_conexion.mensaje (
 CREATE INDEX ON match_conexion.mensaje(id_conexion,id_mensaje);
 REVOKE ALL ON match_conexion.mensaje FROM PUBLIC;
 GRANT SELECT,INSERT ON match_conexion.mensaje TO sql_match_conexion;
-GRANT USAGE,SELECT ON ALL SEQUENCES IN SCHEMA match_conexion TO sql_match_conexion;
+GRANT USAGE ON SEQUENCE match_conexion.mensaje_id_mensaje_seq TO sql_match_conexion;
 COMMIT;

@@ -105,3 +105,15 @@ def test_fallo_de_aviso_conserva_pendiente_y_distingue_espera(monkeypatch, statu
         repo.defer_notification.assert_called_once_with(5, delay)
     else:
         repo.defer_notification.assert_not_called()
+
+
+def test_moderation_profile_search_uses_authenticated_internal_contract(monkeypatch):
+    monkeypatch.setenv('ROOMIES_LOCAL_MODE','1')
+    monkeypatch.setenv('AUTH_USERS_UPSTREAM_URL','http://127.0.0.1:9980')
+    monkeypatch.setenv('REPORTES_AUTH_JWT_KEY','synthetic-report-auth-profile-key-000000000000')
+    def send(request):
+        assert request.url.path=='/internal/reportes/perfiles'
+        assert request.url.params['consulta']=='Camila'
+        verify_report_service(request.headers['Authorization'],'auth-users','REPORTES_AUTH_JWT_KEY')
+        return httpx.Response(200,json={'items':[{'id_usuario_PK':16,'nombre':'Camila','ciudad':'Privada'}]})
+    assert Relationships(httpx.MockTransport(send)).profiles(consulta='Camila')==[{'id_usuario_PK':16,'nombre':'Camila'}]
