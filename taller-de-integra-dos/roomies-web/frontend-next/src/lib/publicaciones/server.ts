@@ -63,7 +63,7 @@ export async function handleSavePublication(
     return replyError(422, "El formulario no es válido.");
   }
   if (!form) return replyError(422, "El formulario no es válido.");
-  const validationError = validatePublicationForm(form);
+  const validationError = validatePublicationForm(form, publicationId !== undefined);
   if (validationError) return replyError(422, validationError);
   const images = form.getAll("imagenes").filter(image => typeof image !== "string" && (image.name !== "" || image.size > 0));
   form.delete("imagenes");

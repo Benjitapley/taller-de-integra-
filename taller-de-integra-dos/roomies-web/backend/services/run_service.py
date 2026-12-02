@@ -30,7 +30,6 @@ try:
     if mode == "supabase" and args.service != "gateway":
         required = [variables[args.service]]
         if args.service == "auth": required.append("ROOMIES_AUTH_PUBLISHABLE_KEY")
-        if args.service in {"auth", "listado", "convivencia"}: required.append("ROOMIES_INTERNAL_TOKEN")
         if any(not os.environ.get(name) or "REPLACE_" in os.environ[name] for name in required):
             raise ValueError("Completa la configuración autorizada")
     if args.service != "gateway":

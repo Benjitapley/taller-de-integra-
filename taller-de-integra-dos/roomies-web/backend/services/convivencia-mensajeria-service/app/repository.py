@@ -27,10 +27,19 @@ class PostgresRepository:
         with self.transaction() as c:
             c.execute("INSERT INTO convivencia_mensajeria.incorporacion(id_operacion,payload) VALUES(%s,%s) ON CONFLICT DO NOTHING", (key, Jsonb(payload)))
 
+    def defer_incorporation(self, key, delay):
+        with self.transaction() as connection:
+            connection.execute(
+                """UPDATE convivencia_mensajeria.incorporacion
+                   SET ultimo_intento=clock_timestamp() + %s * interval '1 second'
+                   WHERE id_operacion=%s AND estado='Pendiente'""", (delay, key),
+            )
+
     def pending(self):
         with self.transaction() as c:
             return c.execute("""WITH picked AS (
                 SELECT id_operacion FROM convivencia_mensajeria.incorporacion WHERE estado='Pendiente'
+                AND (ultimo_intento IS NULL OR ultimo_intento <= clock_timestamp())
                 ORDER BY ultimo_intento NULLS FIRST,creada_en LIMIT 20 FOR UPDATE SKIP LOCKED)
                 UPDATE convivencia_mensajeria.incorporacion i SET ultimo_intento=clock_timestamp()
                 FROM picked p WHERE i.id_operacion=p.id_operacion RETURNING i.id_operacion,i.payload""").fetchall()

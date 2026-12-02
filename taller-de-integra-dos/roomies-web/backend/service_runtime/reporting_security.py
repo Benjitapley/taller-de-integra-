@@ -10,7 +10,7 @@ from .contracts import DependencyUnavailable
 
 def service_key(variable):
     key = os.environ.get(variable, "")
-    if len(key) < 32 or not key.isascii() or any(char.isspace() for char in key):
+    if len(key) < 32 or not key.isascii() or any(char.isspace() for char in key) or "REPLACE_" in key:
         raise DependencyUnavailable()
     return key
 

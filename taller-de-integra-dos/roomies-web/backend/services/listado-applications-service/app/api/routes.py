@@ -1,7 +1,5 @@
 """Adaptadores HTTP locales; reglas y SQL permanecen fuera de los routers."""
 import json
-import os
-import hmac
 from decimal import Decimal
 from typing import Annotated, Literal
 from uuid import UUID
@@ -11,7 +9,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials
-from backend.service_runtime.reporting_security import verify_report_service
+from backend.service_runtime.reporting_security import verify_report_service, verify_service_token
 from pydantic import BaseModel,ConfigDict,Field,field_validator
 from app.application.service import Publications
 from app.application.admissions import Admissions
@@ -20,7 +18,7 @@ from app.infrastructure.repository import PostgresPublications
 from app.infrastructure.clients import UnavailableOccupancy, HttpOwners
 from backend.service_runtime.security import access_token, actor, admin_actor, bearer, confirmed_actor
 from app.infrastructure.storage import publication_image_storage, MAX_IMAGE_BYTES
-from app.api.schemas import Publication, PublicationDetail, PublicationSaved, PublicationPage, OwnedPublicationPage, Region, Commune, MULTIPART
+from app.api.schemas import Publication, PublicationDetail, PublicationSaved, PublicationPage, OwnedPublicationPage, Region, Commune, MULTIPART, EDIT_MULTIPART
 from backend.service_runtime.contracts import DependencyUnavailable
 
 router=APIRouter()
@@ -28,13 +26,13 @@ router=APIRouter()
 
 class PostulationCreate(BaseModel):
     model_config=ConfigDict(extra="forbid")
-    motivo_postulante:str=Field(strict=True,max_length=1000)
+    motivo_postulante:str=Field(default="",strict=True,max_length=1000)
 
     @field_validator("motivo_postulante")
     @classmethod
     def motive_required(cls,value):
         value=value.strip()
-        if not value:
+        if not value or "\x00" in value:
             raise ValueError("El motivo es obligatorio.")
         return value
 
@@ -215,17 +213,13 @@ class ReservationProjection(BaseModel):
     version_ocupacion:int=Field(strict=True,gt=0,le=9223372036854775807)
 
 
-def internal_service(x_roomies_service:str|None=Header(None)):
-    expected=os.environ.get("ROOMIES_INTERNAL_TOKEN","")
-    if len(expected)<32:
-        raise HTTPException(503,"Falta configurar autenticación entre servicios.")
-    if not x_roomies_service or not x_roomies_service.isascii() or not hmac.compare_digest(expected,x_roomies_service):
-        raise HTTPException(403,"Servicio no autorizado.")
+def internal_service(authorization: str | None = Header(None)):
+    verify_service_token(authorization, "convivencia-mensajeria", "listado-applications", "CONVIVENCIA_LISTADO_JWT_KEY")
 
 
 @router.put("/internal/publicaciones/{id}/ocupacion",dependencies=[Depends(internal_service)])
-def occupancy_update(id:int,data:OccupancyUpdate,app=Depends(service)):
-    return dto(app.occupancy_update(id,data.ocupacion,data.version_ocupacion,data.finalizado),app.occupancy)
+def occupancy_update(id: int, data: OccupancyUpdate, idempotency_key: UUID = Header(), app=Depends(service)):
+    return dto(app.occupancy_update(id, data.ocupacion, data.version_ocupacion, data.finalizado, key=idempotency_key), app.occupancy)
 
 
 @router.get("/internal/convivencia/publicaciones/{id}",dependencies=[Depends(internal_service)])
@@ -237,8 +231,9 @@ def publication_for_convivencia(id: int, app=Depends(service)):
 
 
 @router.put("/internal/convivencia/publicaciones/{id}/ocupacion",dependencies=[Depends(internal_service)])
-def expulsion_occupancy(id: int, data: ReservationProjection, app=Depends(service)):
-    app.occupancy_update(id, data.ocupacion, data.version_ocupacion, data.ocupacion == 0)
+def expulsion_occupancy(id: int, data: ReservationProjection, idempotency_key: UUID = Header(), app=Depends(service)):
+    app.occupancy_update(id, data.ocupacion, data.version_ocupacion, data.ocupacion == 0,
+                         key=idempotency_key, rental=data.id_arriendo)
     return {"actualizado": True}
 
 
@@ -295,11 +290,13 @@ async def create(request:Request,identity=Depends(confirmed_actor),app=Depends(s
     return {**await run_in_threadpool(saved_dto, app, row), "mensaje":"Publicación creada"}
 
 
-@router.put("/api/publicaciones/{id}",response_model=PublicationSaved,openapi_extra=MULTIPART)
+@router.put(
+    "/api/publicaciones/{id}", response_model=PublicationSaved, openapi_extra=EDIT_MULTIPART,
+    responses={409: {"description": "Conflicto de origen, estado o idempotencia."}},
+)
 async def edit(id:int,request:Request,identity=Depends(confirmed_actor),app=Depends(service)):
     previous = await run_in_threadpool(app.get, id, identity.user_id)
     data,images,retained=await publication_form(request)
-    data.setdefault("tipo",previous["tipo"])
     data.setdefault("permitir_comentarios",previous["permitir_comentarios"])
     await run_in_threadpool(app.save,identity.user_id,data,images,id,retained,key=request.headers.get("Idempotency-Key"))
     row = await run_in_threadpool(app.get, id, identity.user_id)
@@ -311,14 +308,14 @@ def close(id:int,identity=Depends(confirmed_actor),app=Depends(service)):
     return saved_dto(app, app.close(identity.user_id, id))
 
 
-@router.delete("/api/publicaciones/{id}",status_code=204)
+# Pending contract and database permissions. Keep physical deletion off the API.
 def delete(id:int,identity=Depends(confirmed_actor),app=Depends(service)):
     app.delete(identity.user_id,id)
 
 
 @router.post("/api/publicaciones/{id}/postulaciones",status_code=201)
-def postulate(id:int,data:PostulationCreate,identity=Depends(confirmed_actor),app=Depends(service)):
-    return app.postulate(identity.user_id,id,data.motivo_postulante)
+def postulate(id:int,data:PostulationCreate|None=None,identity=Depends(confirmed_actor),app=Depends(service)):
+    return app.postulate(identity.user_id,id,data.motivo_postulante if data is not None else "")
 
 
 @router.get("/api/postulaciones/mias")

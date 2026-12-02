@@ -60,13 +60,13 @@ class Publications:
     def owner(self, publication_id):
         return self.owner_id
 
-    def expulsion_occupancy(self, publication_id, projection):
+    def expulsion_occupancy(self, publication_id, projection, key):
         if self.expulsion_down:
             raise TimeoutError("synthetic unavailable occupancy")
         self.expulsion_updates.append((publication_id, projection))
 
-    def occupancy(self, payload):
-        self.expulsion_occupancy(payload["id_publicacion"], payload)
+    def occupancy(self, payload, key):
+        self.expulsion_occupancy(payload["id_publicacion"], payload, key)
 
     def reserve(self, key, payload):
         with self.lock:

@@ -226,9 +226,9 @@ export default function HomeContent({ canReport = false }: { canReport?: boolean
         </> : <>
           <CatalogLocationFilters regionId={filters.id_region} communeId={filters.id_comuna}
             onChange={(id_region, id_comuna) => setFilters(current => ({ ...current, id_region, id_comuna }))} />
-          <label>Precio mínimo (CLP)<input type="number" min="0" max="999999999999" step="1" value={filters.precio_min}
+          <label>Precio mínimo (CLP)<input type="number" min="0" max="10000000" step="1" value={filters.precio_min}
             onChange={(event) => setFilters({ ...filters, precio_min: event.target.value })} /></label>
-          <label>Precio máximo (CLP)<input type="number" min="0" max="999999999999" step="1" value={filters.precio_max}
+          <label>Precio máximo (CLP)<input type="number" min="0" max="10000000" step="1" value={filters.precio_max}
             onChange={(event) => setFilters({ ...filters, precio_max: event.target.value })} /></label>
           <label>Cupos exactos<input type="number" min="1" max="2147483647" step="1" placeholder="Cualquier cantidad"
             value={filters.cupos_disponibles} onChange={(event) => setFilters({ ...filters, cupos_disponibles: event.target.value })} /></label>

@@ -9,8 +9,8 @@ import styles from "./applications.module.css";
 export default function PostulateButton({ id }: { id: number }) {
   const [pending, setPending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
-  const [message, setMessage] = useState("");
   const [motive, setMotive] = useState("");
+  const [message, setMessage] = useState("");
   const busy = useRef(false);
   const key = useRef<string>(null);
   async function apply(event: FormEvent<HTMLFormElement>) {

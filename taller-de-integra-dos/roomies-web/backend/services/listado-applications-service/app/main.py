@@ -42,5 +42,7 @@ configure(app)
 app.include_router(router)
 @app.get("/health")
 def health(): return {"status":"ok"}
-if os.environ.get("ROOMIES_IMAGE_DIR"):
+if (os.environ.get("ROOMIES_LOCAL_MODE") == "1"
+        and os.environ.get("ROOMIES_RUNTIME_MODE") == "disposable"
+        and os.environ.get("ROOMIES_IMAGE_DIR")):
     app.mount("/imagenes",StaticFiles(directory=os.environ["ROOMIES_IMAGE_DIR"],check_dir=False),name="local-images")

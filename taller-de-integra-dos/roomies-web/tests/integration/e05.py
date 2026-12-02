@@ -5,11 +5,14 @@ Auth/Users, Gateway, transacciones, avisos y worker de outbox son reales.
 """
 from concurrent.futures import ThreadPoolExecutor
 from uuid import uuid4
+from time import time
+
+import jwt
 
 from run_c03 import eventually
 
 
-def exercise_departures(client, gateway, people, database, identity, callbacks, restart, internal_token):
+def exercise_departures(client, gateway, people, database, identity, callbacks, restart, listing_key):
     def request(method, path, person=0, expected=(200,), **kwargs):
         response = client.request(method, gateway + path, headers={
             "Authorization": "Bearer " + people[person]["access_token"],
@@ -44,6 +47,10 @@ def exercise_departures(client, gateway, people, database, identity, callbacks, 
     rental = rentals[0]
     base = f"/api/arriendos/{rental}"
     expel = base + "/expulsiones"
+    initial_version = database.execute(
+        "SELECT version_ocupacion FROM convivencia_mensajeria.arriendo WHERE id_arriendo=%s",
+        (rental,),
+    ).fetchone()[0]
     data = {"id_usuario": first, "motivo": "Incumplimiento de reglas", "confirmo": True}
 
     assert request("GET", base + "/integrantes")["puede_retirar"] is True
@@ -77,6 +84,13 @@ def exercise_departures(client, gateway, people, database, identity, callbacks, 
     assert database.execute("SELECT count(*) FROM convivencia_mensajeria.retiro WHERE id_arriendo=%s", (rental,)).fetchone()[0] == 1
     audit = database.execute("SELECT id_actor,motivo,fecha FROM convivencia_mensajeria.retiro WHERE id_arriendo=%s", (rental,)).fetchone()
     assert audit[0] == owner and audit[1] == data["motivo"] and audit[2] is not None
+    assert database.execute("""
+        SELECT estado, terminada_en >= creada_en FROM convivencia_mensajeria.pertenencia
+        WHERE id_arriendo=%s AND id_usuario=%s
+    """, (rental, first)).fetchone() == ("Inactiva", True)
+    assert database.execute("""
+        SELECT estado, version_ocupacion FROM convivencia_mensajeria.arriendo WHERE id_arriendo=%s
+    """, (rental,)).fetchone() == ("Activo", initial_version + 1)
     assert request("GET", base, 2)["id_responsable"] is None
     request("GET", "/api/arriendos/mio", 1, (404,))
     for method, path, kwargs in (
@@ -120,6 +134,13 @@ def exercise_departures(client, gateway, people, database, identity, callbacks, 
         futures = [pool.submit(action) for action in (last, send, complete)]
         final, _, _ = [future.result() for future in futures]
     assert final["estado"] == "Finalizado" and final["integrantes_activos"] == 0
+    assert database.execute("""
+        SELECT estado, version_ocupacion FROM convivencia_mensajeria.arriendo WHERE id_arriendo=%s
+    """, (rental,)).fetchone() == ("Finalizado", initial_version + 2)
+    assert database.execute("""
+        SELECT count(*) FROM convivencia_mensajeria.pertenencia
+        WHERE id_arriendo=%s AND estado='Inactiva' AND terminada_en >= creada_en
+    """, (rental,)).fetchone() == (2,)
     eventually(lambda: request("GET", f"/api/publicaciones/{pub}")["estado"] == "Cerrada")
     eventually(lambda: database.execute("SELECT count(*) FROM convivencia_mensajeria.retiro_outbox WHERE NOT enviado").fetchone()[0] == 0)
     request("GET", messages, 2, (403,))
@@ -132,8 +153,11 @@ def exercise_departures(client, gateway, people, database, identity, callbacks, 
     assert request("GET", base)["estado"] == "Finalizado"
     assert request("GET", f"/api/publicaciones/{pub}")["estado"] == "Cerrada"
     # Una confirmación retrasada de ingreso no reabre el aviso ni repone cupos.
+    now = int(time())
+    token = jwt.encode({"iss": "convivencia-mensajeria", "aud": "listado-applications", "iat": now, "exp": now + 60},
+                       listing_key, algorithm="HS256")
     delayed = client.put(callbacks.target + f"/internal/publicaciones/{pub}/ocupacion",
-                         headers={"X-Roomies-Service": internal_token},
+                         headers={"Authorization": f"Bearer {token}", "Idempotency-Key": str(uuid4())},
                          json={"ocupacion": 2, "version_ocupacion": 2, "finalizado": False})
     assert delayed.status_code == 200
     assert request("GET", f"/api/publicaciones/{pub}")["estado"] == "Cerrada"

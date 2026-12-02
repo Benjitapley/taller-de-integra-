@@ -1,10 +1,11 @@
 """Puertos de ocupación y notificación; nunca consultan tablas de otros dominios."""
-import os
 from uuid import UUID
 import httpx
 from backend.service_runtime.contracts import DependencyUnavailable, RuleViolation
+from backend.service_runtime.delivery import DeliveryFailure, response_failure
 from backend.service_runtime.notifications import send_notification
 from backend.service_runtime.settings import service_url
+from backend.service_runtime.reporting_security import service_token
 
 
 INCORPORATION_ERRORS = {
@@ -16,7 +17,6 @@ INCORPORATION_ERRORS = {
     "APPLICATION_NOT_ACCEPTED": (409, "La postulacion todavia no esta aceptada."),
     "PUBLICATION_CLOSED": (409, "La publicacion esta cerrada."),
     "USER_NOT_ENABLED": (403, "El usuario no esta habilitado para incorporarse."),
-    "FORBIDDEN": (403, "Servicio no autorizado para incorporar."),
     "INVALID_REQUEST": (422, "Solicitud de incorporacion invalida."),
 }
 
@@ -40,20 +40,25 @@ class HttpIncorporations:
                 raise ValueError()
         except (ValueError, TypeError, AttributeError):
             raise IncorporationRejected("INVALID_REQUEST") from None
-        key = os.environ.get("ROOMIES_INTERNAL_TOKEN", "")
-        if len(key) < 32 or not key.isascii():
-            raise DependencyUnavailable()
-        url = service_url("CONVIVENCIA_UPSTREAM_URL", docker_hosts=("convivencia-mensajeria",))
+        try:
+            token = service_token("listado-applications", "convivencia-mensajeria", "LISTADO_CONVIVENCIA_JWT_KEY")
+            url = service_url("CONVIVENCIA_UPSTREAM_URL", docker_hosts=("convivencia-mensajeria",))
+        except DependencyUnavailable:
+            raise DeliveryFailure("configuration") from None
         try:
             with httpx.Client(timeout=5, trust_env=False, follow_redirects=False) as client:
                 response = client.post(url + "/internal/incorporaciones", json=payload,
-                                       headers={"X-Roomies-Service": key, "Idempotency-Key": idempotency_key})
-            value = response.json()
+                                       headers={"Authorization": f"Bearer {token}", "Idempotency-Key": idempotency_key})
             if response.status_code != 201:
+                try:
+                    value = response.json()
+                except ValueError:
+                    value = None
                 code = value.get("code") if isinstance(value, dict) else None
-                if code in INCORPORATION_ERRORS and response.status_code == INCORPORATION_ERRORS[code][0]:
+                if isinstance(code, str) and code in INCORPORATION_ERRORS and response.status_code == INCORPORATION_ERRORS[code][0]:
                     raise IncorporationRejected(code)
-                raise DependencyUnavailable()
+                raise response_failure(response.status_code)
+            value = response.json()
             if (not isinstance(value, dict)
                     or set(value) != {"id_incorporacion", "id_arriendo", "id_publicacion", "id_usuario", "estado", "confirmacion_publicacion"}
                     or value["id_incorporacion"] != idempotency_key
@@ -63,10 +68,12 @@ class HttpIncorporations:
                     or response.headers.get("Idempotency-Replayed") not in {"true", "false"}):
                 raise ValueError()
             return value
-        except IncorporationRejected:
-            raise
-        except Exception:
-            raise DependencyUnavailable() from None
+        except httpx.TimeoutException:
+            raise DeliveryFailure("timeout") from None
+        except httpx.RequestError:
+            raise DeliveryFailure("transport") from None
+        except ValueError:
+            raise DeliveryFailure("response") from None
 
 
 class UnavailableOccupancy:
@@ -106,16 +113,5 @@ class HttpOwners:
 
 
 class HttpNotifications:
-    def send(self,event):
-        if os.environ.get("LISTADO_AUTH_JWT_KEY"):
-            send_notification({**event, "tipo": "postulacion_resultado"})
-            return
-        key=os.environ.get("ROOMIES_INTERNAL_TOKEN", "")
-        if len(key)<32:
-            raise DependencyUnavailable()
-        url=service_url("AUTH_USERS_UPSTREAM_URL",docker_hosts=("auth-users",))
-        with httpx.Client(timeout=3,trust_env=False,follow_redirects=False) as client:
-            response=client.post(url+"/internal/v1/notificaciones",json=event,headers={"X-Roomies-Service":key})
-            response.raise_for_status()
-            if response.json() != {"success": True}:
-                raise DependencyUnavailable()
+    def send(self, event):
+        send_notification({**event, "tipo": "postulacion_resultado"})

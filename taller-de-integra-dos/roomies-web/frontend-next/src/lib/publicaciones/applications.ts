@@ -59,9 +59,10 @@ export async function handleApplications(request: Request, config: WebAuthConfig
           if (Object.keys(value).length !== 1) throw new Error();
           path = `/api/postulaciones/${id}/retiro`; target = id;
         } else {
-          if (Object.keys(value).length !== 2 || typeof value.motivo_postulante !== "string" || !value.motivo_postulante.trim() || value.motivo_postulante.length > 1000) throw new Error();
+          if (value.motivo_postulante !== undefined && (typeof value.motivo_postulante !== "string" ||
+              !value.motivo_postulante.trim() || value.motivo_postulante.length > 1000 || value.motivo_postulante.includes("\0"))) throw new Error();
           path = `/api/publicaciones/${id}/postulaciones`;
-          body = { motivo_postulante: value.motivo_postulante.trim() };
+          body = value.motivo_postulante === undefined ? {} : { motivo_postulante: value.motivo_postulante.trim() };
         }
       }
       else {

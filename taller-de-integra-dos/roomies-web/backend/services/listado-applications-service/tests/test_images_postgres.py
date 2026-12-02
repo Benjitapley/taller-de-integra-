@@ -177,3 +177,17 @@ def test_multipart_five_exact_maximum_images_are_accepted(publications, reposito
     assert response.status_code == 201, response.text
     assert len(response.json()["imagenes"]) == 5
     assert len(publications.images.objects) == 5
+
+
+
+def test_replacing_image_preserves_object_when_ownership_is_uncertain(publications, repository, admin_connection):
+    identifier = publications.save(1, DATA, FILES)
+    operations = ImageOperations(repository)
+    old = operations.images(identifier)[0]
+    admin_connection.execute(
+        "UPDATE listado_applications.imagen_publicacion SET id_usuario=2 WHERE id_imagen=%s",
+        (old["id_imagen"],),
+    )
+    publications.save(1, DATA, FILES, id=identifier)
+    assert not operations.pending_cleanup()
+    assert old["object_path"] in publications.images.objects

@@ -68,8 +68,10 @@ def test_outbox_es_idempotente_y_reintenta_caida():
     from app.application.notifications import dispatch
     repo, notification = Mock(), Mock()
     repo.pending_events.return_value = [{"event_key": "postulacion:9:Aceptada"}]
-    notification.send.side_effect = RuntimeError("Offline")
+    from backend.service_runtime.delivery import DeliveryFailure
+    notification.send.side_effect = DeliveryFailure("transport")
     assert dispatch(repo, notification) == 0
+    repo.defer_notification.assert_called_once_with("postulacion:9:Aceptada", 15)
     repo.delivered.assert_not_called()
     notification.send.side_effect = None
     assert dispatch(repo, notification) == 1
@@ -88,7 +90,7 @@ def incorporation_client(monkeypatch):
     from app.infrastructure.clients import HttpIncorporations
     monkeypatch.setenv("ROOMIES_LOCAL_MODE", "1")
     monkeypatch.setenv("ROOMIES_RUNTIME_MODE", "disposable")
-    monkeypatch.setenv("ROOMIES_INTERNAL_TOKEN", "synthetic-service-token-for-local-tests")
+    monkeypatch.setenv("LISTADO_CONVIVENCIA_JWT_KEY", "synthetic-service-token-for-local-tests")
     monkeypatch.setenv("CONVIVENCIA_UPSTREAM_URL", "http://127.0.0.1:8004")
     requests = []
     response = {"status": 201, "replayed": "false", "body": {"id_incorporacion": "08864c0e-fb98-451a-bfd3-b92ed5e13b54", "id_arriendo": 4,
@@ -121,8 +123,10 @@ def test_incorporacion_congela_payload_y_repite_misma_clave(incorporation_client
         assert request.method == "POST"
         assert json.loads(request.content) == INCORPORATION
         assert request.headers["idempotency-key"] == RETRY_KEY
-        assert request.headers["x-roomies-service"] == "synthetic-service-token-for-local-tests"
-        assert "authorization" not in request.headers
+        from backend.service_runtime.reporting_security import verify_service_token
+        verify_service_token(request.headers["Authorization"], "listado-applications",
+                             "convivencia-mensajeria", "LISTADO_CONVIVENCIA_JWT_KEY")
+        assert "x-roomies-service" not in request.headers
 
 
 @pytest.mark.parametrize("code", ["USER_ALREADY_ACTIVE", "IDEMPOTENCY_CONFLICT", "CAPACITY_VERSION_CONFLICT", "NO_CAPACITY", "APPLICATION_ALREADY_PROCESSED", "APPLICATION_NOT_ACCEPTED", "PUBLICATION_CLOSED"])
@@ -149,7 +153,7 @@ def test_incorporacion_rechaza_clave_no_uuid_y_falta_de_secreto(incorporation_cl
     from app.infrastructure.clients import IncorporationRejected
     client, requests, _ = incorporation_client
     with pytest.raises(IncorporationRejected): client.incorporate(INCORPORATION, "not-a-uuid")
-    monkeypatch.delenv("ROOMIES_INTERNAL_TOKEN")
+    monkeypatch.delenv("LISTADO_CONVIVENCIA_JWT_KEY")
     with pytest.raises(DependencyUnavailable): client.incorporate(INCORPORATION, RETRY_KEY)
     assert not requests
 

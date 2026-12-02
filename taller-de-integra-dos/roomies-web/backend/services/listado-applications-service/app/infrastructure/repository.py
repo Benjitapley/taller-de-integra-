@@ -6,6 +6,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from backend.service_runtime.settings import database_url, persistence_layout
 from backend.service_runtime.contracts import RuleViolation
+from app.domain.publications import validate_origin_edit
 from app.infrastructure.admissions import AdmissionsRepository
 
 SELECT="""SELECT p.*,(SELECT i.url FROM listado_applications.imagen_publicacion i
@@ -138,6 +139,7 @@ class PostgresPublications:
             with self.transaction(): return self.update(id,data)
         previous=self.publication(id,lock=True)
         if previous is None: raise RuleViolation("Publicación no encontrada.",404)
+        validate_origin_edit(previous, data)
         if data.get("cupos_totales",previous["cupos_totales"])!=previous["cupos_totales"]:
             if AdmissionsRepository(self).busy(id):
                 raise RuleViolation("Hay una incorporación pendiente; no puedes cambiar capacidad.",409)
@@ -156,6 +158,27 @@ class PostgresPublications:
             RETURNING id_postulacion,id_usuario,estado""", (id,), many=True)
         for application in cancelled:
             self.event(application)
+
+    def record_occupancy_event(self, publication, version, key, payload):
+        inserted = self.query(
+            """INSERT INTO listado_applications.ocupacion_evento
+               (id_operacion,id_publicacion,version_ocupacion,contenido)
+               VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id_operacion""",
+            (key, publication, version, Jsonb(payload)),
+        )
+        if inserted:
+            return True
+        existing = self.query(
+            """SELECT id_operacion,id_publicacion,version_ocupacion,contenido
+               FROM listado_applications.ocupacion_evento
+               WHERE id_operacion=%s OR (id_publicacion=%s AND version_ocupacion=%s)
+               ORDER BY (id_operacion=%s) DESC LIMIT 1""",
+            (key, publication, version, key),
+        )
+        if (existing and existing["id_operacion"] == key and existing["id_publicacion"] == publication
+                and existing["version_ocupacion"] == version and existing["contenido"] == payload):
+            return False
+        raise RuleViolation("La clave o versión de ocupación corresponde a otros datos.", 409)
 
     def has_applications(self,id):
         return self.query("SELECT 1 FROM listado_applications.postulacion WHERE id_publicacion=%s LIMIT 1",(id,)) is not None
@@ -218,7 +241,15 @@ class PostgresPublications:
         self.query("INSERT INTO listado_applications.outbox (event_key,id_usuario,referencia_id,estado) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING event_key",(key,application["id_usuario"],application["id_postulacion"],application["estado"]))
 
     def pending_events(self):
-        return self.query("SELECT event_key,id_usuario,referencia_id,estado FROM listado_applications.outbox WHERE NOT enviado LIMIT 50",many=True)
+        return self.query("SELECT event_key,id_usuario,referencia_id,estado FROM listado_applications.outbox WHERE NOT enviado AND proximo_intento <= clock_timestamp() ORDER BY proximo_intento,event_key LIMIT 50",many=True)
+
+    def defer_notification(self, key, delay):
+        self.query(
+            """UPDATE listado_applications.outbox
+               SET proximo_intento=clock_timestamp() + %s * interval '1 second'
+               WHERE event_key=%s AND NOT enviado RETURNING event_key""",
+            (delay, key),
+        )
 
     def delivered(self,key):
         self.query("UPDATE listado_applications.outbox SET enviado=TRUE WHERE event_key=%s RETURNING event_key",(key,))

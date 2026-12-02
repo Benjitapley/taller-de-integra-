@@ -90,7 +90,7 @@ function PublicationEditor({ id }: { id: string }) {
     if (rulesLocked) form.delete("reglas_texto");
     else setPublicationRules(form, rules);
 
-    const invalid = validatePublicationForm(form);
+    const invalid = validatePublicationForm(form, true);
     if (invalid) { setError(publicationError(422, { mensaje: invalid })); return; }
     setPending(true);
     setError(null);

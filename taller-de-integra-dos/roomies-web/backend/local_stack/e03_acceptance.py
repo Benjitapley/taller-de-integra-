@@ -183,7 +183,12 @@ def main():
                     "ROOMIES_LOCAL_DATABASE": database, "ROOMIES_TEST_RUNNER": "disposable-only",
                     "ROOMIES_AUTH_PROVIDER_URL": identity.origin, "ROOMIES_AUTH_PUBLISHABLE_KEY": identity.publishable_key,
                     "AUTH_USERS_UPSTREAM_URL": origins["auth"], "LISTADO_UPSTREAM_URL": origins["listado"],
-                    "CONVIVENCIA_UPSTREAM_URL": origins["convivencia"], "ROOMIES_INTERNAL_TOKEN": secrets.token_hex(32),
+                    "CONVIVENCIA_UPSTREAM_URL": origins["convivencia"],
+                    "LISTADO_CONVIVENCIA_JWT_KEY": secrets.token_hex(32),
+                    "CONVIVENCIA_LISTADO_JWT_KEY": secrets.token_hex(32),
+                    "CONVIVENCIA_AUTH_JWT_KEY": secrets.token_hex(32),
+                    "LISTADO_AUTH_JWT_KEY": secrets.token_hex(32),
+                    "CONVIVENCIA_CURSOR_SECRET": secrets.token_hex(32),
                     "ROOMIES_ALLOWED_PORTS": json.dumps([admin["port"], identity.server.server_port, *ports.values()])}
                 roles = {"auth": ("AUTH_USERS_DATABASE_URL", "sql_auth_users"),
                     "listado": ("LISTADO_DATABASE_URL", "sql_listado_applications"),

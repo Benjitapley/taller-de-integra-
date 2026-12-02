@@ -1,5 +1,5 @@
 """Entrega reintentable de avisos de moderación a Auth/Users."""
-from backend.service_runtime.contracts import DependencyUnavailable
+from backend.service_runtime.delivery import DeliveryFailure
 from backend.service_runtime.notifications import send_notification
 
 
@@ -17,7 +17,9 @@ class NotificationDelivery:
         try:
             send_notification({**payload, "event_key": f"reporte_actualizado:{action_id}", "tipo": "reporte_actualizado"},
                               transport=self.transport)
-        except DependencyUnavailable:
+        except DeliveryFailure as error:
+            if error.delay > 15:
+                self.repository.defer_notification(action_id, error.delay)
             return True  # La siguiente fecha de intento se reservó antes de enviar.
         self.repository.mark_delivered(action_id)
         return True

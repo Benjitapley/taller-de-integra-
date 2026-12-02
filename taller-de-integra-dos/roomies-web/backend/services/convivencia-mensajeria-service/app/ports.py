@@ -1,5 +1,4 @@
-"""Puertos HTTP propuestos: el proveedor de reservas de Listado está pendiente."""
-import os
+"""Puertos HTTP para identidad, reservas y proyecciones."""
 from typing import Protocol
 from uuid import UUID
 
@@ -7,6 +6,9 @@ import httpx
 from pydantic import ValidationError
 
 from backend.service_runtime.settings import service_url
+from backend.service_runtime.reporting_security import service_token
+from backend.service_runtime.contracts import DependencyUnavailable
+from backend.service_runtime.delivery import DeliveryFailure, response_failure
 from app.models import Reservation, OccupancyConfirmation, ServiceError, unavailable
 
 
@@ -20,11 +22,9 @@ class PublicationPort(Protocol):
     def release(self, key: UUID, reservation: dict) -> None: ...
 
 
-def headers(key=None):
-    token = os.environ.get("ROOMIES_INTERNAL_TOKEN", "")
-    if len(token) < 32 or not token.isascii():
-        raise unavailable()
-    result = {"X-Roomies-Service": token}
+def headers(destination, variable, key=None):
+    token = service_token("convivencia-mensajeria", destination, variable)
+    result = {"Authorization": f"Bearer {token}"}
     if key is not None:
         result["Idempotency-Key"] = str(key)
     return result
@@ -49,27 +49,39 @@ class HttpIdentity:
         try:
             url = service_url("AUTH_USERS_UPSTREAM_URL", docker_hosts=("auth-users",))
             with httpx.Client(timeout=3, trust_env=False, follow_redirects=False) as client:
-                response = client.get(f"{url}/internal/v1/usuarios/{user_id}/habilitacion", headers=headers())
-            response.raise_for_status()
+                response = client.get(f"{url}/internal/v1/usuarios/{user_id}/habilitacion", headers=headers("auth-users", "CONVIVENCIA_AUTH_JWT_KEY"))
+            if not response.is_success:
+                raise response_failure(response.status_code)
             value = response.json()
             if set(value) != {"id_usuario", "habilitado"} or type(value["id_usuario"]) is not int or value["id_usuario"] != user_id or type(value["habilitado"]) is not bool:
                 raise ValueError()
             return value["habilitado"]
-        except Exception:
-            raise unavailable() from None
+        except DeliveryFailure as error:
+            raise unavailable(error) from None
+        except httpx.TimeoutException:
+            raise unavailable(DeliveryFailure("timeout")) from None
+        except httpx.RequestError:
+            raise unavailable(DeliveryFailure("transport")) from None
+        except DependencyUnavailable:
+            raise unavailable(DeliveryFailure("configuration")) from None
+        except (ValueError, TypeError, KeyError, AttributeError):
+            raise unavailable(DeliveryFailure("response")) from None
 
 
 class HttpPublications:
-    def expulsion_occupancy(self, publication_id, projection):
-        self.request("PUT", f"/internal/convivencia/publicaciones/{publication_id}/ocupacion", None, projection)
+    def expulsion_occupancy(self, publication_id, projection, key):
+        self.request("PUT", f"/internal/convivencia/publicaciones/{publication_id}/ocupacion", key, projection)
 
     def request(self, method, path, key, payload=None):
         try:
             url = service_url("LISTADO_UPSTREAM_URL", docker_hosts=("listado", "listado-applications"))
             with httpx.Client(timeout=3, trust_env=False, follow_redirects=False) as client:
-                response = client.request(method, url + path, headers=headers(key), json=payload)
+                response = client.request(method, url + path, headers=headers("listado-applications", "CONVIVENCIA_LISTADO_JWT_KEY", key), json=payload)
             if response.status_code == 409:
-                value = response.json()
+                try:
+                    value = response.json()
+                except ValueError:
+                    value = None
                 messages = {
                     "NO_CAPACITY": "No quedan cupos disponibles.",
                     "CAPACITY_VERSION_CONFLICT": "La versión de capacidad no coincide.",
@@ -78,14 +90,25 @@ class HttpPublications:
                     "IDEMPOTENCY_CONFLICT": "La clave corresponde a otra operación.",
                     "APPLICATION_ALREADY_PROCESSED": "La postulación ya fue incorporada.",
                 }
-                if value.get("code") in messages:
-                    raise ServiceError(value["code"], messages[value["code"]])
-            response.raise_for_status()
+                if isinstance(value, dict) and value.get("code") in messages:
+                    error = ServiceError(value["code"], messages[value["code"]])
+                    error.retry_delay = response_failure(409).delay
+                    raise error
+            if not response.is_success:
+                raise response_failure(response.status_code)
             return response
         except ServiceError:
             raise
-        except Exception:
-            raise unavailable() from None
+        except DeliveryFailure as error:
+            raise unavailable(error) from None
+        except httpx.TimeoutException:
+            raise unavailable(DeliveryFailure("timeout")) from None
+        except httpx.RequestError:
+            raise unavailable(DeliveryFailure("transport")) from None
+        except DependencyUnavailable:
+            raise unavailable(DeliveryFailure("configuration")) from None
+        except (ValueError, TypeError, KeyError, AttributeError):
+            raise unavailable(DeliveryFailure("response")) from None
 
     def reserve(self, key, payload):
         response = self.request("POST", f"/internal/publicaciones/{payload['id_publicacion']}/reservas", key, {**payload, "id_operacion": str(key)})
@@ -111,14 +134,18 @@ class HttpPublications:
 
 
     def owner(self, publication_id):
-        value = self.request("GET", f"/internal/publicaciones/{publication_id}/propietario", None).json()
-        owner = value.get("id_propietario")
-        if type(owner) is not int or owner < 1:
+        response = self.request("GET", f"/internal/publicaciones/{publication_id}/propietario", None)
+        try:
+            value = response.json()
+        except ValueError:
+            raise unavailable() from None
+        owner = value.get("id_propietario") if isinstance(value, dict) else None
+        if type(owner) is not int or not 1 <= owner <= 2**63 - 1:
             raise unavailable()
         return owner
 
-    def occupancy(self, payload):
-        self.request("PUT", f"/internal/publicaciones/{payload['id_publicacion']}/ocupacion", None,
+    def occupancy(self, payload, key):
+        self.request("PUT", f"/internal/publicaciones/{payload['id_publicacion']}/ocupacion", key,
                      {k: payload[k] for k in ("ocupacion", "version_ocupacion", "finalizado")})
 
     def owned_by(self, publication_id, user_id, token):

@@ -6,7 +6,6 @@ x-business: &business
   ROOMIES_JWT_ISSUER: ${ROOMIES_LOCAL_AUTH_ISSUER:?Issuer LOCAL exacto requerido}
   AUTH_USERS_UPSTREAM_URL: http://auth-users:8000
   LISTADO_UPSTREAM_URL: http://listado-applications:8000
-  ROOMIES_INTERNAL_TOKEN: ${ROOMIES_LOCAL_SERVICE_TOKEN:?Token interno local de al menos 32 caracteres}
 services:
   roomies-db:
     image: postgres:18-bookworm
@@ -40,7 +39,7 @@ services:
       AUTH_USERS_DATABASE_URL: postgresql://sql_auth_users:${ROOMIES_AUTH_SQL_PASSWORD}@roomies-db:5432/roomies_sprint2_disposable
       ROOMIES_SUPABASE_AUTH_ADMIN_KEY: ${ROOMIES_SUPABASE_AUTH_ADMIN_KEY:-}
       AUTH_NOTIFICATIONS_CURSOR_SECRET: ${AUTH_NOTIFICATIONS_CURSOR_SECRET:-}
-      LISTADO_AUTH_JWT_KEY: ${LISTADO_AUTH_JWT_KEY:-}
+      LISTADO_AUTH_JWT_KEY: ${LISTADO_AUTH_JWT_KEY:?Clave JWT Listado a Auth requerida}
       CONVIVENCIA_AUTH_JWT_KEY: ${CONVIVENCIA_AUTH_JWT_KEY:-}
       SUPABASE_URL: ${ROOMIES_LOCAL_AUTH_ORIGIN}
       SUPABASE_JWT_ISSUER: ${ROOMIES_LOCAL_AUTH_ISSUER}
@@ -57,7 +56,7 @@ services:
     environment:
       <<: *business
       LISTADO_DATABASE_URL: postgresql://sql_listado_applications:${ROOMIES_LISTADO_SQL_PASSWORD}@roomies-db:5432/roomies_sprint2_disposable
-      LISTADO_AUTH_JWT_KEY: ${LISTADO_AUTH_JWT_KEY:-}
+      LISTADO_AUTH_JWT_KEY: ${LISTADO_AUTH_JWT_KEY:?Clave JWT Listado a Auth requerida}
       ROOMIES_CURSOR_SECRET: ${ROOMIES_CURSOR_SECRET:?Firma estable de cursores de al menos 32 caracteres}
       ROOMIES_SUPABASE_PROJECT_REF: ${ROOMIES_SUPABASE_PROJECT_REF:-}
       ROOMIES_SUPABASE_STORAGE_KEY: ${ROOMIES_SUPABASE_STORAGE_KEY:-}

@@ -125,14 +125,17 @@ class ErrorResponse(BaseModel):
 class ServiceError(Exception):
     def __init__(self, code, detail, status=409):
         self.status = status
+        self.retry_delay = None
         self.body = {"detail": detail, "code": code}
         if status == 403:
             self.body["codigo"] = "sin_permiso"
         super().__init__(detail)
 
 
-def unavailable():
-    return ServiceError("DEPENDENCY_UNAVAILABLE", "Dependencia no disponible; reintenta con la misma clave.", 503)
+def unavailable(failure=None):
+    error = ServiceError("DEPENDENCY_UNAVAILABLE", "Dependencia no disponible; reintenta con la misma clave.", 503)
+    error.retry_delay = failure.delay if failure else None
+    return error
 
 
 class Expulsion(BaseModel):

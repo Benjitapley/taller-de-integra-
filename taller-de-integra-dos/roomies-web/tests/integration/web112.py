@@ -43,7 +43,7 @@ def exercise(root, clean, identity, gateway, database, people, port, reports=Fal
 
             def request(client,method,path,expected=(200,),**kwargs):
                 response=client.request(method,path,**kwargs)
-                assert response.status_code in expected,(method,path,response.status_code,response.text[:500])
+                assert response.status_code in expected,(method,path,response.status_code)
                 return response
 
             for client,index in zip((owner,applicant,stranger),(11,12,13)):
@@ -82,7 +82,7 @@ def exercise(root, clean, identity, gateway, database, people, port, reports=Fal
             assert request(stranger,"GET","/web-api/perfil").json()["foto_perfil"]!=uploaded
             request(owner,"PATCH","/web-api/perfil",json={"genero":None,"sobre_mi":None})
             print("PASS SCRUM-111: rutas finales; PATCH; foto/logout/login; aislamiento; SQL real; identidad y Storage ficticios",flush=True)
-            form={"titulo":"Arriendo D02 integrado","descripcion":"Prueba local con SQL efímero","ubicacion":"Temuco","precio":"150000","cupos_totales":"1","tipo":"Arrendador","categoria":"ofrezco","tipo_vivienda":"habitacion","mascota":"no","id_region":"9","id_comuna":"9101"}
+            form={"titulo":"Arriendo D02 integrado","descripcion":"Prueba local con SQL efímero","precio":"150000","cupos_totales":"1","tipo":"Arrendador","tipo_vivienda":"Habitacion","mascota":"no","id_region":"9","id_comuna":"9101"}
             publication=request(owner,"POST","/web-api/publicaciones",(201,),files=[(k,(None,v)) for k,v in form.items()],headers={"Idempotency-Key":str(uuid4())}).json()["id_publicacion"]
             motive="Busco un lugar estable cerca de mis estudios y puedo compartir la convivencia."
             withdrawn=request(applicant,"POST","/web-api/postulaciones",(201,),json={"publicacion":publication,"motivo_postulante":motive}).json()["id_postulacion"]
@@ -140,7 +140,7 @@ def exercise(root, clean, identity, gateway, database, people, port, reports=Fal
             request(third_applicant,"POST",chat_path,json={"contenido":"Me encargo del baño.","id_cliente":str(uuid4())})
             request(owner,"GET",f"/web-api/arriendos/{rental_a['id_arriendo']}/tareas",(403,))
             task=request(second_applicant,"POST",f"/web-api/arriendos/{rental_a['id_arriendo']}/tareas",(201,),json={"titulo":"Ordenar cocina","descripcion":"Después de la cena","id_asignado":people[15]["business_id"]}).json()
-            assert task["id_creador"]==people[14]["business_id"] and task["puede_completar"] is False, (task, people[14]["business_id"], people[15]["business_id"])
+            assert task["id_creador"] == people[14]["business_id"] and task["id_asignado"] == people[15]["business_id"]
             task_path=f"/web-api/tareas/{task['id_tarea']}"
             request(second_applicant,"PATCH",task_path,json={"id_asignado":None})
             task=request(second_applicant,"PATCH",task_path,json={"id_asignado":people[15]["business_id"]}).json()
@@ -149,24 +149,23 @@ def exercise(root, clean, identity, gateway, database, people, port, reports=Fal
             if restart_convivencia and not manual:
                 restart_convivencia()
             messages_response=second_applicant.get(chat_path)
-            if messages_response.status_code != 200:
-                upstream_path=chat_path.replace("/web-api", "/api")
-                direct=httpx.get(gateway+upstream_path,headers={"Authorization":"Bearer "+people[14]["access_token"]},timeout=10,trust_env=False)
-                print(f"CHAT READ DIAGNOSTIC: BFF={messages_response.status_code} {messages_response.text[:300]}; Gateway={direct.status_code} {direct.text[:500]}",flush=True)
-            assert messages_response.status_code == 200,("GET",chat_path,messages_response.status_code,messages_response.text[:500])
+            assert messages_response.status_code == 200, ("GET", chat_path, messages_response.status_code)
             messages_a=messages_response.json()["items"]
             messages_b=request(third_applicant,"GET",chat_path).json()["items"]
             assert [m["id_mensaje"] for m in messages_a]==[m["id_mensaje"] for m in messages_b]
             assert all("id_cliente" not in message for message in messages_a), "El historial no debe exponer UUID de idempotencia al navegador."
             assert request(stranger,"GET",f"/web-api/arriendos/{rental_a['id_arriendo']}/tareas",(403,)).status_code==403
             completed=request(third_applicant,"PATCH",f"{task_path}/estado",json={"estado":"Completada"}).json()
-            assert completed["estado"]=="Completada" and completed["puede_completar"] is False
+            assert completed["estado"] == "Completada" and completed["id_asignado"] == people[15]["business_id"]
             persisted=request(third_applicant,"GET",f"/web-api/arriendos/{rental_a['id_arriendo']}/tareas").json()
-            assert persisted[0]["estado"]=="Completada"
-            member_path=f"/web-api/arriendos/{rental_a['id_arriendo']}/integrantes/{people[14]['business_id']}"
-            request(stranger,"DELETE",member_path,(403,))
-            removed=request(owner,"DELETE",member_path).json()
-            assert removed["estado"]=="Inactiva" and removed["integrantes_activos"]==1
+            assert any(item["id_tarea"] == task["id_tarea"] and item["estado"] == "Completada"
+                       for item in persisted["items"])
+            removal_path = f"/web-api/arriendos/{rental_a['id_arriendo']}/expulsiones"
+            removal = {"id_usuario": people[14]["business_id"], "motivo": "Retiro de prueba", "confirmo": True}
+            request(stranger, "POST", removal_path, (403,), json=removal)
+            removed = request(owner, "POST", removal_path, json=removal).json()
+            assert removed["estado"] == "Activo" and removed["integrantes_activos"] == 1
+            assert request(owner, "POST", removal_path, json=removal).json() == removed
             assert database.execute("SELECT estado FROM convivencia_mensajeria.pertenencia WHERE id_arriendo=%s AND id_usuario=%s",(rental_a["id_arriendo"],people[14]["business_id"])).fetchone()[0]=="Inactiva"
             request(second_applicant,"GET",chat_path,(403,))
             request(second_applicant,"GET",f"/web-api/arriendos/{rental_a['id_arriendo']}/tareas",(403,))
@@ -182,7 +181,7 @@ def exercise(root, clean, identity, gateway, database, people, port, reports=Fal
                 review_files.append(("imagenes",("foto-demo.png",content.getvalue(),"image/png")))
                 review_publication=request(owner,"POST","/web-api/publicaciones",(201,),files=review_files,headers={"Idempotency-Key":str(uuid4())}).json()["id_publicacion"]
                 review_application=request(review_applicant,"POST","/web-api/postulaciones",(201,),json={"publicacion":review_publication,"motivo_postulante":"Me interesa este arriendo y puedo incorporarme pronto."}).json()["id_postulacion"]
-            persistence = "misma base/servicio activo en modo manual" if manual else "tras reinicio PostgreSQL/Convivencia"
+            persistence = "misma base/servicio activo en modo manual" if manual else "tras reinicio de Convivencia con la misma base"
             print(f"PASS SCRUM-116 recorrido web: dos integrantes, chat idempotente/persistido, tareas y permisos {persistence}",flush=True)
             if reports:
                 from web114 import exercise as exercise_reports

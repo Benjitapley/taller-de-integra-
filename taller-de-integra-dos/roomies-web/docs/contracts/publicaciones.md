@@ -14,8 +14,9 @@ El OpenAPI del proceso se publica en `/openapi.json`.
 | GET `/api/publicaciones/{id}/detalle` | Detalle público. Incluye `id_propietario` como entero cuando el Bearer corresponde a una sesión activa con correo confirmado. |
 | GET `/api/publicaciones/mias` | JWT confirmado; solo publicaciones del actor, con filtro por estado e ID de arriendo si existe. |
 | POST `/api/publicaciones` | JWT confirmado; multipart; propietario derivado del JWT. |
-| PUT `/api/publicaciones/{id}` | Multipart; solo propietario. Conserva fecha de publicación. |
+| PUT `/api/publicaciones/{id}` | Multipart; solo propietario. Conserva fecha de publicación y origen. Se permite omitir `tipo` y `categoria` o reenviar los valores existentes. Cambiarlos devuelve 409. |
 | PATCH `/api/publicaciones/{id}/cerrar` | Solo propietario; conserva imágenes e integrantes y cancela postulaciones pendientes o preseleccionadas. |
+| POST `/api/publicaciones/{id}/postulaciones` | Acepta POST sin cuerpo o con `motivo_postulante` opcional. Si se envía, debe ser texto no vacío después de recortar espacios, de hasta 1.000 caracteres y sin NUL. La lectura requiere ser el postulante o el propietario autorizado. |
 | GET `/api/regiones` | Catálogo nacional acotado, sin paginar. |
 | GET `/api/regiones/{id}/comunas` | Comunas de esa región. |
 
@@ -35,6 +36,8 @@ contactar a quien publica un aviso Compartida envía una solicitud de conexión.
 `casa`, `departamento` o `habitacion`. El DTO incluye región y comuna con ID y
 nombre, autor público resumido y la fecha original. Las referencias geográficas
 de datos heredados y el autor sin perfil disponible pueden ser nulos.
+
+La web solicita el motivo al postular. El contrato de la API mantiene el campo opcional y el POST legado para conservar compatibilidad con Expo; esta integración no cambia ese contrato móvil.
 
 ## Listas, filtros y disponibilidad
 
