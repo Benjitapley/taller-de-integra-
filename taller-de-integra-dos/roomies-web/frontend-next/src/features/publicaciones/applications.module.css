@@ -1,0 +1,11 @@
+.list { display: grid; gap: 16px; }
+.filter { display: grid; gap: 6px; width: min(100%, 260px); color: var(--muted); font-size: 13px; }
+.filter select { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: white; color: var(--foreground); }
+.application { padding: 20px; }
+.heading { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+.heading h2 { margin: 5px 0 0; font-size: 18px; }
+.eyebrow { color: var(--primary); font-size: 12px; font-weight: 750; }
+.application p { color: var(--muted); line-height: 1.5; }
+.application a { color: var(--primary); font-weight: 700; }
+.application label { display: grid; gap: 6px; color: var(--muted); font-size: 13px; }
+.application label input { padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; color: var(--foreground); }

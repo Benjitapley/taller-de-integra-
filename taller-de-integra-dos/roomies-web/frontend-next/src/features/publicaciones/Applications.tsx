@@ -107,6 +107,7 @@ function ApplicationList({ publication }: { publication?: number }) {
       return <Card key={item.id_postulacion}>
         <h2>{publication ? `Postulación ${item.id_postulacion}` : item.titulo || "Publicación"}</h2>
         <p>Estado: <PostulationStatus estado={item.estado === "Aceptada" && !accepted ? "Preseleccionada" : item.estado} /></p>
+        {item.motivo_postulante && <p>Motivo de postulación: {item.motivo_postulante}</p>}
         {item.motivo && <p>Motivo: {item.motivo}</p>}
         {(waiting || (item.estado === "Aceptada" && !accepted)) && <p role="status">La incorporación al arriendo aún no está confirmada.</p>}
         {recovery[item.id_postulacion] && <p role="alert">{recovery[item.id_postulacion]}</p>}

@@ -1,0 +1,12 @@
+.uploadCard { display: flex; min-height: 112px; flex-direction: column; align-items: center; justify-content: center; gap: 5px; padding: 15px; border: 1px dashed #c7b9ff; border-radius: 14px; background: linear-gradient(135deg, #faf8ff, #f4f0ff); color: #5940e8; text-align: center; cursor: pointer; transition: border-color .15s ease, background .15s ease; }
+.uploadCard:hover, .uploadCard:focus-within { border-color: #6546ed; background: #f0eaff; }
+.uploadCard strong { font-size: 14px; }
+.uploadCard > span:last-of-type { color: #77718e; font-size: 12px; }
+.uploadIcon { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 9px; background: #e9e1ff; font-size: 22px; line-height: 1; }
+.fileInput { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
+.uploadHint { display: block; margin-top: 7px; color: #77718e; }
+.previewGrid { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
+.previewItem { display: grid; width: 126px; gap: 5px; }
+.previewImage { width: 126px; height: 90px; border-radius: 9px; object-fit: cover; }
+.fileName { overflow: hidden; color: #39344e; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.removeButton { justify-self: start; padding: 5px 10px; border: 0; border-radius: 8px; background: #eee8ff; color: #5938df; font-weight: 650; cursor: pointer; }

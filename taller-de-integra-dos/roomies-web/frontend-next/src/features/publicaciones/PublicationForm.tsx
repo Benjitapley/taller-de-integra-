@@ -88,7 +88,7 @@ export default function PublicationForm({ kind, onBack }: { kind: PublicationKin
         </label>
         <LocationFields />
           <label>Precio del arriendo (CLP)
-          <input name="precio" type="number" min="0" max="999999999999" step="1" required />
+          <input name="precio" type="number" min="0" max="10000000" step="1" required />
         </label>
         <label>Capacidad total
           <input name="cupos_totales" type="number" min="1" max="2147483647" step="1" required />

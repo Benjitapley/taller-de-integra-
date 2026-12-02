@@ -85,7 +85,7 @@ function PublicationEditor({ id }: { id: string }) {
     if (rulesLocked) form.delete("reglas_texto");
     else setPublicationRules(form, rules);
 
-    const invalid = validatePublicationForm(form);
+    const invalid = validatePublicationForm(form, true);
     if (invalid) { setError(publicationError(422, { mensaje: invalid })); return; }
     setPending(true);
     setError(null);
@@ -152,7 +152,7 @@ function PublicationEditor({ id }: { id: string }) {
           <LocationFields initialRegion={publication.region?.id ?? publication.id_region} initialCommune={publication.comuna?.id ?? publication.id_comuna} />
           <label style={{ display: "grid", gap: 8 }}>
             <span>Precio del arriendo (CLP)</span>
-            <input name="precio" type="number" min="0" max="999999999999" step="1" required defaultValue={publication.precio ?? 0} />
+            <input name="precio" type="number" min="0" max="10000000" step="1" required defaultValue={publication.precio ?? 0} />
           </label>
           <label style={{ display: "grid", gap: 8 }}>
             <span>Capacidad total</span>

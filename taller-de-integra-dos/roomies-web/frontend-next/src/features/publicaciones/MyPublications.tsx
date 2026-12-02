@@ -19,9 +19,13 @@ const formatPrice = (value: number | string | undefined) => new Intl.NumberForma
   maximumFractionDigits: 0,
 }).format(Number(value ?? 0));
 
+// Physical deletion is gated pending contract and data-retention approval.
+const physicalDeletionEnabled = false;
+
 export default function MyPublications() {
   const [status, setStatus] = useState("");
   const [closing, setClosing] = useState<number | null>(null);
+  const [deleting, setDeleting] = useState<number | null>(null);
   const query = new URLSearchParams({ limite: "20", ...(status ? { estado: status } : {}) });
   const list = useCursorList<Publication>("/web-api/mis-publicaciones?" + query, publicationId);
   const { items, setItems, loading } = list;
@@ -55,11 +59,33 @@ export default function MyPublications() {
     }
   }
 
+  async function remove(id: number) {
+    if (closing !== null || deleting !== null || !window.confirm("¿Eliminar esta publicación? Solo se puede eliminar si todavía no tiene postulaciones ni integrantes.")) return;
+    setError(null);
+    setDeleting(id);
+    try {
+      const response = await fetch(`/web-api/publicaciones/${id}`, {
+        method: "DELETE", credentials: "same-origin",
+        headers: { "X-Haycupo-CSRF": "1" }, signal: AbortSignal.timeout(15_000),
+      });
+      const saved = await response.json().catch(() => null);
+      if (!response.ok || saved?.id_publicacion !== id) {
+        setError(publicationError(response.ok ? 503 : response.status, saved));
+        return;
+      }
+      setItems(current => current.filter(item => item.id_publicacion !== id));
+    } catch {
+      setError(publicationError(503, null));
+    } finally {
+      setDeleting(null);
+    }
+  }
+
   return <main>
     <PageHeader title="Mis publicaciones" description="Administra tus publicaciones y edita el contenido cuando lo necesites." />
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 20, gap: 12, flexWrap: "wrap" }}>
       <label>Estado
-        <select value={status} disabled={closing !== null} onChange={event => { setError(null); setStatus(event.target.value); }}>
+        <select value={status} disabled={closing !== null || deleting !== null} onChange={event => { setError(null); setStatus(event.target.value); }}>
           <option value="">Todos los estados</option>
           <option value="Disponible">Disponible</option>
           <option value="Activa">Activa</option>
@@ -93,7 +119,8 @@ export default function MyPublications() {
           {item.id_arriendo ? <Link href={`/mi-arriendo/${item.id_arriendo}`}>Ver integrantes del arriendo</Link> : null}
           {item.tipo === "Arrendador" && <Link href={`/postulantes/${item.id_publicacion}`}>Ver postulantes</Link>}
           <Link href={`/editar-publicacion?id=${item.id_publicacion}`} style={{ display: "inline-block", textDecoration: "none", padding: "10px 14px", borderRadius: 8, background: "#e5e7eb", color: "#111827", fontWeight: 700 }}>Editar</Link>
-          <Button variant="secondary" disabled={item.estado === "Cerrada" || closing !== null} onClick={() => void close(item.id_publicacion)}>{closing === item.id_publicacion ? "Cerrando…" : "Cerrar publicación"}</Button>
+          <Button variant="secondary" disabled={item.estado === "Cerrada" || closing !== null || deleting !== null} onClick={() => void close(item.id_publicacion)}>{closing === item.id_publicacion ? "Cerrando…" : "Cerrar publicación"}</Button>
+          {physicalDeletionEnabled && <Button variant="secondary" disabled={closing !== null || deleting !== null} onClick={() => void remove(item.id_publicacion)}>{deleting === item.id_publicacion ? "Eliminando…" : "Eliminar publicación"}</Button>}
         </div>
       </Card>)}
     </div> : null}

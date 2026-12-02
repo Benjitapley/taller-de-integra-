@@ -10,22 +10,35 @@ from starlette.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials
 from backend.service_runtime.reporting_security import verify_report_service, verify_service_token
-from pydantic import BaseModel,ConfigDict,Field
+from pydantic import BaseModel,ConfigDict,Field,field_validator
 from app.application.service import Publications
 from app.application.admissions import Admissions
 from app.domain.publications import available
 from app.infrastructure.repository import PostgresPublications
 from app.infrastructure.clients import UnavailableOccupancy, HttpOwners
 from backend.service_runtime.security import access_token, actor, admin_actor, bearer, confirmed_actor
-from app.infrastructure.storage import SupabasePublicationImages, MAX_IMAGE_BYTES
-from app.api.schemas import Publication, PublicationDetail, PublicationSaved, PublicationPage, OwnedPublicationPage, Region, Commune, MULTIPART
+from app.infrastructure.storage import publication_image_storage, MAX_IMAGE_BYTES
+from app.api.schemas import Publication, PublicationDetail, PublicationSaved, PublicationPage, OwnedPublicationPage, Region, Commune, MULTIPART, EDIT_MULTIPART
 from backend.service_runtime.contracts import DependencyUnavailable
 
 router=APIRouter()
 
 
+class PostulationCreate(BaseModel):
+    model_config=ConfigDict(extra="forbid")
+    motivo_postulante:str=Field(default="",strict=True,max_length=1000)
+
+    @field_validator("motivo_postulante")
+    @classmethod
+    def motive_required(cls,value):
+        value=value.strip()
+        if not value or "\x00" in value:
+            raise ValueError("El motivo es obligatorio.")
+        return value
+
+
 def service():
-    return Publications(PostgresPublications(),UnavailableOccupancy(),SupabasePublicationImages(),HttpOwners())
+    return Publications(PostgresPublications(),UnavailableOccupancy(),publication_image_storage(),HttpOwners())
 
 
 def owner_summaries(app, rows):
@@ -78,8 +91,8 @@ def catalog(consulta: str|None=Query(None,max_length=250),precio_min:Decimal|Non
     if consulta and "\x00" in consulta:
         raise HTTPException(422,"Consulta inválida.")
     for price in (precio_min, precio_max):
-        if price is not None and (not price.is_finite() or price != price.to_integral_value() or price > 999999999999):
-            raise HTTPException(422,"El precio debe ser un entero CLP entre 0 y 999999999999.")
+        if price is not None and (not price.is_finite() or price != price.to_integral_value() or price > 10000000):
+            raise HTTPException(422,"El precio debe ser un entero CLP entre 0 y 10000000.")
     filters={"consulta":consulta,"precio_min":precio_min,"precio_max":precio_max,"cupos_min":cupos_min or (int(personas) if personas else None),"cupos_disponibles":cupos_disponibles,"tipo_vivienda":tipo_vivienda or tipo,"mascota":mascota or mascotas,"categoria":categoria,"id_region":id_region,"id_comuna":id_comuna,"limite":limite,"cursor":cursor}
     page=app.list(filters)
     authors = owner_summaries(app, page["items"])
@@ -277,11 +290,13 @@ async def create(request:Request,identity=Depends(confirmed_actor),app=Depends(s
     return {**await run_in_threadpool(saved_dto, app, row), "mensaje":"Publicación creada"}
 
 
-@router.put("/api/publicaciones/{id}",response_model=PublicationSaved,openapi_extra=MULTIPART)
+@router.put(
+    "/api/publicaciones/{id}", response_model=PublicationSaved, openapi_extra=EDIT_MULTIPART,
+    responses={409: {"description": "Conflicto de origen, estado o idempotencia."}},
+)
 async def edit(id:int,request:Request,identity=Depends(confirmed_actor),app=Depends(service)):
     previous = await run_in_threadpool(app.get, id, identity.user_id)
     data,images,retained=await publication_form(request)
-    data.setdefault("tipo",previous["tipo"])
     data.setdefault("permitir_comentarios",previous["permitir_comentarios"])
     await run_in_threadpool(app.save,identity.user_id,data,images,id,retained,key=request.headers.get("Idempotency-Key"))
     row = await run_in_threadpool(app.get, id, identity.user_id)
@@ -293,9 +308,14 @@ def close(id:int,identity=Depends(confirmed_actor),app=Depends(service)):
     return saved_dto(app, app.close(identity.user_id, id))
 
 
+# Pending contract and database permissions. Keep physical deletion off the API.
+def delete(id:int,identity=Depends(confirmed_actor),app=Depends(service)):
+    app.delete(identity.user_id,id)
+
+
 @router.post("/api/publicaciones/{id}/postulaciones",status_code=201)
-def postulate(id:int,identity=Depends(confirmed_actor),app=Depends(service)):
-    return app.postulate(identity.user_id,id)
+def postulate(id:int,data:PostulationCreate|None=None,identity=Depends(confirmed_actor),app=Depends(service)):
+    return app.postulate(identity.user_id,id,data.motivo_postulante if data is not None else "")
 
 
 @router.get("/api/postulaciones/mias")

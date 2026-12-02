@@ -2,6 +2,7 @@
 from hashlib import sha256
 from io import BytesIO
 import os
+from pathlib import Path
 import re
 import warnings
 
@@ -103,3 +104,43 @@ class SupabasePublicationImages:
                 raise DependencyUnavailable()
         except httpx.HTTPError:
             raise DependencyUnavailable() from None
+
+
+class DisposablePublicationImages:
+    """File-backed image storage for the explicitly disposable local runner only."""
+    def __init__(self):
+        if os.environ.get("ROOMIES_LOCAL_MODE") != "1" or os.environ.get("ROOMIES_RUNTIME_MODE") != "disposable":
+            raise DependencyUnavailable()
+        directory = os.environ.get("ROOMIES_IMAGE_DIR", "")
+        if not directory:
+            raise DependencyUnavailable()
+        self.directory = Path(directory).resolve()
+
+    @staticmethod
+    def filename(path):
+        SupabasePublicationImages.validate_path(path)
+        extension = path.rsplit(".", 1)[1]
+        return f"p_{sha256(path.encode()).hexdigest()[:32]}.{extension}"
+
+    def url(self, path):
+        return "/imagenes/" + self.filename(path)
+
+    def upload(self, path, content, mime):
+        filename = self.filename(path)
+        self.directory.mkdir(parents=True, exist_ok=True)
+        target = self.directory / filename
+        if target.exists() and target.read_bytes() != content:
+            raise DependencyUnavailable()
+        if not target.exists():
+            target.write_bytes(content)
+        return "/imagenes/" + filename
+
+    def delete(self, path):
+        filename = self.filename(path)
+        (self.directory / filename).unlink(missing_ok=True)
+
+
+def publication_image_storage():
+    if os.environ.get("ROOMIES_LOCAL_MODE") == "1" and os.environ.get("ROOMIES_RUNTIME_MODE") == "disposable":
+        return DisposablePublicationImages()
+    return SupabasePublicationImages()

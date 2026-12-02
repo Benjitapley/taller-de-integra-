@@ -25,6 +25,11 @@ def available(publication, occupancy: OccupancyPort):
     return publication["cupos_totales"]-count
 
 
+def validate_origin_edit(previous, changes):
+    if any(field in changes and changes[field] != previous[field] for field in ("tipo", "categoria")):
+        raise RuleViolation("El origen original de la publicación no puede modificarse.", 409)
+
+
 def validate_publication(data):
     limits={"titulo":200,"ubicacion":250,"descripcion":5000}
     normalized=dict(data)
@@ -38,18 +43,20 @@ def validate_publication(data):
         if not isinstance(value,str) or not value.strip() or len(value)>limit or "\x00" in value:
             raise RuleViolation("Completa título, ubicación y descripción dentro de sus límites.")
         normalized[key]=value.strip()
-    choices={"tipo":{"Arrendador"},"categoria":{"ofrezco"},"tipo_vivienda":{"casa","departamento","habitacion"},"mascota":{"si","no"}}
+    choices={"tipo":{"Arrendador","Compartida"},"categoria":{"ofrezco","busco"},"tipo_vivienda":{"casa","departamento","habitacion"},"mascota":{"si","no"}}
     if any(data.get(key) not in values for key,values in choices.items()):
         raise RuleViolation("Tipo o características de publicación inválidos.")
+    if (data["tipo"], data["categoria"]) not in {("Arrendador", "ofrezco"), ("Compartida", "busco")}:
+        raise RuleViolation("El tipo y la intención de la publicación no coinciden.")
     try:
         price=Decimal(str(data["precio"]))
-        if not price.is_finite() or price<0 or price>Decimal("999999999999") or price != price.to_integral_value():
+        if not price.is_finite() or price<0 or price>Decimal("10000000") or price != price.to_integral_value():
             raise ValueError()
         total=int(str(data["cupos_totales"]))
         if str(total)!=str(data["cupos_totales"]) or not 1<=total<=2147483647:
             raise ValueError()
     except (ValueError,TypeError,KeyError,InvalidOperation):
-        raise RuleViolation("Precio o cupos inválidos.") from None
+        raise RuleViolation("El precio debe ser un entero entre 0 y 10000000 CLP y los cupos deben ser válidos.") from None
     normalized.update(precio=int(price),cupos_totales=total)
     try:
         for key in ("id_region", "id_comuna"):

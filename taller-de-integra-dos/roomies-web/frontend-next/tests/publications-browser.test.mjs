@@ -178,7 +178,7 @@ test("S3R-E01: cursor, errores canónicos, fotos recuperables, edición y cierre
   await page.getByLabel("Descripción", { exact: true }).fill("Descripción que debe conservarse");
   await page.getByLabel("Regla 1", { exact: true }).fill("Sin humo");
   await page.locator('input[type="file"]').setInputFiles(["equipo.png", "pieza.png", "entrada.png"].map(name => ({ name, mimeType: "image/png", buffer: png })));
-  for (const invalid of ["100.5", "-1", "1000000000000"]) {
+  for (const invalid of ["100.5", "-1", "10000001"]) {
     await priceInput.fill(invalid);
     await page.getByRole("button", { name: "Publicar ahora", exact: true }).click();
     assert.equal(await priceInput.evaluate(input => input.validity.valid), false);

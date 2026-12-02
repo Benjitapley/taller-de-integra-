@@ -1,0 +1,89 @@
+{
+  "at": "2026-12-02T07:36:42.301397+00:00",
+  "scope": "QA local, no aceptación física ni despliegue",
+  "browser_enabled": true,
+  "results": [
+    {
+      "check": "convivencia-mensajeria-service",
+      "exit_code": 0
+    },
+    {
+      "check": "listado-applications-service",
+      "exit_code": 0
+    },
+    {
+      "check": "reportes-service",
+      "exit_code": 0
+    },
+    {
+      "check": "expo-types",
+      "exit_code": 0
+    },
+    {
+      "check": "expo-lint",
+      "exit_code": 0
+    },
+    {
+      "check": "expo-tests",
+      "exit_code": 0
+    },
+    {
+      "check": "web-route-types",
+      "exit_code": 0
+    },
+    {
+      "check": "web-types",
+      "exit_code": 0
+    },
+    {
+      "check": "web-lint",
+      "exit_code": 0
+    },
+    {
+      "check": "web-tests",
+      "exit_code": 0
+    },
+    {
+      "check": "e06-browser",
+      "exit_code": 0
+    }
+  ],
+  "ensayo": "roomies-scrum104-e06-confirmado",
+  "fase": 3,
+  "entorno": {
+    "sistema": "Windows",
+    "base": "PostgreSQL 18.1 efimero en loopback",
+    "identidad": "simulada",
+    "navegador": "Microsoft Edge local"
+  },
+  "versiones": {
+    "next": "16.4.6",
+    "node": "24.15.0",
+    "expoSdk": "57",
+    "typescriptExpo": "6.0.3",
+    "edge": null
+  },
+  "comandos": [
+    "python backend/local_stack/run_e06.py --output <evidencia> --browser-executable <edge>",
+    "python backend/services/<servicio>/tests/run_isolated.py",
+    "node node_modules/next/dist/bin/next typegen",
+    "node node_modules/typescript/bin/tsc --noEmit",
+    "node node_modules/eslint/bin/eslint.js .",
+    "node --test --test-concurrency=1 <pruebas de cada cliente>",
+    "node --test --test-concurrency=1 tests/tareas-browser.test.mjs tests/tareas-mobile-browser.test.mjs"
+  ],
+  "conteos": {
+    "listado": 103,
+    "convivencia": 137,
+    "reportes": 13,
+    "next": 172,
+    "expo": 55,
+    "navegador": 2
+  },
+  "limitaciones": [
+    "Resultados del arbol de Fase 3.",
+    "El navegador local y la simulacion movil no acreditan dispositivo fisico.",
+    "Sin publicacion ni aceptacion de Kubero o Supabase Cloud.",
+    "El resumen original no registro la version exacta del navegador."
+  ]
+}

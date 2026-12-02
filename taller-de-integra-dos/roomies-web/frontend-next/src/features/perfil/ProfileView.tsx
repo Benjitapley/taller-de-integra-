@@ -10,7 +10,6 @@ import Icon from "@/components/ui/Icon";
 import { routes } from "@/config/navigation";
 import type { Profile } from "./contracts";
 import ProfileEditor from "./ProfileEditor";
-import AccountVerification from "./AccountVerification";
 import styles from "./perfil.module.css";
 
 type State = { kind: "loading" } | { kind: "empty" } | { kind: "error" } | { kind: "expired" } | { kind: "ready"; profile: Profile };
@@ -65,9 +64,6 @@ export default function ProfileView() {
         <div><dt>Ciudad</dt><dd>{profile.ciudad || "Sin indicar"}</dd></div>
       </dl></Card>
       <Card><h2>Sobre mí</h2><p className={styles.about}>{profile.sobre_mi || "Aún no hay información sobre ti."}</p></Card>
-      {profile.contrato_perfil === "v1" && profile.verificado !== true
-        ? <Card><h2>Verificación de correo</h2><p>{profile.verificado === false ? "Correo pendiente de verificación." : "Estado de verificación no disponible."}</p><Link href={routes.verify}>Verificar mi correo</Link></Card>
-        : <AccountVerification verified={profile.verificado} onRefresh={retry} />}
     </div>
     {editing && <ProfileEditor profile={profile} onClose={() => setEditing(false)} onExpired={() => { setEditing(false); setState({ kind: "expired" }); }}
       onSaved={() => { setEditing(false); setNotice("Perfil guardado correctamente."); retry(); }}

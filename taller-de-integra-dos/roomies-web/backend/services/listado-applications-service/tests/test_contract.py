@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 from unittest.mock import Mock
-from uuid import UUID
+from uuid import UUID, uuid4
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
@@ -87,7 +87,7 @@ def test_detalle_incluye_propietario_solo_con_sesion_autorizada(monkeypatch):
     identity.assert_not_called()
 
 
-@pytest.mark.parametrize("price",["0","999999999999"])
+@pytest.mark.parametrize("price",["0","10000000"])
 def test_precio_clp_ida_vuelta_exacta(repository,price):
     id=add(repository,precio=price)
     web,_=client(repository)
@@ -98,7 +98,7 @@ def test_precio_clp_ida_vuelta_exacta(repository,price):
     assert row["reglas"]==["Respetar descanso"]
 
 
-@pytest.mark.parametrize("price",["-1","0.1","999999999999.1","1000000000000","NaN","Infinity"])
+@pytest.mark.parametrize("price",["-1","0.1","999999999999.1","10000001","1000000000000","NaN","Infinity"])
 def test_precio_no_admite_fracciones_ni_fuera_de_rango(repository,price):
     with pytest.raises(RuleViolation): add(repository,precio=price)
     assert repository.count()==0
@@ -190,7 +190,7 @@ def test_ocupacion_desconocida_no_inventa_cupos(repository,admin_connection):
 def test_edicion_preserva_fecha_y_cierre_fotos(repository):
     id=add(repository)
     before=repository.publication(id)["fecha_publicacion"]
-    repository.update(id,validate_publication({**DATA,"titulo":"Cambio","precio":"999999999999"}))
+    repository.update(id,validate_publication({**DATA,"titulo":"Cambio","precio":"10000000"}))
     assert repository.publication(id)["fecha_publicacion"]==before
     repository.close(id)
     assert repository.publication(id)["estado"]=="Cerrada"
@@ -300,8 +300,9 @@ def test_e01_crear_editar_cerrar_y_cancelar_postulaciones(repository):
     assert response.json()["fecha_publicacion"] == created["fecha_publicacion"]
     assert web.get(path).json()["reglas_arrendador"] == ["No fumar"]
 
-    pending = app.postulate(21, identifier)["id_postulacion"]
-    shortlisted = app.postulate(22, identifier)["id_postulacion"]
+    pending = app.postulate(21, identifier, "Me interesa el espacio.")["id_postulacion"]
+    shortlisted = app.postulate(22, identifier, "Busco un lugar tranquilo.")["id_postulacion"]
+    assert repository.application(pending)["motivo_postulante"] == "Me interesa el espacio."
     app.decide(1, shortlisted, "Preseleccionada")
     app.occupancy_update(identifier, 1, 1)
     assert web.put(path, files=fields).status_code == 409
@@ -347,3 +348,106 @@ def test_proyeccion_ocupacion_deduplica_cierre_y_eventos_desordenados(repository
                            headers={"Authorization": f"Bearer {token}", "Idempotency-Key": closure})
         assert response.status_code == expected
     assert repository.publication(identifier)["estado"] == "Cerrada"
+
+
+@pytest.mark.parametrize(("body", "expected"), [
+    (None, ""),
+    ({}, ""),
+    ({"motivo_postulante": "  Busco un lugar en Temuco.  "}, "Busco un lugar en Temuco."),
+])
+def test_postulation_motive_accepts_legacy_and_optional_text(body, expected):
+    repository = Mock()
+    web, publications = client(repository)
+    publications.postulate = Mock(return_value={"id_postulacion": 1})
+    options = {} if body is None else {"json": body}
+    response = web.post("/api/publicaciones/42/postulaciones", **options)
+    assert response.status_code == 201
+    publications.postulate.assert_called_once_with(1, 42, expected)
+
+
+@pytest.mark.parametrize("motive", [" ", "x" * 1001, "a\x00b", 17, None])
+def test_postulation_motive_rejects_invalid_explicit_values(motive):
+    web, publications = client(Mock())
+    publications.postulate = Mock()
+    assert web.post("/api/publicaciones/42/postulaciones",
+                    json={"motivo_postulante": motive}).status_code == 422
+    publications.postulate.assert_not_called()
+
+def test_compartida_aparece_en_catalogo_y_no_admite_postulacion(repository):
+    identifier = add(repository, owner=22, tipo="Compartida", categoria="busco")
+    web, _ = client(repository)
+    items = web.get("/api/publicaciones?categoria=busco").json()["items"]
+    assert any(item["id_publicacion"] == identifier and item["tipo"] == "Compartida" for item in items)
+    assert web.post(f"/api/publicaciones/{identifier}/postulaciones").status_code == 403
+
+@pytest.mark.parametrize(("kind", "category", "other_kind", "other_category"), [
+    ("Arrendador", "ofrezco", "Compartida", "busco"),
+    ("Compartida", "busco", "Arrendador", "ofrezco"),
+])
+@pytest.mark.parametrize("phase", ["disponible", "pendiente", "activo"])
+def test_origin_conflict_does_not_create_an_image_operation(
+    repository, admin_connection, kind, category, other_kind, other_category, phase
+):
+    identifier = add(repository, tipo=kind, categoria=category)
+    web, _ = client(repository)
+    if phase == "pendiente":
+        application = repository.postulate(identifier, 22)["id_postulacion"]
+        admin_connection.execute("""
+            INSERT INTO listado_applications.admision_operacion
+            (id_operacion,id_actor,id_postulacion,id_publicacion,id_usuario,version_capacidad,solicitud)
+            VALUES (%s,1,%s,%s,22,1,'{}')
+        """, (uuid4(), application, identifier))
+    elif phase == "activo":
+        application = repository.postulate(identifier, 22)["id_postulacion"]
+        admin_connection.execute("""
+            UPDATE listado_applications.postulacion
+            SET estado='Aceptada', id_arriendo=42 WHERE id_postulacion=%s
+        """, (application,))
+        repository.update_occupancy(identifier, 1, 1)
+    before = repository.publication(identifier)
+    fields = {**DATA, "tipo": other_kind, "categoria": other_category}
+    response = web.put(f"/api/publicaciones/{identifier}", files={
+        k: (None, v) for k, v in fields.items()
+    })
+    assert response.status_code == 409
+    stored = repository.publication(identifier)
+    assert stored == before
+    with pytest.raises(RuleViolation) as conflict:
+        repository.update(identifier, {"tipo": other_kind, "categoria": other_category})
+    assert conflict.value.status == 409
+    assert repository.publication(identifier) == before
+    assert admin_connection.execute(
+        "SELECT count(*) AS total FROM listado_applications.publication_image_operation"
+    ).fetchone()["total"] == 0
+
+
+
+@pytest.mark.parametrize(("kind", "category"), [("Arrendador", "ofrezco"), ("Compartida", "busco")])
+@pytest.mark.parametrize("include_origin", [False, True])
+def test_origin_preserved_on_create_and_edit(repository, kind, category, include_origin):
+    web, publications = client(repository)
+    fields = {**DATA, "tipo": kind, "categoria": category}
+    created = web.post("/api/publicaciones", files={k: (None, v) for k, v in fields.items()})
+    assert created.status_code == 201
+    identifier = created.json()["id_publicacion"]
+    if not include_origin:
+        del fields["tipo"], fields["categoria"]
+    fields["titulo"] = "Aviso editado en Temuco"
+    edited = web.put(f"/api/publicaciones/{identifier}", files={k: (None, v) for k, v in fields.items()})
+    assert edited.status_code == 200
+    assert edited.json()["tipo"] == kind and edited.json()["categoria"] == category
+    assert repository.publication(identifier)["titulo"] == fields["titulo"]
+    with pytest.raises(RuleViolation) as forbidden:
+        publications.save(99, fields, id=identifier)
+    assert forbidden.value.status == 404
+    publications.save(1, {**fields, "titulo": "Edicion directa"}, id=identifier)
+    assert repository.publication(identifier)["tipo"] == kind
+
+def test_edit_origin_openapi_contract():
+    web, _ = client(Mock())
+    paths = web.get("/openapi.json").json()["paths"]
+    create = paths["/api/publicaciones"]["post"]
+    edit = paths["/api/publicaciones/{id}"]["put"]
+    assert "tipo" in create["requestBody"]["content"]["multipart/form-data"]["schema"]["required"]
+    assert "tipo" not in edit["requestBody"]["content"]["multipart/form-data"]["schema"]["required"]
+    assert "409" in edit["responses"]

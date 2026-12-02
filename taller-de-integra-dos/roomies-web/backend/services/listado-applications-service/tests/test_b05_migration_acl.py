@@ -183,3 +183,39 @@ def test_convivencia_008_preserva_proyeccion_y_grants_de_007(acl_database):
         assert_business_role(other, LISTING)
         with pytest.raises(errors.InsufficientPrivilege):
             other.execute(f"SELECT proximo_intento FROM {table}")
+
+def test_motivo_con_acl_privada_preserva_historial_y_limita_privilegios(acl_database):
+    table = "listado_applications.postulacion"
+    path = WEB / "migration-proposals/SCRUM-101/034-listado-admissions-acl.sql"
+    source = path.read_text(encoding="utf-8")
+    start = f"ALTER TABLE {table} ENABLE ROW LEVEL SECURITY;"
+    acl = start + source.split(start, 1)[1].split("ALTER TABLE listado_applications.outbox", 1)[0]
+    with connect(acl_database) as admin:
+        admin.execute("CREATE SCHEMA IF NOT EXISTS listado_applications")
+        admin.execute(f"GRANT USAGE ON SCHEMA listado_applications TO {LISTING}, {MATCH}")
+        admin.execute(f"""
+            CREATE TABLE {table} (
+                id_postulacion bigint GENERATED ALWAYS AS IDENTITY,
+                id_publicacion bigint, id_usuario bigint, estado text, motivo text,
+                fecha_postulacion timestamptz, actualizada_en timestamptz, id_arriendo bigint
+            )
+        """)
+        admin.execute(acl)
+        admin.execute(f"INSERT INTO {table} (id_publicacion,id_usuario) VALUES (1,2)")
+        for name in ("005_postulation_applicant_motive.sql", "006_postulation_applicant_motive_acl.sql"):
+            apply(admin, SERVICE / "migrations" / name)
+    with connect(acl_database, LISTING) as runtime:
+        assert runtime.execute(f"SELECT row_security_active('{table}') AS active").fetchone()["active"]
+        assert runtime.execute(f"SELECT motivo_postulante FROM {table}").fetchone()["motivo_postulante"] == ""
+        row = runtime.execute(f"""
+            INSERT INTO {table} (id_publicacion,id_usuario,motivo_postulante)
+            VALUES (1,3,'Busco un arriendo en Temuco.') RETURNING *
+        """).fetchone()
+        assert row["motivo_postulante"] == "Busco un arriendo en Temuco."
+        with pytest.raises(errors.InsufficientPrivilege):
+            runtime.execute(f"UPDATE {table} SET motivo_postulante = 'Otro'")
+        with pytest.raises(errors.InsufficientPrivilege):
+            runtime.execute(f"DELETE FROM {table}")
+    with connect(acl_database, MATCH) as runtime:
+        with pytest.raises(errors.InsufficientPrivilege):
+            runtime.execute(f"SELECT motivo_postulante FROM {table}")

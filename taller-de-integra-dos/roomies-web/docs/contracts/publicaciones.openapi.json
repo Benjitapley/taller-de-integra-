@@ -726,22 +726,25 @@
                   "precio": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 999999999999,
+                    "maximum": 10000000,
                     "description": "Pesos enteros CLP; se valida antes de guardar."
                   },
                   "tipo": {
                     "type": "string",
                     "enum": [
-                      "Arrendador"
+                      "Arrendador",
+                      "Compartida"
                     ]
                   },
                   "categoria": {
                     "type": "string",
                     "enum": [
-                      "ofrezco"
+                      "ofrezco",
+                      "busco"
                     ],
                     "default": "ofrezco",
-                    "deprecated": true
+                    "deprecated": true,
+                    "description": "Intención del aviso: ofrezco para Arrendador, busco para Compartida."
                   },
                   "tipo_vivienda": {
                     "type": "string",
@@ -1177,6 +1180,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflicto de origen, estado o idempotencia."
           }
         },
         "requestBody": {
@@ -1189,7 +1195,6 @@
                   "titulo",
                   "descripcion",
                   "precio",
-                  "tipo",
                   "tipo_vivienda",
                   "cupos_totales",
                   "id_region",
@@ -1216,22 +1221,25 @@
                   "precio": {
                     "type": "integer",
                     "minimum": 0,
-                    "maximum": 999999999999,
+                    "maximum": 10000000,
                     "description": "Pesos enteros CLP; se valida antes de guardar."
                   },
                   "tipo": {
                     "type": "string",
                     "enum": [
-                      "Arrendador"
+                      "Arrendador",
+                      "Compartida"
                     ]
                   },
                   "categoria": {
                     "type": "string",
                     "enum": [
-                      "ofrezco"
+                      "ofrezco",
+                      "busco"
                     ],
                     "default": "ofrezco",
-                    "deprecated": true
+                    "deprecated": true,
+                    "description": "Intención del aviso: ofrezco para Arrendador, busco para Compartida."
                   },
                   "tipo_vivienda": {
                     "type": "string",
@@ -1293,7 +1301,8 @@
               }
             }
           }
-        }
+        },
+        "description": "El origen (tipo y categoria) se conserva si se omite. Si se reenvia, debe coincidir con el origen actual."
       }
     },
     "/api/publicaciones/{id}/detalle": {
@@ -1468,7 +1477,11 @@
             "name": "Idempotency-Key",
             "in": "header",
             "required": true,
-            "schema": {"type": "string", "format": "uuid", "title": "Idempotency-Key"}
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Idempotency-Key"
+            }
           }
         ],
         "requestBody": {
@@ -1582,6 +1595,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "motivo_postulante": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
                 }
               }
             }
@@ -1931,7 +1962,7 @@
           },
           "precio": {
             "type": "integer",
-            "maximum": 999999999999.0,
+            "maximum": 10000000.0,
             "minimum": 0.0,
             "title": "Precio"
           },
@@ -2143,7 +2174,7 @@
           },
           "precio": {
             "type": "integer",
-            "maximum": 999999999999.0,
+            "maximum": 10000000.0,
             "minimum": 0.0,
             "title": "Precio"
           },
@@ -2447,7 +2478,7 @@
           },
           "precio": {
             "type": "integer",
-            "maximum": 999999999999.0,
+            "maximum": 10000000.0,
             "minimum": 0.0,
             "title": "Precio"
           },
@@ -2788,7 +2819,7 @@
           },
           "precio": {
             "type": "integer",
-            "maximum": 999999999999.0,
+            "maximum": 10000000.0,
             "minimum": 0.0,
             "title": "Precio"
           },
