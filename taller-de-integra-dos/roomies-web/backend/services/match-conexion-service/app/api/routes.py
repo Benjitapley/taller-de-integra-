@@ -6,7 +6,7 @@ from pydantic import BaseModel,ConfigDict,Field,field_validator
 from app.application.service import Connections
 from app.infrastructure.repository import PostgresConnections
 from app.infrastructure.clients import HttpProfiles,HttpPublications
-from backend.service_runtime.security import confirmed_actor,admin_actor
+from backend.service_runtime.security import access_token,bearer,confirmed_actor,admin_actor
 from backend.service_runtime.reporting_security import verify_report_service
 from backend.service_runtime.contracts import RuleViolation
 
@@ -101,6 +101,8 @@ def search(presupuesto_max:int|None=Query(None,ge=0,le=2147483647),zona:str|None
 
 @router.get("/usuarios/otros")
 def discover_people(
+    response: Response,
+    token=Depends(access_token),
     consulta: str | None = Query(None,max_length=250),
     comuna: str | None = Query(None,max_length=250),
     edad_min: int | None = Query(None,ge=18,le=120),
@@ -116,12 +118,15 @@ def discover_people(
         for key, value in {"consulta":consulta,"comuna":comuna,"edad_min":edad_min,"edad_max":edad_max,"presupuesto_max": presupuesto_max, "zona": zona, "ocupacion": ocupacion}.items()
         if value is not None
     }
-    return app.profiles.search({**filters, "excluir_id": identity.user_id})
+    response.headers["Cache-Control"] = "no-store"
+    return app.profiles.search({**filters, "excluir_id": identity.user_id}, token=token)
 
 
 @router.get("/usuarios/{id}")
-def public_profile(id:int,app=Depends(service)):
-    profiles=app.profiles.search({"ids":str(id)})
+def public_profile(id: int, response: Response, authorization: Annotated[str | None, Header()] = None, credentials=Depends(bearer), app=Depends(service)):
+    token = access_token(credentials) if authorization is not None else None
+    response.headers["Cache-Control"] = "no-store"
+    profiles = app.profiles.search({"ids": str(id)}, token=token)
     if not profiles: raise RuleViolation("Usuario no encontrado.",404)
     return profiles[0]
 
