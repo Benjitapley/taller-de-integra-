@@ -1449,7 +1449,7 @@
             }
           },
           {
-            "name": "x-roomies-service",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -1461,8 +1461,14 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Roomies-Service"
+              "title": "Authorization"
             }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {"type": "string", "format": "uuid", "title": "Idempotency-Key"}
           }
         ],
         "requestBody": {

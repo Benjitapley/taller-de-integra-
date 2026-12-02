@@ -13,13 +13,18 @@ os.environ.clear()
 os.environ.update(keep)
 os.environ["ROOMIES_LOCAL_MODE"] = "1"
 os.environ["ROOMIES_RUNTIME_MODE"] = "disposable"
-os.environ["ROOMIES_INTERNAL_TOKEN"] = "isolated-smoke-service-key-0000000000"
+os.environ["LISTADO_CONVIVENCIA_JWT_KEY"] = "listado-convivencia-synthetic-fixture-0000000000"
+os.environ["CONVIVENCIA_LISTADO_JWT_KEY"] = "convivencia-listado-synthetic-fixture-0000000000"
+os.environ["CONVIVENCIA_AUTH_JWT_KEY"] = "convivencia-auth-synthetic-fixture-0000000000"
+os.environ["LISTADO_AUTH_JWT_KEY"] = "listado-auth-synthetic-fixture-0000000000"
+os.environ["CONVIVENCIA_CURSOR_SECRET"] = "convivencia-cursor-synthetic-fixture-0000000000"
 sys.path[:0] = [str(service), str(service.parents[2])]
 sys.dont_write_bytecode = True
 
 import httpx
 import psycopg
 import uvicorn
+from backend.service_runtime.reporting_security import service_token
 from app.main import create_app
 
 
@@ -47,7 +52,7 @@ try:
             (client.get("/api/arriendos/mio"), 401),
             (client.post("/internal/incorporaciones", json={"id_usuario": 2, "id_publicacion": 7,
                                                           "id_postulacion": 9, "version_capacidad": 1},
-                         headers={"X-Roomies-Service": os.environ["ROOMIES_INTERNAL_TOKEN"],
+                         headers={"Authorization": "Bearer " + service_token("listado-applications", "convivencia-mensajeria", "LISTADO_CONVIVENCIA_JWT_KEY"),
                                   "Idempotency-Key": "c9c989c1-7f6a-48c0-8bab-000000000001"}), 503),
         ]
     for response, status in checks:

@@ -41,18 +41,21 @@ def run_integration(fixture, urls, clean, processes, web=False, baseline=None, p
                   "ROOMIES_AUTH_PROVIDER_URL": identity.origin, "ROOMIES_AUTH_PUBLISHABLE_KEY": identity.publishable_key,
                   "SUPABASE_URL": identity.origin, "SUPABASE_JWT_AUDIENCE": "authenticated", "SUPABASE_JWT_ALGORITHMS": "ES256",
                   "AUTH_USERS_UPSTREAM_URL": origins["auth"], "LISTADO_UPSTREAM_URL": origins["listado"], "MATCH_UPSTREAM_URL": origins["match"],
-                  "ROOMIES_INTERNAL_TOKEN": "disposable-" + "a" * 40,
                   "ROOMIES_ADMIN_SUBJECTS": people[0]["user"]["id"],
                   "ROOMIES_ALLOWED_PORTS": json.dumps([*ports.values(), urlsplit(identity.origin).port, urlsplit(urls["auth"]).port])}
         variables = {"auth": "AUTH_USERS_DATABASE_URL", "listado": "LISTADO_DATABASE_URL", "match": "MATCH_DATABASE_URL"}
         report_keys = {}
-        notice_keys = {}
+        notice_keys = {"LISTADO_AUTH_JWT_KEY": secrets.token_hex(32)}
+        listing_convivencia_keys = {}
         if report_owner:
             variables.update(convivencia="CONVIVENCIA_DATABASE_URL", reportes="REPORTES_DATABASE_URL")
             common.update(CONVIVENCIA_UPSTREAM_URL=origins["convivencia"], REPORTES_UPSTREAM_URL=origins["reportes"])
             report_keys = {service: (f"REPORTES_{service.upper()}_JWT_KEY", secrets.token_hex(32))
                            for service in ("auth", "listado", "match", "convivencia")}
-            notice_keys = {f"{service}_AUTH_JWT_KEY": secrets.token_hex(32) for service in ("LISTADO", "CONVIVENCIA")}
+            notice_keys["CONVIVENCIA_AUTH_JWT_KEY"] = secrets.token_hex(32)
+            listing_convivencia_keys = {key: secrets.token_hex(32) for key in (
+                "LISTADO_CONVIVENCIA_JWT_KEY", "CONVIVENCIA_LISTADO_JWT_KEY",
+            )}
         if progressive: common["ROOMIES_PERSISTENCE_LAYOUT"] = "haycupo-v1"
         try:
             for service in ports:
@@ -66,6 +69,11 @@ def run_integration(fixture, urls, clean, processes, web=False, baseline=None, p
                     env.update(notice_keys, AUTH_NOTIFICATIONS_CURSOR_SECRET=secrets.token_hex(32))
                 elif notice_keys and service == "listado":
                     env["LISTADO_AUTH_JWT_KEY"] = notice_keys["LISTADO_AUTH_JWT_KEY"]
+                if service in {"convivencia", "listado"}:
+                    env.update(listing_convivencia_keys)
+                if service == "convivencia":
+                    env.update(CONVIVENCIA_AUTH_JWT_KEY=notice_keys["CONVIVENCIA_AUTH_JWT_KEY"],
+                               CONVIVENCIA_CURSOR_SECRET=secrets.token_hex(32))
                 if service in variables: env[variables[service]] = urls[service]
                 log = open(fixture / (service + ".log"), "w+b")
                 logs.append(log)
@@ -181,7 +189,7 @@ def run_integration(fixture, urls, clean, processes, web=False, baseline=None, p
                     account["email_confirmed_at"] = confirmed_at
                 exercise_reports(report_owner, request, ids, pub, connection)
                 from notificaciones import exercise_notifications
-                exercise_notifications(report_owner, request, client, origins["auth"], notice_keys, ids, common["ROOMIES_INTERNAL_TOKEN"])
+                exercise_notifications(report_owner, request, client, origins["auth"], notice_keys, ids)
             print(f"PASS {checks} comprobaciones HTTP: identidad, perfil, publicaciones, postulaciones, notificaciones, conexiones, admin y revocación", flush=True)
             if web:
                 from web_integration import run_web

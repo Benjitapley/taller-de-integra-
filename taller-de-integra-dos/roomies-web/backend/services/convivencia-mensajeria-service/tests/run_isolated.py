@@ -27,7 +27,11 @@ def main():
     os.environ["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
     os.environ["ROOMIES_LOCAL_MODE"] = "1"
     os.environ["ROOMIES_RUNTIME_MODE"] = "disposable"
-    os.environ["ROOMIES_INTERNAL_TOKEN"] = "isolated-test-service-key-000000000000"
+    os.environ["LISTADO_CONVIVENCIA_JWT_KEY"] = "listado-convivencia-synthetic-fixture-0000000000"
+    os.environ["CONVIVENCIA_LISTADO_JWT_KEY"] = "convivencia-listado-synthetic-fixture-0000000000"
+    os.environ["CONVIVENCIA_AUTH_JWT_KEY"] = "convivencia-auth-synthetic-fixture-0000000000"
+    os.environ["LISTADO_AUTH_JWT_KEY"] = "listado-auth-synthetic-fixture-0000000000"
+    os.environ["CONVIVENCIA_CURSOR_SECRET"] = "convivencia-cursor-synthetic-fixture-0000000000"
     sys.path[:0] = [str(service), str(service.parents[2])]
     sys.dont_write_bytecode = True
     with socket.socket() as listener:

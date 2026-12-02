@@ -197,12 +197,20 @@ def test_edicion_preserva_fecha_y_cierre_fotos(repository):
 
 
 def test_sync_ocupacion_requiere_servicio_interno(repository):
-    import os
+    from uuid import uuid4
+    from backend.service_runtime.reporting_security import service_token
+
     id=add(repository)
     web,_=client(repository)
     route=f"/internal/publicaciones/{id}/ocupacion"
-    assert web.put(route,json={"ocupacion":1,"version_ocupacion":1}).status_code==403
-    assert web.put(route,json={"ocupacion":1,"version_ocupacion":1},headers={"X-Roomies-Service":os.environ["ROOMIES_INTERNAL_TOKEN"]}).status_code==200
+    headers = {"Idempotency-Key": str(uuid4())}
+    payload = {"ocupacion": 1, "version_ocupacion": 1}
+    assert web.put(route,json=payload,headers=headers).status_code==401
+    token = service_token("convivencia-mensajeria", "listado-applications", "CONVIVENCIA_LISTADO_JWT_KEY")
+    headers["Authorization"] = f"Bearer {token}"
+    assert web.put(route,json=payload,headers=headers).status_code==200
+    assert web.put(route,json=payload,headers=headers).status_code==200
+    assert web.put(route,json={**payload, "ocupacion": 0},headers=headers).status_code==409
     assert repository.publication(id)["ocupacion_confirmada"]==1
 
 
@@ -309,3 +317,33 @@ def test_e01_crear_editar_cerrar_y_cancelar_postulaciones(repository):
         row = repository.application(application_id)
         assert (row["estado"], row["motivo"]) == ("Cancelada", "Cierre de publicación")
         assert sum(event["event_key"] == f"postulacion:{application_id}:Cancelada" for event in repository.pending_events()) == 1
+
+
+def test_proyeccion_ocupacion_deduplica_cierre_y_eventos_desordenados(repository):
+    from uuid import uuid4
+    from backend.service_runtime.reporting_security import service_token
+
+    identifier = add(repository)
+    web, _ = client(repository)
+    route = f"/internal/publicaciones/{identifier}/ocupacion"
+    token = service_token("convivencia-mensajeria", "listado-applications", "CONVIVENCIA_LISTADO_JWT_KEY")
+
+    def send(key, version, count, finished=False, endpoint=route, **extra):
+        return web.put(endpoint, json={"version_ocupacion": version, "ocupacion": count, "finalizado": finished, **extra},
+                       headers={"Authorization": f"Bearer {token}", "Idempotency-Key": key})
+
+    original = str(uuid4())
+    assert send(original, 3, 0).status_code == 200
+    assert send(original, 3, 0).status_code == 200
+    assert send(original, 3, 0, True).status_code == 409
+    assert send(str(uuid4()), 3, 1).status_code == 409
+    assert send(str(uuid4()), 2, 0, True).status_code == 200
+    assert repository.publication(identifier)["estado"] != "Cerrada"
+
+    closure = str(uuid4())
+    expulsion = f"/internal/convivencia/publicaciones/{identifier}/ocupacion"
+    for rental, expected in [(7, 200), (7, 200), (8, 409)]:
+        response = web.put(expulsion, json={"version_ocupacion": 4, "ocupacion": 0, "id_arriendo": rental},
+                           headers={"Authorization": f"Bearer {token}", "Idempotency-Key": closure})
+        assert response.status_code == expected
+    assert repository.publication(identifier)["estado"] == "Cerrada"

@@ -429,3 +429,25 @@ def test_private_kubero_service_is_scoped(real, monkeypatch, mode, stage, origin
     monkeypatch.setenv("AUTH_USERS_UPSTREAM_URL", origin)
     with pytest.raises(DependencyUnavailable):
         service_url("AUTH_USERS_UPSTREAM_URL")
+
+
+@pytest.mark.parametrize("mode, stage, origin, allowed", [
+    ("kubero", "test", "http://roomies-convivencia-test-kuberoapp:80", True),
+    ("kubero", "test", "https://convivencia.example.test", False),
+    ("supabase", "", "https://convivencia.example.test", True),
+    ("kubero", "staging", "https://convivencia.example.test", True),
+])
+def test_b05_limita_destino_kubero_test_sin_romper_modos_https(monkeypatch, mode, stage, origin, allowed):
+    from backend.service_runtime.contracts import DependencyUnavailable
+    from backend.service_runtime.settings import service_url
+
+    monkeypatch.setenv("ROOMIES_RUNTIME_MODE", mode)
+    monkeypatch.setenv("ROOMIES_LOCAL_MODE", "0")
+    monkeypatch.setenv("ROOMIES_SUPABASE_PROJECT_REF", "a" * 20)
+    monkeypatch.setenv("ROOMIES_DEPLOYMENT_ENV", stage)
+    monkeypatch.setenv("CONVIVENCIA_UPSTREAM_URL", origin)
+    if allowed:
+        assert service_url("CONVIVENCIA_UPSTREAM_URL") == origin
+    else:
+        with pytest.raises(DependencyUnavailable):
+            service_url("CONVIVENCIA_UPSTREAM_URL")

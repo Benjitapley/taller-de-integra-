@@ -3,6 +3,8 @@ from uuid import UUID, uuid4
 
 from psycopg.types.json import Jsonb
 
+from backend.service_runtime.delivery import DeliveryFailure
+
 from app.models import Incorporation, Reservation, ServiceError, unavailable
 
 
@@ -13,10 +15,16 @@ class Convivencia:
     def dispatch_expulsions(self):
         delivered = 0
         with self.repository.transaction() as c:
-            events = c.execute("SELECT * FROM convivencia_mensajeria.expulsion_outbox WHERE NOT enviado ORDER BY id_expulsion LIMIT 20 FOR UPDATE SKIP LOCKED").fetchall()
+            events = c.execute("SELECT * FROM convivencia_mensajeria.expulsion_outbox WHERE NOT enviado AND proximo_intento <= clock_timestamp() ORDER BY proximo_intento,id_expulsion LIMIT 20 FOR UPDATE SKIP LOCKED").fetchall()
             for event in events:
                 try:
-                    self.publications.expulsion_occupancy(event["id_publicacion"], event["proyeccion"])
+                    self.publications.expulsion_occupancy(event["id_publicacion"], event["proyeccion"], event["id_expulsion"])
+                except ServiceError as error:
+                    if error.retry_delay:
+                        c.execute("""UPDATE convivencia_mensajeria.expulsion_outbox
+                                     SET proximo_intento=clock_timestamp() + %s * interval '1 second'
+                                     WHERE id_expulsion=%s""", (error.retry_delay, event["id_expulsion"]))
+                    continue
                 except Exception:
                     continue
                 c.execute("UPDATE convivencia_mensajeria.expulsion_outbox SET enviado=true WHERE id_expulsion=%s", (event["id_expulsion"],))
@@ -24,7 +32,12 @@ class Convivencia:
         return delivered + self.dispatch_departures()
 
     def incorporate(self, key: UUID, payload: dict):
-        result = self._incorporate(key, payload)
+        try:
+            result = self._incorporate(key, payload)
+        except ServiceError as error:
+            if error.retry_delay:
+                self.repository.defer_incorporation(key, error.retry_delay)
+            raise
         if result[0] >= 400:
             # Un rechazo no queda visible como final mientras retenga el cupo remoto.
             self.dispatch(key)
@@ -45,6 +58,9 @@ class Convivencia:
                 raise ServiceError("IDEMPOTENCY_CONFLICT", "La clave ya fue usada con otro payload.")
             if operation["estado"] != "Pendiente":
                 return operation["http_status"], operation["respuesta"], True
+            if c.execute("SELECT %s::timestamptz > clock_timestamp() AS deferred",
+                         (operation["ultimo_intento"],)).fetchone()["deferred"]:
+                raise unavailable()
             if operation["etapa"] == "ValidarIdentidad":
                 enabled = self.identity.enabled(payload["id_usuario"])
                 if type(enabled) is not bool:
@@ -133,7 +149,7 @@ class Convivencia:
         delivered = 0
         with self.repository.transaction() as c:
             condition = " AND id_operacion=%s" if key is not None else ""
-            events = c.execute("SELECT * FROM convivencia_mensajeria.outbox WHERE NOT enviado" + condition + " ORDER BY ultimo_intento NULLS FIRST,id_outbox LIMIT 20 FOR UPDATE SKIP LOCKED", (key,) if key is not None else ()).fetchall()
+            events = c.execute("SELECT * FROM convivencia_mensajeria.outbox WHERE NOT enviado AND (ultimo_intento IS NULL OR ultimo_intento <= clock_timestamp())" + condition + " ORDER BY ultimo_intento NULLS FIRST,id_outbox LIMIT 20 FOR UPDATE SKIP LOCKED", (key,) if key is not None else ()).fetchall()
             for event in events:
                 c.execute("UPDATE convivencia_mensajeria.outbox SET ultimo_intento=clock_timestamp() WHERE id_outbox=%s", (event["id_outbox"],))
                 try:
@@ -142,6 +158,12 @@ class Convivencia:
                         reservation = self._legacy_confirmation(c, event)
                     method = self.publications.confirm if event["accion"] == "Confirmar" else self.publications.release
                     method(event["id_operacion"], reservation)
+                except ServiceError as error:
+                    if error.retry_delay:
+                        c.execute("""UPDATE convivencia_mensajeria.outbox
+                                     SET ultimo_intento=clock_timestamp() + %s * interval '1 second'
+                                     WHERE id_outbox=%s""", (error.retry_delay, event["id_outbox"]))
+                    continue
                 except Exception:
                     continue  # La reserva firme persiste hasta confirmar o liberar con la misma clave.
                 c.execute("UPDATE convivencia_mensajeria.outbox SET enviado=true WHERE id_outbox=%s", (event["id_outbox"],))
@@ -152,6 +174,9 @@ class Convivencia:
         for operation in self.repository.pending():
             try:
                 self._incorporate(operation["id_operacion"], operation["payload"])
+            except ServiceError as error:
+                if error.retry_delay:
+                    self.repository.defer_incorporation(operation["id_operacion"], error.retry_delay)
             except Exception:
                 continue
         return self.dispatch() + self.dispatch_expulsions()
@@ -200,14 +225,23 @@ class Convivencia:
         from backend.service_runtime.notifications import send_notification
         delivered = 0
         with self.repository.transaction() as c:
-            events = c.execute("SELECT * FROM convivencia_mensajeria.retiro_outbox WHERE NOT enviado ORDER BY ultimo_intento NULLS FIRST,id_retiro,accion LIMIT 20 FOR UPDATE SKIP LOCKED").fetchall()
+            events = c.execute("SELECT * FROM convivencia_mensajeria.retiro_outbox WHERE NOT enviado AND (ultimo_intento IS NULL OR ultimo_intento <= clock_timestamp()) ORDER BY ultimo_intento NULLS FIRST,id_retiro,accion LIMIT 20 FOR UPDATE SKIP LOCKED").fetchall()
             for event in events:
                 c.execute("UPDATE convivencia_mensajeria.retiro_outbox SET ultimo_intento=clock_timestamp() WHERE id_retiro=%s AND accion=%s", (event["id_retiro"],event["accion"]))
                 try:
                     if event["accion"] == "Ocupacion":
-                        self.publications.occupancy(event["payload"])
+                        self.publications.occupancy(event["payload"], event["id_retiro"])
                     else:
                         send_notification(event["payload"])
+                except (DeliveryFailure, ServiceError) as error:
+                    delay = error.delay if isinstance(error, DeliveryFailure) else error.retry_delay
+                    if delay is None:
+                        continue
+                    c.execute("""UPDATE convivencia_mensajeria.retiro_outbox
+                                 SET ultimo_intento=clock_timestamp() + %s * interval '1 second'
+                                 WHERE id_retiro=%s AND accion=%s""",
+                              (delay, event["id_retiro"], event["accion"]))
+                    continue
                 except Exception:
                     continue
                 c.execute("UPDATE convivencia_mensajeria.retiro_outbox SET enviado=true WHERE id_retiro=%s AND accion=%s", (event["id_retiro"],event["accion"]))

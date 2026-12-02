@@ -13,7 +13,7 @@ pytestmark = pytest.mark.usefixtures("empty_database")
 @pytest.fixture
 def tasks_http(service, ports):
     ports[1].owner = lambda _: 1
-    ports[1].occupancy = lambda _: None
+    ports[1].occupancy = lambda payload, key: None
     for user in (2, 3):
         service.incorporate(uuid4(), {"id_usuario": user, "id_publicacion": 7,
                                      "id_postulacion": user + 10, "version_capacidad": 1})

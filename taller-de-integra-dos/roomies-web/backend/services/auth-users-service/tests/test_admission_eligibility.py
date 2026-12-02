@@ -13,7 +13,13 @@ from backend.service_runtime.contracts import DependencyUnavailable
 from backend.service_runtime.http import configure
 
 SUBJECT = UUID("29acfc24-34de-4814-b1e6-566f1f6162b3")
+from backend.service_runtime.reporting_security import service_token
+
 TOKEN = "synthetic-internal-admission-key-000000000"
+
+def service_headers():
+    token = service_token("convivencia-mensajeria", "auth-users", "CONVIVENCIA_AUTH_JWT_KEY")
+    return {"Authorization": f"Bearer {token}"}
 ADMIN_KEY = "sb_secret_synthetic-admin-admission-key-000"
 IDENTITY = {"id": str(SUBJECT), "email": "qa@example.test", "email_confirmed_at": "2026-11-01T00:00:00Z", "is_anonymous": False}
 
@@ -86,7 +92,7 @@ def test_network_and_missing_config_fail_closed(provider, monkeypatch):
 
 @pytest.fixture
 def web(monkeypatch):
-    monkeypatch.setenv("ROOMIES_INTERNAL_TOKEN",TOKEN)
+    monkeypatch.setenv("CONVIVENCIA_AUTH_JWT_KEY",TOKEN)
     repository,provider = Mock(),Mock()
     repository.get_by_id.return_value = SimpleNamespace(supabase_user_id=SUBJECT)
     provider.enabled.return_value = True
@@ -100,9 +106,9 @@ def web(monkeypatch):
 
 def test_endpoint_checks_service_before_identity_and_returns_only_contract(web):
     client,repository,provider=web
-    assert client.get("/internal/v1/usuarios/2/habilitacion").status_code == 403
+    assert client.get("/internal/v1/usuarios/2/habilitacion").status_code == 401
     repository.get_by_id.assert_not_called()
-    response=client.get("/internal/v1/usuarios/2/habilitacion",headers={"X-Roomies-Service":TOKEN})
+    response=client.get("/internal/v1/usuarios/2/habilitacion",headers=service_headers())
     assert response.json()=={"id_usuario":2,"habilitado":True}
     assert response.headers["cache-control"]=="no-store"
     provider.enabled.assert_called_once_with(SUBJECT)
@@ -112,11 +118,11 @@ def test_endpoint_missing_or_unlinked_user_does_not_call_provider(web):
     client,repository,provider=web
     for user in [None,SimpleNamespace(supabase_user_id=None)]:
         repository.get_by_id.return_value=user
-        assert client.get("/internal/v1/usuarios/2/habilitacion",headers={"X-Roomies-Service":TOKEN}).json()=={"id_usuario":2,"habilitado":False}
+        assert client.get("/internal/v1/usuarios/2/habilitacion",headers=service_headers()).json()=={"id_usuario":2,"habilitado":False}
     provider.enabled.assert_not_called()
 
 
 def test_endpoint_provider_failure_is_503_not_disabled(web):
     client,_,provider=web
     provider.enabled.side_effect=DependencyUnavailable()
-    assert client.get("/internal/v1/usuarios/2/habilitacion",headers={"X-Roomies-Service":TOKEN}).status_code==503
+    assert client.get("/internal/v1/usuarios/2/habilitacion",headers=service_headers()).status_code==503

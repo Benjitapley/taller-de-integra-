@@ -157,6 +157,27 @@ class PostgresPublications:
         for application in cancelled:
             self.event(application)
 
+    def record_occupancy_event(self, publication, version, key, payload):
+        inserted = self.query(
+            """INSERT INTO listado_applications.ocupacion_evento
+               (id_operacion,id_publicacion,version_ocupacion,contenido)
+               VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING id_operacion""",
+            (key, publication, version, Jsonb(payload)),
+        )
+        if inserted:
+            return True
+        existing = self.query(
+            """SELECT id_operacion,id_publicacion,version_ocupacion,contenido
+               FROM listado_applications.ocupacion_evento
+               WHERE id_operacion=%s OR (id_publicacion=%s AND version_ocupacion=%s)
+               ORDER BY (id_operacion=%s) DESC LIMIT 1""",
+            (key, publication, version, key),
+        )
+        if (existing and existing["id_operacion"] == key and existing["id_publicacion"] == publication
+                and existing["version_ocupacion"] == version and existing["contenido"] == payload):
+            return False
+        raise RuleViolation("La clave o versión de ocupación corresponde a otros datos.", 409)
+
     def update_occupancy(self,id,count,version):
         return self.query("UPDATE listado_applications.publicacion SET ocupacion_confirmada=%s,version_ocupacion=%s,estado=CASE WHEN estado='Cerrada' THEN estado WHEN %s>0 THEN 'Activa' ELSE 'Disponible' END WHERE id_publicacion=%s RETURNING id_publicacion",(count,version,count,id))
 
@@ -205,7 +226,15 @@ class PostgresPublications:
         self.query("INSERT INTO listado_applications.outbox (event_key,id_usuario,referencia_id,estado) VALUES (%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING event_key",(key,application["id_usuario"],application["id_postulacion"],application["estado"]))
 
     def pending_events(self):
-        return self.query("SELECT event_key,id_usuario,referencia_id,estado FROM listado_applications.outbox WHERE NOT enviado LIMIT 50",many=True)
+        return self.query("SELECT event_key,id_usuario,referencia_id,estado FROM listado_applications.outbox WHERE NOT enviado AND proximo_intento <= clock_timestamp() ORDER BY proximo_intento,event_key LIMIT 50",many=True)
+
+    def defer_notification(self, key, delay):
+        self.query(
+            """UPDATE listado_applications.outbox
+               SET proximo_intento=clock_timestamp() + %s * interval '1 second'
+               WHERE event_key=%s AND NOT enviado RETURNING event_key""",
+            (delay, key),
+        )
 
     def delivered(self,key):
         self.query("UPDATE listado_applications.outbox SET enviado=TRUE WHERE event_key=%s RETURNING event_key",(key,))

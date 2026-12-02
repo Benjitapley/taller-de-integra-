@@ -37,7 +37,7 @@ def test_reserva_envia_clave_y_payload_congelados(transport):
     sent = requests[0]
     assert sent.url.path == "/internal/publicaciones/7/reservas"
     assert sent.headers["Idempotency-Key"] == str(KEY)
-    assert len(sent.headers["X-Roomies-Service"]) >= 32
+    assert sent.headers["Authorization"].startswith("Bearer ")
     assert json.loads(sent.content) == {**PAYLOAD, "id_operacion": str(KEY)}
 
 
@@ -127,10 +127,11 @@ def test_propietario_y_ocupacion_usan_api_interna(transport):
     transport(handler)
     port=HttpPublications()
     assert port.owner(7) == 1
-    port.occupancy({"id_publicacion":7,"ocupacion":0,"version_ocupacion":3,"finalizado":True})
+    port.occupancy({"id_publicacion":7,"ocupacion":0,"version_ocupacion":3,"finalizado":True}, KEY)
     import json
     assert calls[0].url.path == "/internal/publicaciones/7/propietario"
     assert calls[1].method == "PUT"
+    assert calls[1].headers["Idempotency-Key"] == str(KEY)
     assert json.loads(calls[1].content) == {"ocupacion":0,"version_ocupacion":3,"finalizado":True}
 
 
@@ -144,10 +145,22 @@ def test_acceso_del_dueno_no_depende_del_dto_publico(transport, actor, expected)
         if request.url.path == "/api/publicaciones/7":
             return httpx.Response(200, json={"id_publicacion": 7})
         assert request.url.path == "/internal/publicaciones/7/propietario"
-        assert "X-Roomies-Service" in request.headers
-        assert "Authorization" not in request.headers
+        assert request.headers["Authorization"].startswith("Bearer ")
+        assert "X-Roomies-Service" not in request.headers
         return httpx.Response(200, json={"id_propietario": 1})
 
     transport(handler)
     assert HttpPublications().owned_by(7, actor, "user-token") is expected
     assert len(calls) == 1
+
+
+@pytest.mark.parametrize("response", [
+    httpx.Response(200, content=b"invalid JSON"),
+    httpx.Response(200, json=[]),
+    httpx.Response(200, json={"id_propietario": 2**63}),
+])
+def test_propietario_normaliza_respuesta_invalida(transport, response):
+    transport(lambda request: response)
+    with pytest.raises(ServiceError) as error:
+        HttpPublications().owner(7)
+    assert error.value.status == 503
