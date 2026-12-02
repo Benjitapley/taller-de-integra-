@@ -531,3 +531,20 @@ def test_no_fabricated_length_for_bodyless_status(status):
     assert result.status_code == status
     assert result.content == b""
     assert "content-length" not in result.headers
+
+
+@pytest.mark.parametrize("path", ["/conexiones/usuarios/7", "/conexiones/usuarios/otros"])
+def test_kubero_private_profiles_are_not_cached(kubero, path):
+    def handler(request):
+        assert request.headers["authorization"] == "Bearer synthetic"
+        return reply(200, content=b"{}", headers={"Cache-Control": "public, max-age=300"})
+
+    result = exercise(handler, path=path, settings=kubero,
+                      headers={"Authorization": "Bearer synthetic"})
+    assert result.status_code == 200
+    assert result.headers.get_list("cache-control") == ["no-store"]
+
+
+def test_kubero_does_not_expose_internal_profiles(kubero):
+    assert exercise(unexpected, path="/internal/v1/usuarios/perfiles",
+                    settings=kubero).status_code == 404
