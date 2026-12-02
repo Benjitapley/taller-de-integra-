@@ -23,6 +23,7 @@ class RouteGuard:
                    or path.startswith("/api/arriendos/") or path.startswith("/api/tareas/")
                    or path.startswith("/api/conversaciones/") or path == "/api/conversaciones"
                    or re.fullmatch(r"/conexiones/[1-9][0-9]*/mensajes", path) is not None
+                   or re.fullmatch(r"/conexiones/usuarios/(?:otros|[1-9][0-9]*)", path) is not None
                    or path.startswith("/api/postulaciones/")
                    or (path.startswith("/api/publicaciones/") and path.endswith("/detalle"))
                    or (path.startswith("/api/publicaciones") and scope["method"] != "GET"))

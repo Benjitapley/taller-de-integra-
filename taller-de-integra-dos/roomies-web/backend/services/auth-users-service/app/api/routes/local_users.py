@@ -4,7 +4,7 @@ import re
 from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, Query, Path
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Query, Path, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from starlette.datastructures import UploadFile
 from app.application.local_users import Users, require_confirmed_email
@@ -202,9 +202,7 @@ async def update_profile(request: Request, who=Depends(identity), service=Depend
     return {"success": True}
 
 
-@router.get("/local/v1/usuarios/publicos")
-@router.get("/api/v1/usuarios/publicos")
-def public_profiles(consulta: str | None=Query(None,max_length=250), comuna: str | None=Query(None,max_length=250), edad_min: int | None=Query(None,ge=18,le=120), edad_max: int | None=Query(None,ge=18,le=120), ids: str | None=None, incluir_foto: bool=False, presupuesto_max: int | None=Query(None,ge=0,le=2147483647), zona: str | None=Query(None,max_length=250), ocupacion: str | None=Query(None,max_length=100), excluir_id: int | None=Query(None,ge=1,le=2147483647), service=Depends(users)):
+def profile_filters(consulta: str | None=Query(None,max_length=250), comuna: str | None=Query(None,max_length=250), edad_min: int | None=Query(None,ge=18,le=120), edad_max: int | None=Query(None,ge=18,le=120), ids: str | None=None, presupuesto_max: int | None=Query(None,ge=0,le=2147483647), zona: str | None=Query(None,max_length=250), ocupacion: str | None=Query(None,max_length=100), excluir_id: int | None=Query(None,ge=1,le=2147483647)):
     filters={k:v for k,v in {"consulta":consulta,"comuna":comuna,"edad_min":edad_min,"edad_max":edad_max,"presupuesto_max":presupuesto_max,"zona":zona,"ocupacion":ocupacion,"excluir_id":excluir_id}.items() if v is not None}
     if ids is not None:
         try:
@@ -213,9 +211,29 @@ def public_profiles(consulta: str | None=Query(None,max_length=250), comuna: str
         except ValueError:
             raise HTTPException(422,"Identificadores inválidos.") from None
         filters["ids"]=parsed
-    users = service.repository.public_search(filters)
-    return [{**user.public(), "foto_perfil": user.foto_perfil} if incluir_foto and ids is not None else user.public()
-            for user in users]
+    return filters
+
+
+@router.get("/local/v1/usuarios/publicos")
+@router.get("/api/v1/usuarios/publicos")
+def public_profiles(incluir_foto: bool = False, filters: dict = Depends(profile_filters), service=Depends(users)):
+    if "consulta" in filters or "comuna" in filters:
+        raise HTTPException(422, "Estos filtros requieren una sesión confirmada.")
+    return [
+        {**user.public(), "foto_perfil": user.foto_perfil} if incluir_foto and "ids" in filters else user.public()
+        for user in service.repository.public_search(filters)
+    ]
+
+
+@router.get("/internal/v1/usuarios/perfiles")
+def authenticated_profiles(response: Response, filters: dict = Depends(profile_filters), who=Depends(identity), service=Depends(users)):
+    require_confirmed_email(who[1])
+    service.own(who[0])
+    response.headers["Cache-Control"] = "no-store"
+    return [
+        {**user.public(), "ciudad": user.ciudad, "sobre_mi": user.sobre_mi}
+        for user in service.repository.public_search(filters)
+    ]
 
 
 class Notification(BaseModel):
