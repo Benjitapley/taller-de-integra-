@@ -47,6 +47,10 @@ def exercise_departures(client, gateway, people, database, identity, callbacks, 
     rental = rentals[0]
     base = f"/api/arriendos/{rental}"
     expel = base + "/expulsiones"
+    initial_version = database.execute(
+        "SELECT version_ocupacion FROM convivencia_mensajeria.arriendo WHERE id_arriendo=%s",
+        (rental,),
+    ).fetchone()[0]
     data = {"id_usuario": first, "motivo": "Incumplimiento de reglas", "confirmo": True}
 
     assert request("GET", base + "/integrantes")["puede_retirar"] is True
@@ -80,6 +84,13 @@ def exercise_departures(client, gateway, people, database, identity, callbacks, 
     assert database.execute("SELECT count(*) FROM convivencia_mensajeria.retiro WHERE id_arriendo=%s", (rental,)).fetchone()[0] == 1
     audit = database.execute("SELECT id_actor,motivo,fecha FROM convivencia_mensajeria.retiro WHERE id_arriendo=%s", (rental,)).fetchone()
     assert audit[0] == owner and audit[1] == data["motivo"] and audit[2] is not None
+    assert database.execute("""
+        SELECT estado, terminada_en >= creada_en FROM convivencia_mensajeria.pertenencia
+        WHERE id_arriendo=%s AND id_usuario=%s
+    """, (rental, first)).fetchone() == ("Inactiva", True)
+    assert database.execute("""
+        SELECT estado, version_ocupacion FROM convivencia_mensajeria.arriendo WHERE id_arriendo=%s
+    """, (rental,)).fetchone() == ("Activo", initial_version + 1)
     assert request("GET", base, 2)["id_responsable"] is None
     request("GET", "/api/arriendos/mio", 1, (404,))
     for method, path, kwargs in (
@@ -123,6 +134,13 @@ def exercise_departures(client, gateway, people, database, identity, callbacks, 
         futures = [pool.submit(action) for action in (last, send, complete)]
         final, _, _ = [future.result() for future in futures]
     assert final["estado"] == "Finalizado" and final["integrantes_activos"] == 0
+    assert database.execute("""
+        SELECT estado, version_ocupacion FROM convivencia_mensajeria.arriendo WHERE id_arriendo=%s
+    """, (rental,)).fetchone() == ("Finalizado", initial_version + 2)
+    assert database.execute("""
+        SELECT count(*) FROM convivencia_mensajeria.pertenencia
+        WHERE id_arriendo=%s AND estado='Inactiva' AND terminada_en >= creada_en
+    """, (rental,)).fetchone() == (2,)
     eventually(lambda: request("GET", f"/api/publicaciones/{pub}")["estado"] == "Cerrada")
     eventually(lambda: database.execute("SELECT count(*) FROM convivencia_mensajeria.retiro_outbox WHERE NOT enviado").fetchone()[0] == 0)
     request("GET", messages, 2, (403,))
