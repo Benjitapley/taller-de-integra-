@@ -72,7 +72,7 @@ test("E05 owner confirmation, double click, hidden action and active revocation"
   await page.getByLabel("Motivo del retiro").fill("Incumplimiento");
   assert.equal(await confirm.isDisabled(),true);
   await page.getByRole("checkbox").check();
-  const evidence=join(project,"../docs/evidence/E05"); await mkdir(evidence,{recursive:true});
+  const evidence=process.env.E05_EVIDENCE_DIR ?? join(isolated,"evidence"); await mkdir(evidence,{recursive:true});
   await page.screenshot({path:join(evidence,"01-confirmacion-retiro.png"),fullPage:true});
   await confirm.click({clickCount:2});
   await page.getByRole("status").filter({hasText:"Cupos disponibles: 1"}).waitFor();

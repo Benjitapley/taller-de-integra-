@@ -1,7 +1,7 @@
 """Casos de uso del dominio Listado/Applications."""
 from typing import Protocol
 from backend.service_runtime.contracts import RuleViolation, DependencyUnavailable
-from app.domain.publications import validate_publication, available, transition
+from app.domain.publications import validate_origin_edit, validate_publication, available, transition
 from app.domain import pagination
 from app.application.images import save_publication
 from app.application.admissions import Admissions
@@ -20,7 +20,7 @@ class Repository(Protocol):
     def image(self, id, reference, order): ...
     def order_image(self, id, image_id, order): ...
     def remove_image(self, id, image_id): ...
-    def postulate(self, id, user_id): ...
+    def postulate(self, id, user_id, motive=""): ...
     def application(self, id, lock=False): ...
     def applications(self, owner=None, publication=None): ...
     def change(self, id, state, reason): ...
@@ -60,6 +60,9 @@ class Publications:
 
     def save(self,actor_id,data,image=None,id=None,retained=None,key=None):
         previous = self.get(id, actor_id) if id is not None else None
+        if previous is not None:
+            validate_origin_edit(previous, data)
+            data = {"tipo": previous["tipo"], "categoria": previous["categoria"], **data}
         has_rules = "reglas" in data or "reglas_arrendador" in data
         if "ubicacion" not in data:
             try:
@@ -98,22 +101,26 @@ class Publications:
             if self.repository.has_applications(id):
                 raise RuleViolation("No se puede eliminar una publicación que ya recibió postulaciones. Puedes cerrarla.",409)
             confirmed=row.get("ocupacion_confirmada")
-            if confirmed is not None and confirmed != 0:
+            if confirmed != 0:
                 raise RuleViolation("No se puede eliminar una publicación con integrantes activos. Puedes cerrarla.",409)
             if row["estado"]=="Activa" and self.occupancy.active_members(id)>0:
                 raise RuleViolation("No se puede eliminar una publicación con integrantes activos. Puedes cerrarla.",409)
             self.repository.delete_publication(id)
 
-    def occupancy_update(self,id,count,version,finalizado=False):
+    def occupancy_update(self,id,count,version,finalizado=False,*,key=None,rental=None):
         with self.repository.transaction():
             row=self.repository.publication(id,lock=True)
             if row is None:
                 raise RuleViolation("Publicación no encontrada.",404)
             if finalizado and count != 0:
                 raise RuleViolation("Finalizar requiere ocupación cero.",422)
-            self.occupancy_update_locked(row,count,version)
-            if finalizado and version >= row["version_ocupacion"]:
-                self.repository.close(id)
+            apply = key is None or self.repository.record_occupancy_event(
+                id, version, key, {"ocupacion": count, "finalizado": finalizado, "id_arriendo": rental},
+            )
+            if apply:
+                self.occupancy_update_locked(row,count,version)
+                if finalizado and version >= row["version_ocupacion"] and row.get("estado") != "Cerrada":
+                    self.repository.close(id)
         return self.get(id)
 
     def occupancy_update_locked(self,row,count,version):
@@ -127,7 +134,7 @@ class Publications:
             return
         self.repository.update_occupancy(row["id_publicacion"],count,version)
 
-    def postulate(self,actor_id,id):
+    def postulate(self,actor_id,id,motive=""):
         with self.repository.transaction():
             row=self.repository.publication(id,lock=True)
             if row is None:
@@ -138,7 +145,7 @@ class Publications:
                 raise RuleViolation("La publicación requiere revisar su propietario antes de recibir postulaciones.",409)
             if row["estado"]=="Cerrada" or available(row,self.occupancy)<1:
                 raise RuleViolation("No hay cupos para postular.",409)
-            return self.repository.postulate(id,actor_id)
+            return self.repository.postulate(id,actor_id,motive)
 
     def applicants(self,actor_id,id):
         self.get(id,actor_id)

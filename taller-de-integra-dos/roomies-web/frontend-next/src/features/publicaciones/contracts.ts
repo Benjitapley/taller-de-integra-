@@ -23,7 +23,7 @@ export function publicationPage(value: unknown): PublicationPage {
   return {
     siguiente_cursor: value.siguiente_cursor,
     items: value.items.map((item: Record<string, unknown>) => {
-      if (!item || !Number.isSafeInteger(item.id_publicacion) || Number(item.id_publicacion) < 1 || !Number.isSafeInteger(item.precio) || Number(item.precio) < 0 || Number(item.precio) > 999999999999) throw new Error("Publicación inválida.");
+      if (!item || !Number.isSafeInteger(item.id_publicacion) || Number(item.id_publicacion) < 1 || !Number.isSafeInteger(item.precio) || Number(item.precio) < 0 || Number(item.precio) > 10000000) throw new Error("Publicación inválida.");
       const place = (value: unknown): PublicationPlace | null => {
         if (!value || typeof value !== "object" || !("id" in value) || !Number.isSafeInteger(value.id) ||
             !("nombre" in value) || typeof value.nombre !== "string") return null;

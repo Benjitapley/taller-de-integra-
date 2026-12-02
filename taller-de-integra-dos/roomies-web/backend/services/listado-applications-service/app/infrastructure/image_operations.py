@@ -1,6 +1,7 @@
 """Journal y limpieza de Storage, propiedad exclusiva de Listado."""
 from contextlib import contextmanager
 from psycopg.types.json import Jsonb
+from app.infrastructure.storage import OBJECT_PATH
 
 
 class ImageOperations:
@@ -43,9 +44,11 @@ class ImageOperations:
         old = self.images(publication)
         discarded = [row for row in old if row["id_imagen"] not in retained]
         for row in discarded:
-            if row.get("bucket") == "publicaciones" and row.get("object_path"):
+            path = row.get("object_path")
+            if (row.get("bucket") == "publicaciones" and row.get("id_usuario") == owner
+                    and isinstance(path, str) and path.startswith(f"{owner}/") and OBJECT_PATH.fullmatch(path)):
                 self.repository.query("""INSERT INTO listado_applications.publication_image_cleanup(object_path)
-                    VALUES(%s) ON CONFLICT DO NOTHING RETURNING object_path""", (row["object_path"],))
+                    VALUES(%s) ON CONFLICT DO NOTHING RETURNING object_path""", (path,))
             self.repository.query("DELETE FROM listado_applications.imagen_publicacion WHERE id_imagen=%s RETURNING id_imagen", (row["id_imagen"],))
         for order, image_id in enumerate(retained):
             self.repository.query("UPDATE listado_applications.imagen_publicacion SET orden=%s WHERE id_imagen=%s RETURNING id_imagen", (order, image_id))

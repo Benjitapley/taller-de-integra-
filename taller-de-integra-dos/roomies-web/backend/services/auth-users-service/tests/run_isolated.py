@@ -53,9 +53,12 @@ import pytest
 
 result = pytest.main([str(root / "tests"), "--rootdir", str(root), "--confcutdir", str(root),
                       "--import-mode=importlib", "-q", "-p", "no:cacheprovider", *sys.argv[1:]])
-forbidden = [name for name in sys.modules if (name.startswith("backend.")
-             and name != "backend.service_runtime" and not name.startswith("backend.service_runtime."))
-             or name.split(".")[0] in {"sqlalchemy", "supabase"}]
+forbidden = [
+    name for name in sys.modules
+    if (name.startswith("backend.") and name != "backend.service_runtime"
+        and not name.startswith("backend.service_runtime."))
+    or name.split(".")[0] in {"sqlalchemy", "supabase"}
+]
 if blocked_calls or forbidden:
     print("FALLO: intento de red real o importación prohibida:", len(blocked_calls), forbidden)
     result = 1

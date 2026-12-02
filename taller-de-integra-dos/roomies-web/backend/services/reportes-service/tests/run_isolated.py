@@ -27,7 +27,6 @@ def main():
     os.environ["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
     os.environ["ROOMIES_LOCAL_MODE"] = "1"
     os.environ["ROOMIES_RUNTIME_MODE"] = "disposable"
-    os.environ["ROOMIES_INTERNAL_TOKEN"] = "isolated-test-service-key-000000000000"
     sys.path[:0] = [str(service), str(service.parents[2])]
     sys.dont_write_bytecode = True
     with socket.socket() as listener:

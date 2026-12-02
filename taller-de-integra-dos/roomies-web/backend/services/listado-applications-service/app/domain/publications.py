@@ -25,6 +25,11 @@ def available(publication, occupancy: OccupancyPort):
     return publication["cupos_totales"]-count
 
 
+def validate_origin_edit(previous, changes):
+    if any(field in changes and changes[field] != previous[field] for field in ("tipo", "categoria")):
+        raise RuleViolation("El origen original de la publicación no puede modificarse.", 409)
+
+
 def validate_publication(data):
     limits={"titulo":200,"ubicacion":250,"descripcion":5000}
     normalized=dict(data)

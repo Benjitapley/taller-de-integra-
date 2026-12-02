@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 from unittest.mock import Mock
-from uuid import UUID
+from uuid import UUID, uuid4
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
@@ -197,12 +197,20 @@ def test_edicion_preserva_fecha_y_cierre_fotos(repository):
 
 
 def test_sync_ocupacion_requiere_servicio_interno(repository):
-    import os
+    from uuid import uuid4
+    from backend.service_runtime.reporting_security import service_token
+
     id=add(repository)
     web,_=client(repository)
     route=f"/internal/publicaciones/{id}/ocupacion"
-    assert web.put(route,json={"ocupacion":1,"version_ocupacion":1}).status_code==403
-    assert web.put(route,json={"ocupacion":1,"version_ocupacion":1},headers={"X-Roomies-Service":os.environ["ROOMIES_INTERNAL_TOKEN"]}).status_code==200
+    headers = {"Idempotency-Key": str(uuid4())}
+    payload = {"ocupacion": 1, "version_ocupacion": 1}
+    assert web.put(route,json=payload,headers=headers).status_code==401
+    token = service_token("convivencia-mensajeria", "listado-applications", "CONVIVENCIA_LISTADO_JWT_KEY")
+    headers["Authorization"] = f"Bearer {token}"
+    assert web.put(route,json=payload,headers=headers).status_code==200
+    assert web.put(route,json=payload,headers=headers).status_code==200
+    assert web.put(route,json={**payload, "ocupacion": 0},headers=headers).status_code==409
     assert repository.publication(id)["ocupacion_confirmada"]==1
 
 
@@ -310,3 +318,136 @@ def test_e01_crear_editar_cerrar_y_cancelar_postulaciones(repository):
         row = repository.application(application_id)
         assert (row["estado"], row["motivo"]) == ("Cancelada", "Cierre de publicación")
         assert sum(event["event_key"] == f"postulacion:{application_id}:Cancelada" for event in repository.pending_events()) == 1
+
+
+def test_proyeccion_ocupacion_deduplica_cierre_y_eventos_desordenados(repository):
+    from uuid import uuid4
+    from backend.service_runtime.reporting_security import service_token
+
+    identifier = add(repository)
+    web, _ = client(repository)
+    route = f"/internal/publicaciones/{identifier}/ocupacion"
+    token = service_token("convivencia-mensajeria", "listado-applications", "CONVIVENCIA_LISTADO_JWT_KEY")
+
+    def send(key, version, count, finished=False, endpoint=route, **extra):
+        return web.put(endpoint, json={"version_ocupacion": version, "ocupacion": count, "finalizado": finished, **extra},
+                       headers={"Authorization": f"Bearer {token}", "Idempotency-Key": key})
+
+    original = str(uuid4())
+    assert send(original, 3, 0).status_code == 200
+    assert send(original, 3, 0).status_code == 200
+    assert send(original, 3, 0, True).status_code == 409
+    assert send(str(uuid4()), 3, 1).status_code == 409
+    assert send(str(uuid4()), 2, 0, True).status_code == 200
+    assert repository.publication(identifier)["estado"] != "Cerrada"
+
+    closure = str(uuid4())
+    expulsion = f"/internal/convivencia/publicaciones/{identifier}/ocupacion"
+    for rental, expected in [(7, 200), (7, 200), (8, 409)]:
+        response = web.put(expulsion, json={"version_ocupacion": 4, "ocupacion": 0, "id_arriendo": rental},
+                           headers={"Authorization": f"Bearer {token}", "Idempotency-Key": closure})
+        assert response.status_code == expected
+    assert repository.publication(identifier)["estado"] == "Cerrada"
+
+
+@pytest.mark.parametrize(("body", "expected"), [
+    (None, ""),
+    ({}, ""),
+    ({"motivo_postulante": "  Busco un lugar en Temuco.  "}, "Busco un lugar en Temuco."),
+])
+def test_postulation_motive_accepts_legacy_and_optional_text(body, expected):
+    repository = Mock()
+    web, publications = client(repository)
+    publications.postulate = Mock(return_value={"id_postulacion": 1})
+    options = {} if body is None else {"json": body}
+    response = web.post("/api/publicaciones/42/postulaciones", **options)
+    assert response.status_code == 201
+    publications.postulate.assert_called_once_with(1, 42, expected)
+
+
+@pytest.mark.parametrize("motive", [" ", "x" * 1001, "a\x00b", 17, None])
+def test_postulation_motive_rejects_invalid_explicit_values(motive):
+    web, publications = client(Mock())
+    publications.postulate = Mock()
+    assert web.post("/api/publicaciones/42/postulaciones",
+                    json={"motivo_postulante": motive}).status_code == 422
+    publications.postulate.assert_not_called()
+
+def test_compartida_aparece_en_catalogo_y_no_admite_postulacion(repository):
+    identifier = add(repository, owner=22, tipo="Compartida", categoria="busco")
+    web, _ = client(repository)
+    items = web.get("/api/publicaciones?categoria=busco").json()["items"]
+    assert any(item["id_publicacion"] == identifier and item["tipo"] == "Compartida" for item in items)
+    assert web.post(f"/api/publicaciones/{identifier}/postulaciones").status_code == 403
+
+@pytest.mark.parametrize(("kind", "category", "other_kind", "other_category"), [
+    ("Arrendador", "ofrezco", "Compartida", "busco"),
+    ("Compartida", "busco", "Arrendador", "ofrezco"),
+])
+@pytest.mark.parametrize("phase", ["disponible", "pendiente", "activo"])
+def test_origin_conflict_does_not_create_an_image_operation(
+    repository, admin_connection, kind, category, other_kind, other_category, phase
+):
+    identifier = add(repository, tipo=kind, categoria=category)
+    web, _ = client(repository)
+    if phase == "pendiente":
+        application = repository.postulate(identifier, 22)["id_postulacion"]
+        admin_connection.execute("""
+            INSERT INTO listado_applications.admision_operacion
+            (id_operacion,id_actor,id_postulacion,id_publicacion,id_usuario,version_capacidad,solicitud)
+            VALUES (%s,1,%s,%s,22,1,'{}')
+        """, (uuid4(), application, identifier))
+    elif phase == "activo":
+        application = repository.postulate(identifier, 22)["id_postulacion"]
+        admin_connection.execute("""
+            UPDATE listado_applications.postulacion
+            SET estado='Aceptada', id_arriendo=42 WHERE id_postulacion=%s
+        """, (application,))
+        repository.update_occupancy(identifier, 1, 1)
+    before = repository.publication(identifier)
+    fields = {**DATA, "tipo": other_kind, "categoria": other_category}
+    response = web.put(f"/api/publicaciones/{identifier}", files={
+        k: (None, v) for k, v in fields.items()
+    })
+    assert response.status_code == 409
+    stored = repository.publication(identifier)
+    assert stored == before
+    with pytest.raises(RuleViolation) as conflict:
+        repository.update(identifier, {"tipo": other_kind, "categoria": other_category})
+    assert conflict.value.status == 409
+    assert repository.publication(identifier) == before
+    assert admin_connection.execute(
+        "SELECT count(*) AS total FROM listado_applications.publication_image_operation"
+    ).fetchone()["total"] == 0
+
+
+
+@pytest.mark.parametrize(("kind", "category"), [("Arrendador", "ofrezco"), ("Compartida", "busco")])
+@pytest.mark.parametrize("include_origin", [False, True])
+def test_origin_preserved_on_create_and_edit(repository, kind, category, include_origin):
+    web, publications = client(repository)
+    fields = {**DATA, "tipo": kind, "categoria": category}
+    created = web.post("/api/publicaciones", files={k: (None, v) for k, v in fields.items()})
+    assert created.status_code == 201
+    identifier = created.json()["id_publicacion"]
+    if not include_origin:
+        del fields["tipo"], fields["categoria"]
+    fields["titulo"] = "Aviso editado en Temuco"
+    edited = web.put(f"/api/publicaciones/{identifier}", files={k: (None, v) for k, v in fields.items()})
+    assert edited.status_code == 200
+    assert edited.json()["tipo"] == kind and edited.json()["categoria"] == category
+    assert repository.publication(identifier)["titulo"] == fields["titulo"]
+    with pytest.raises(RuleViolation) as forbidden:
+        publications.save(99, fields, id=identifier)
+    assert forbidden.value.status == 404
+    publications.save(1, {**fields, "titulo": "Edicion directa"}, id=identifier)
+    assert repository.publication(identifier)["tipo"] == kind
+
+def test_edit_origin_openapi_contract():
+    web, _ = client(Mock())
+    paths = web.get("/openapi.json").json()["paths"]
+    create = paths["/api/publicaciones"]["post"]
+    edit = paths["/api/publicaciones/{id}"]["put"]
+    assert "tipo" in create["requestBody"]["content"]["multipart/form-data"]["schema"]["required"]
+    assert "tipo" not in edit["requestBody"]["content"]["multipart/form-data"]["schema"]["required"]
+    assert "409" in edit["responses"]

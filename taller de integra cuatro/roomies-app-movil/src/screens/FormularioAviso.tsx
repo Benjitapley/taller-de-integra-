@@ -41,7 +41,7 @@ export default function FormularioAviso() {
   }
   function validar() {
     if (!form.titulo.trim() || !form.descripcion.trim() || !form.ubicacion.trim()) return "Completa título, descripción y dirección.";
-    if (!/^\d{1,12}$/.test(form.precio) || Number(form.precio) > 999999999999) return "El precio debe ser un entero CLP entre 0 y 999999999999.";
+    if (!/^\d{1,12}$/.test(form.precio) || Number(form.precio) > 10000000) return "El precio debe ser un entero CLP entre 0 y 10000000.";
     if (!/^\d+$/.test(form.cupos) || !id(Number(form.cupos))) return "Indica un número de cupos mayor que cero.";
     if (!region || !comunas.resultado?.exito || !comunas.resultado.datos.some(x => x.id_comuna === Number(form.comuna))) return "Selecciona una comuna de La Araucanía.";
     return null;
@@ -49,8 +49,9 @@ export default function FormularioAviso() {
   async function guardar(): Promise<Resultado<PublicacionApi>> {
     const error = validar();
     if (error) return { exito: false, codigo: "peticion_invalida", error };
+    const tipo = edicion && existente.resultado?.exito && existente.resultado.datos.tipo === "Compartida" ? "Compartida" : "Arrendador";
     const body = { titulo: form.titulo.trim(), descripcion: form.descripcion.trim(), ubicacion: form.ubicacion.trim(), precio: form.precio, cupos_totales: form.cupos,
-      tipo: "Arrendador", categoria: "ofrezco", tipo_vivienda: form.vivienda, mascota: form.mascota ? "si" : "no", id_region: String(region), id_comuna: form.comuna,
+      tipo, categoria: tipo === "Compartida" ? "busco" : "ofrezco", tipo_vivienda: form.vivienda, mascota: form.mascota ? "si" : "no", id_region: String(region), id_comuna: form.comuna,
       reglas_arrendador: JSON.stringify(form.reglas.split("\n").map(x => x.trim()).filter(Boolean)), ...(edicion ? { imagenes_conservar: JSON.stringify(conservadas.map(x => x.id)) } : {}) };
     const fingerprint = JSON.stringify({ body, fotos: fotos.map(x => x.uri) });
     if (clave.current.cuerpo !== fingerprint) clave.current = { cuerpo: fingerprint, valor: nuevaClave() };

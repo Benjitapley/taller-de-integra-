@@ -50,6 +50,10 @@ Usar `ROOMIES_RUNTIME_MODE=supabase` para el código actual de los servicios. Co
 | Next publicado | `WEB_AUTH_ENABLED=true`, `WEB_AUTH_PROVIDER=supabase`, `WEB_PROFILE_CONTRACT=v1`, `WEB_AUTH_ORIGIN=https://taller-de-integra-frontend-next.vercel.app`, `WEB_AUTH_FASTAPI_ORIGIN` y `FASTAPI_ORIGIN` con el Gateway TEST; proyecto, origen y clave publishable de Supabase. Requiere actualizar entorno/redeploy de Vercel. |
 | Expo | `EXPO_PUBLIC_API_URL` con el mismo Gateway, `EXPO_PUBLIC_SUPABASE_URL` y `EXPO_PUBLIC_SUPABASE_KEY`. Configurado localmente en el archivo ignorado `.env.local`; recargar la app tras usarlo. |
 
+La tabla anterior conserva la configuración del ensayo histórico. Para preparar
+una revisión que incluya B05, usar el [procedimiento de SCRUM-103](../../../docs/SCRUM-103.md#kubero--procedimiento-para-una-futura-ejecución-autorizada),
+incluidas las claves por par, migraciones aditivas y ventana de reversión.
+
 Los upstreams de los servicios en modo Supabase validan destinos HTTPS públicos; los nombres internos específicos de Kubero no están en su lista local de hosts. Elegir URLs HTTPS de las apps reales o revisar explícitamente esa configuración. El Gateway sí permite upstreams internos HTTP. No mezclar una identidad Supabase con IDs de otra base.
 
 ## Aceptación

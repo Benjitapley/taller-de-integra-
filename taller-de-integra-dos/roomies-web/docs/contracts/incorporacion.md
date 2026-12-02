@@ -49,8 +49,9 @@ con id_usuario. Las únicas FK y consultas SQL pertenecen al esquema propio
 ### POST /internal/incorporaciones
 
 Solo por red interna; el gateway público no publica esta ruta.
-Cabeceras: `Content-Type: application/json`, `X-Roomies-Service` (secreto ASCII
-de al menos 32 caracteres), `Idempotency-Key` (UUID estable de la operación).
+Cabeceras: `Content-Type: application/json`, `Authorization: Bearer <JWT de servicio>`
+con `iss=listado-applications`, `aud=convivencia-mensajeria`, vigencia máxima de 60 s
+y `Idempotency-Key` (UUID estable de la operación).
 Listado persiste una clave por postulación antes de llamar y la conserva en
 todos los reintentos. No se genera otra UUID por timeout.
 
@@ -97,8 +98,8 @@ quedan congelados en `incorporacion.openapi.json`, exportado desde la aplicació
 
 | HTTP | code estable | Caso |
 | --- | --- | --- |
-| 401 | UNAUTHENTICATED | Falta sesión o JWT no válido en GET. |
-| 403 | FORBIDDEN | Credencial de servicio inválida o correo sin confirmar. |
+| 401 | UNAUTHENTICATED | Falta sesión en GET o Bearer de servicio en POST. |
+| 403 | FORBIDDEN | JWT de servicio inválido, expirado, con otro emisor o audiencia, o correo sin confirmar. |
 | 403 | USER_NOT_ENABLED | Destinatario no habilitado. |
 | 404 | RENTAL_NOT_FOUND | Arriendo inexistente o sin pertenencia activa. |
 | 409 | USER_ALREADY_ACTIVE | Ya pertenece a un arriendo. |
@@ -121,12 +122,12 @@ endpoint ausente, una respuesta inválida o un timeout cierran con 503; no se
 inventan habilitación, cupos ni pertenencias.
 
 **Identidad:** `GET /internal/v1/usuarios/{id}/habilitacion`, con
-`X-Roomies-Service`. Respuesta 200 estricta:
+JWT de `convivencia-mensajeria` para `auth-users`. Respuesta 200 estricta:
 `{"id_usuario":22,"habilitado":true}`. Debe comprobar habilitación de negocio
 y correo según el acta D. Un perfil público existente no basta.
 
 **Reserva de Listado:** `POST /internal/publicaciones/{id}/reservas`, con
-`X-Roomies-Service` e `Idempotency-Key`. Cuerpo: los cuatro campos de incorporación
+JWT de `convivencia-mensajeria` para `listado-applications` e `Idempotency-Key`. Cuerpo: los cuatro campos de incorporación
 más `id_operacion` UUID. Respuesta: esos cuatro campos, `id_reserva` UUID y
 `cupos_totales` entero positivo, coherentes con la solicitud.
 
@@ -138,7 +139,7 @@ una reducción/cierre incompatible con reservas vigentes se rechaza con 409.
 
 Confirmación: `PUT /internal/publicaciones/{id}/reservas/{id_reserva}/confirmacion`.
 Liberación: `DELETE /internal/publicaciones/{id}/reservas/{id_reserva}`.
-Ambas conservan la UUID y credencial internas; repetir una transición ya aplicada
+Ambas conservan la UUID y emiten un JWT vigente por intento. Repetir una transición ya aplicada
 devuelve 2xx. No se libera una reserva confirmada. La deduplicación distingue
 método/recurso o estados de reserva, para no confundir un POST con su confirmación.
 Las reservas son firmes: no expiran unilateralmente después de un timeout.

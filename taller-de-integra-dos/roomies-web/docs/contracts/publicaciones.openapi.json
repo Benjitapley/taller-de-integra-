@@ -1180,6 +1180,9 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "Conflicto de origen, estado o idempotencia."
           }
         },
         "requestBody": {
@@ -1192,7 +1195,6 @@
                   "titulo",
                   "descripcion",
                   "precio",
-                  "tipo",
                   "tipo_vivienda",
                   "cupos_totales",
                   "id_region",
@@ -1299,7 +1301,8 @@
               }
             }
           }
-        }
+        },
+        "description": "El origen (tipo y categoria) se conserva si se omite. Si se reenvia, debe coincidir con el origen actual."
       }
     },
     "/api/publicaciones/{id}/detalle": {
@@ -1455,7 +1458,7 @@
             }
           },
           {
-            "name": "x-roomies-service",
+            "name": "authorization",
             "in": "header",
             "required": false,
             "schema": {
@@ -1467,7 +1470,17 @@
                   "type": "null"
                 }
               ],
-              "title": "X-Roomies-Service"
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Idempotency-Key"
             }
           }
         ],
@@ -1582,6 +1595,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "motivo_postulante": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  }
                 }
               }
             }
@@ -1879,7 +1910,7 @@
           },
           "version_ocupacion": {
             "type": "integer",
-            "maximum": 9.223372036854776E+18,
+            "maximum": 9.223372036854776e+18,
             "minimum": 0.0,
             "title": "Version Ocupacion"
           }

@@ -1,4 +1,5 @@
-import os
+import jwt
+import time
 from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import UUID, uuid4
@@ -8,6 +9,7 @@ import pytest
 
 from app.main import create_app, confirmed_actor
 from app.models import ServiceError
+from backend.service_runtime.reporting_security import service_key, service_token
 
 KEY = "c9c989c1-7f6a-48c0-8bab-000000000001"
 PAYLOAD = {"id_usuario": 2, "id_publicacion": 7, "id_postulacion": 9, "version_capacidad": 1}
@@ -25,7 +27,8 @@ def http():
 
 
 def headers():
-    return {"X-Roomies-Service": os.environ["ROOMIES_INTERNAL_TOKEN"], "Idempotency-Key": KEY}
+    token = service_token("listado-applications", "convivencia-mensajeria", "LISTADO_CONVIVENCIA_JWT_KEY")
+    return {"Authorization": f"Bearer {token}", "Idempotency-Key": KEY}
 
 
 def test_post_contrato_y_replay(http):
@@ -73,17 +76,16 @@ def test_incorporacion_requiere_credencial_interna(http, token):
     client, service, _ = http
     values = {"Idempotency-Key": KEY}
     if token:
-        values["X-Roomies-Service"] = token
+        values["Authorization"] = "Bearer " + token
     result = client.post("/internal/incorporaciones", headers=values, json=PAYLOAD)
-    assert result.status_code == 403
-    assert result.json()["code"] == "FORBIDDEN"
+    assert result.status_code == (403 if token else 401)
     service.incorporate.assert_not_called()
 
 
 def test_configuracion_interna_ausente_falla_cerrado(http, monkeypatch):
     client, service, _ = http
     values = headers()
-    monkeypatch.delenv("ROOMIES_INTERNAL_TOKEN")
+    monkeypatch.delenv("LISTADO_CONVIVENCIA_JWT_KEY")
     result = client.post("/internal/incorporaciones", headers=values, json=PAYLOAD)
     assert result.status_code == 503
     service.incorporate.assert_not_called()
@@ -339,3 +341,27 @@ def test_nonresident_owner_can_read_but_admin_cannot(http):
     service.repository.members.return_value = []
     assert client.get("/api/arriendos/1/integrantes").json() == {"items": [], "siguiente_cursor": None, "puede_retirar": True}
     service.repository.members.assert_called_with(1, 2, True, 0, 20)
+
+
+@pytest.mark.parametrize("case", ["expired", "audience", "issuer", "signature", "user"])
+def test_incorporacion_rechaza_jwt_ajeno(http, case):
+    client, service, _ = http
+    now = int(time.time())
+    claims = {"iss": "listado-applications", "aud": "convivencia-mensajeria", "iat": now - 1, "exp": now + 30}
+    key = service_key("LISTADO_CONVIVENCIA_JWT_KEY")
+    if case == "expired":
+        claims.update(iat=now - 60, exp=now - 1)
+    elif case == "audience":
+        claims["aud"] = "auth-users"
+    elif case == "issuer":
+        claims["iss"] = "reportes"
+    elif case == "signature":
+        key = "incorrect-synthetic-signature-only"
+    else:
+        claims.update(iss="https://identity.example.test/auth/v1", aud="authenticated", sub=str(UUID(int=2)))
+    credential = jwt.encode(claims, key, algorithm="HS256")
+    response = client.post("/internal/incorporaciones", json=PAYLOAD, headers={
+        "Authorization": f"Bearer {credential}", "Idempotency-Key": KEY,
+    })
+    assert response.status_code == 403
+    service.incorporate.assert_not_called()

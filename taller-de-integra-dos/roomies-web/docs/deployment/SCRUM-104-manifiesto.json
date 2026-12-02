@@ -1,0 +1,396 @@
+{
+  "ticket": "SCRUM-104",
+  "estado": "preliminar",
+  "fecha": "2026-12-02",
+  "baseDevWeb": "1948d7bd11592301c484c4f064b18f9616f9194d",
+  "mainIntegrado": "90707ea88afdad82d983ea88675e352f207ac033",
+  "ancestroComun": "7f5b45290feffc72c3b8ef3d5a3b5dcac402bbb7",
+  "shaCandidato": null,
+  "contrato": "Sprint 3 v2, private-v1, motivo opcional compatible",
+  "gatewayTestDocumentado": "https://roomies-gateway-test.inf.uct.cl",
+  "migracionesPlaneadas": {
+    "listado": [
+      "005_ocupacion_evento.sql",
+      "004_publication_price_limit.sql",
+      "005_postulation_applicant_motive.sql",
+      "006_postulation_applicant_motive_acl.sql"
+    ],
+    "convivencia": [
+      "008_b05_reentrega.up.sql",
+      "private-v1/009_retiro_rls.up.sql"
+    ]
+  },
+  "reconstruccion": [
+    "auth-users",
+    "listado-applications",
+    "convivencia-mensajeria",
+    "reportes",
+    "match-conexion",
+    "api-gateway"
+  ],
+  "imagenesPublicadasEnEstaFase": [],
+  "next": {
+    "host": null,
+    "build": null
+  },
+  "expo": {
+    "build": null,
+    "dispositivo": null,
+    "aceptacionFisica": "pendiente"
+  },
+  "validacionKubero": "pendiente",
+  "resultadosLocales": {
+    "runtime": {
+      "aprobadas": 205
+    },
+    "gateway": {
+      "aprobadas": 218,
+      "advertencias": 4
+    },
+    "authUsers": {
+      "aprobadasSuiteGeneral": 171,
+      "omitidasEnSuiteGeneral": 2,
+      "optInPostgres17_6": "Ambas comprobaciones omitidas en la suite general quedaron aprobadas en una corrida focal de 8 pruebas."
+    },
+    "match": {
+      "aprobadas": 8
+    },
+    "provenienciaHistorica": {
+      "estado": "aprobado",
+      "alcance": "239 pruebas combinadas con Runtime y 82 subpruebas. Procedencia de Convivencia verificada en el blob de la revisión del manifiesto."
+    },
+    "postgres17_6": {
+      "listadoFocalizadas": 36,
+      "convivenciaFocalizadas": 43,
+      "privateV1": "030-034, upgrade y ACL comprobados con datos sintéticos",
+      "preflightPrecio": "PASS sin cambiar filas incompatibles"
+    },
+    "e05": {
+      "postgres": "18.1",
+      "estado": "aprobado entre procesos con identidad simulada",
+      "comando": "python tests/integration/run_c03.py --departures",
+      "alcance": "Dueño exclusivo, revocación, reasignación, último integrante, reentrega, recuperación y notificación deduplicada."
+    },
+    "next": {
+      "version": "16.4.6",
+      "typecheck": "aprobado",
+      "lint": "aprobado",
+      "buildAislado": "aprobado",
+      "build": "aprobado",
+      "aviso": "Next detectó varios lockfiles.",
+      "pruebas": 172
+    },
+    "expo": {
+      "sdk": "57",
+      "node": "24.15.0",
+      "typescript": "6.0.3",
+      "typecheck": "aprobado",
+      "lint": "aprobado",
+      "pruebas": 56,
+      "alcance": "Lockfile instalado. Incluye transporte HTTP real del cliente hacia una API de prueba en loopback, con identidad sintética."
+    },
+    "listado": {
+      "aprobadas": 104,
+      "postgres": "18.1",
+      "nota": "Incluye la comprobación complementaria de referencias de Storage de propiedad incierta."
+    },
+    "convivencia": {
+      "aprobadas": 137,
+      "postgres": "18.1"
+    },
+    "reportes": {
+      "aprobadas": 13,
+      "postgres": "18.1"
+    },
+    "e06Local": {
+      "estado": "aprobado",
+      "verificaciones": 11,
+      "navegador": 2,
+      "postgres": "18.1",
+      "nota": "Registró 103 casos de Listado y 55 de Expo. Las pruebas complementarias posteriores ampliaron esas suites a 104 y 56. Renovar la aceptación en dispositivo físico cuando exista un candidato desplegado.",
+      "evidencia": "docs/evidence/E06/SCRUM-104-local.json"
+    },
+    "c03": {
+      "estado": "aprobado",
+      "comando": "python tests/integration/run_c03.py",
+      "postgres": "18.1",
+      "alcance": "Concurrencia, recuperación tras reinicio, pérdida de respuesta, idempotencia y proyección de arriendo."
+    },
+    "web112": {
+      "estado": "aprobado",
+      "comando": "python tests/integration/run_c03.py --web-only --reports",
+      "postgres": "18.1",
+      "alcance": "Motivo, permisos, dos integrantes, chat y tareas tras reinicio de Convivencia, retiro y replay por Next/BFF."
+    },
+    "web114": {
+      "estado": "aprobado",
+      "comando": "python tests/integration/run_c03.py --web-only --reports",
+      "postgres": "18.1",
+      "alcance": "43 reportes, paginación, notas internas, permisos y decisión concurrente 200/409."
+    }
+  },
+  "rollback": "docs/deployment/SCRUM-104-candidato.md",
+  "estadoGit": "PR #90 integrado en dev-web. Corrección Fase 9 en worktree, pendiente de commit y PR.",
+  "migracionesHistoricas": "Cadena SCRUM-101 030-034 validada con SQL versionado, socket Unix y fixtures ficticios.",
+  "sha256MigracionesLF": {
+    "005_ocupacion_evento.sql": "3f39f1ff461f4f539606596b7de90d1ebeffce2741da8ab86f8693298b46b4b9",
+    "004_publication_price_limit.sql": "cc235fe7d9e1b408b9e2d428bbc711636c3205c419db212833dd1dc8579a84ee",
+    "005_postulation_applicant_motive.sql": "f09625372efe1def95361734b249745819b67aa0ae876a19a00e07e88c4ddfc8",
+    "006_postulation_applicant_motive_acl.sql": "882fc40d784ab2ab1f26f01053a07f8bd1f4fd200960396908cce9fb9ccc9d77",
+    "008_b05_reentrega.up.sql": "26bc14c0643a1e3708de7c6342d03f9d63129e1fb9486c06cb297ddbe5dd9657",
+    "private-v1/009_retiro_rls.up.sql": "d9ef22c84d11310a215f6e12a35bd3b008482f31e96ae43abe5c9a12649b9892",
+    "private-v1/009_retiro_rls.down.sql": "c370236303a86de3efb1e6c417800399a47c355194fd96b49cdf9c5a16c36910"
+  },
+  "archivosFase3": {
+    "editados": [
+      "taller de integra cuatro/roomies-app-movil/src/screens/FormularioAviso.tsx",
+      "taller de integra cuatro/roomies-app-movil/src/screens/Recorrido.tsx",
+      "taller de integra cuatro/roomies-app-movil/src/services/roomiesApi.ts",
+      "taller de integra cuatro/roomies-app-movil/tests/convivencia.test.mjs",
+      "taller de integra cuatro/roomies-app-movil/tests/httpClient.test.mjs",
+      "taller de integra cuatro/roomies-app-movil/tests/paginacion.test.mjs",
+      "taller de integra cuatro/roomies-app-movil/tests/tareasService.test.mjs",
+      "taller-de-integra-dos/roomies-web/backend/local_stack/run_e06.py",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/app/api/routes.py",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/app/application/service.py",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/app/infrastructure/image_operations.py",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/app/infrastructure/repository.py",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/app/main.py",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/tests/test_b05_migration_acl.py",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/tests/test_contract.py",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/tests/test_images_postgres.py",
+      "taller-de-integra-dos/roomies-web/docs/contracts/publicaciones.md",
+      "taller-de-integra-dos/roomies-web/docs/contracts/publicaciones.openapi.json",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/app/(app)/publicaciones/[id]/page.tsx",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/app/web-api/publicaciones/[id]/route.ts",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/features/auth/AuthForm.tsx",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/features/inicio/HomeContent.tsx",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/features/publicaciones/Applications.tsx",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/features/publicaciones/MyPublications.tsx",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/features/publicaciones/PostulateButton.tsx",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/features/publicaciones/PublicationEditor.tsx",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/features/publicaciones/PublicationForm.tsx",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/features/publicaciones/contracts.ts",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/features/publicaciones/validation.ts",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/lib/publicaciones/applications.ts",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/lib/publicaciones/server.ts",
+      "taller-de-integra-dos/roomies-web/frontend-next/tests/applications.test.mjs",
+      "taller-de-integra-dos/roomies-web/frontend-next/tests/expulsiones-browser.test.mjs",
+      "taller-de-integra-dos/roomies-web/frontend-next/tests/proxy.test.mjs",
+      "taller-de-integra-dos/roomies-web/frontend-next/tests/publications-browser.mjs",
+      "taller-de-integra-dos/roomies-web/frontend-next/tests/publications-browser.test.mjs",
+      "taller-de-integra-dos/roomies-web/frontend-next/tests/publications.test.mjs",
+      "taller-de-integra-dos/roomies-web/migration-proposals/SCRUM-101/test_static.py",
+      "taller-de-integra-dos/roomies-web/tests/integration/run_c03.py",
+      "taller-de-integra-dos/roomies-web/tests/integration/web112.py",
+      "taller-de-integra-dos/roomies-web/tests/integration/web114.py"
+    ],
+    "nuevos": [
+      "taller-de-integra-dos/roomies-web/backend/deploy/kubero/scrum-104-listado-preflight.sql",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/migrations/006_postulation_applicant_motive_acl.sql",
+      "taller-de-integra-dos/roomies-web/docs/deployment/SCRUM-104-candidato.md",
+      "taller-de-integra-dos/roomies-web/docs/deployment/SCRUM-104-manifiesto.json"
+    ]
+  },
+  "bloqueosPublicacion": [
+    "Host y build de Next publicados",
+    "Entrega y validación física de Expo por TI4",
+    "Pausa real de ingreso y emisores, inventario efectivo, respaldo restaurable y rollback",
+    "Confirmación contractual de UUID y replay públicos, responsable vacío y ubicación de auditoría en F03",
+    "Borrado físico bloqueado hasta decisión de producto y retención"
+  ],
+  "preparacionMerge": {
+    "editados": [
+      "taller de integra cuatro/roomies-app-movil/src/screens/FormularioAviso.tsx",
+      "taller de integra cuatro/roomies-app-movil/src/screens/Recorrido.tsx",
+      "taller de integra cuatro/roomies-app-movil/src/services/roomiesApi.ts",
+      "taller de integra cuatro/roomies-app-movil/tests/convivencia.test.mjs",
+      "taller de integra cuatro/roomies-app-movil/tests/httpClient.test.mjs",
+      "taller de integra cuatro/roomies-app-movil/tests/paginacion.test.mjs",
+      "taller de integra cuatro/roomies-app-movil/tests/tareasService.test.mjs",
+      "taller-de-integra-dos/roomies-web/backend/local_stack/run_e06.py",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/app/api/routes.py",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/app/api/schemas.py",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/app/application/service.py",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/app/domain/publications.py",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/app/infrastructure/image_operations.py",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/app/infrastructure/repository.py",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/app/main.py",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/tests/test_b05_migration_acl.py",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/tests/test_contract.py",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/tests/test_images_postgres.py",
+      "taller-de-integra-dos/roomies-web/docs/contracts/publicaciones.md",
+      "taller-de-integra-dos/roomies-web/docs/contracts/publicaciones.openapi.json",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/app/(app)/publicaciones/[id]/page.tsx",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/app/web-api/publicaciones/[id]/route.ts",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/features/auth/AuthForm.tsx",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/features/inicio/HomeContent.tsx",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/features/publicaciones/Applications.tsx",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/features/publicaciones/MyPublications.tsx",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/features/publicaciones/PostulateButton.tsx",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/features/publicaciones/PublicationEditor.tsx",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/features/publicaciones/PublicationForm.tsx",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/features/publicaciones/contracts.ts",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/features/publicaciones/validation.ts",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/lib/publicaciones/applications.ts",
+      "taller-de-integra-dos/roomies-web/frontend-next/src/lib/publicaciones/server.ts",
+      "taller-de-integra-dos/roomies-web/frontend-next/tests/applications.test.mjs",
+      "taller-de-integra-dos/roomies-web/frontend-next/tests/expulsiones-browser.test.mjs",
+      "taller-de-integra-dos/roomies-web/frontend-next/tests/proxy.test.mjs",
+      "taller-de-integra-dos/roomies-web/frontend-next/tests/publications-browser.mjs",
+      "taller-de-integra-dos/roomies-web/frontend-next/tests/publications-browser.test.mjs",
+      "taller-de-integra-dos/roomies-web/frontend-next/tests/publications.test.mjs",
+      "taller-de-integra-dos/roomies-web/migration-proposals/SCRUM-101/test_static.py",
+      "taller-de-integra-dos/roomies-web/tests/integration/run_c03.py",
+      "taller-de-integra-dos/roomies-web/tests/integration/web112.py",
+      "taller-de-integra-dos/roomies-web/tests/integration/web114.py"
+    ],
+    "nuevos": [
+      "taller-de-integra-dos/roomies-web/backend/deploy/kubero/scrum-104-listado-preflight.sql",
+      "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/migrations/006_postulation_applicant_motive_acl.sql",
+      "taller-de-integra-dos/roomies-web/docs/deployment/SCRUM-104-candidato.md",
+      "taller-de-integra-dos/roomies-web/docs/deployment/SCRUM-104-manifiesto.json",
+      "taller-de-integra-dos/roomies-web/docs/evidence/E06/SCRUM-104-local.json"
+    ]
+  },
+  "deltaRespectoDevWeb": {
+    "archivos": 79,
+    "modificados": 62,
+    "anadidos": 17,
+    "eliminados": 0
+  },
+  "archivosFase5": [
+    "taller de integra cuatro/roomies-app-movil/tests/httpClient.test.mjs",
+    "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/app/api/routes.py",
+    "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/app/api/schemas.py",
+    "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/app/application/service.py",
+    "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/app/domain/publications.py",
+    "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/app/infrastructure/repository.py",
+    "taller-de-integra-dos/roomies-web/backend/services/listado-applications-service/tests/test_contract.py",
+    "taller-de-integra-dos/roomies-web/docs/contracts/publicaciones.md",
+    "taller-de-integra-dos/roomies-web/docs/contracts/publicaciones.openapi.json",
+    "taller-de-integra-dos/roomies-web/docs/deployment/SCRUM-104-candidato.md",
+    "taller-de-integra-dos/roomies-web/docs/deployment/SCRUM-104-manifiesto.json",
+    "taller-de-integra-dos/roomies-web/docs/evidence/E06/SCRUM-104-local.json",
+    "taller-de-integra-dos/roomies-web/frontend-next/tests/publications.test.mjs"
+  ],
+  "regresionFase5": {
+    "reproduccion": "Dos PUT de cambio de origen devolvieron 409 y dejaron una fila en el journal. El origen y los cupos se conservaron.",
+    "listado": {
+      "postgres": "17.6",
+      "pruebas": 114,
+      "incluye": "suite SQL, ACL, origen, autorizacion e idempotencia con rol dedicado"
+    },
+    "contratoOpenApi": {
+      "pruebas": 1,
+      "resultado": "aprobado"
+    },
+    "next": {
+      "pruebasFocalizadas": 25,
+      "navegadorEdicion": 1,
+      "resultado": "aprobado"
+    },
+    "expo": {
+      "pruebasFocalizadas": 27,
+      "resultado": "aprobado"
+    },
+    "reutilizadas": {
+      "E05": "sin PUT de publicaciones en el recorrido",
+      "WEB114": "creacion y reportes, sin editar el origen",
+      "E06": "evidencia Fase 3. El cambio de edicion se cubre con Listado y pruebas focalizadas de los clientes"
+    },
+    "c03Web112": {
+      "resultado": "aprobado",
+      "comando": "python tests/integration/run_c03.py --web",
+      "postgres": "18.1",
+      "salida": 0,
+      "alcance": "Procesos locales separados. Identidad y Storage ficticios."
+    }
+  },
+  "decisionesProducto": [
+    "El motivo permanece opcional y admite el POST legado. Hacerlo obligatorio requiere decision de producto y coordinacion entre Next, Expo y backend.",
+    "El origen no cambia al editar mientras no exista decision contractual.",
+    "El borrado fisico permanece fuera de las rutas publicas."
+  ],
+  "fase9": {
+    "candidatoAnterior": "80a61729330ef8076d236fa5f68fc3cd23be402e",
+    "prAnterior": 90,
+    "imagenesAnteriores": {
+      "publicadas": 6,
+      "desplegadas": 0
+    },
+    "causa": "053 define runtime_update WITH CHECK (false), incompatible con el retiro.",
+    "rollback": "private-v1/009_retiro_rls.down.sql",
+    "postgres17_6": {
+      "tipo": "SQL directo en clon efímero de la restauración post-migraciones",
+      "rol": "sql_convivencia_mensajeria",
+      "antes": "42501",
+      "despues": "00000",
+      "rollbackNuevoRetiro": "42501",
+      "reaplicacion": "00000",
+      "resultado": "Bloqueos de fila, marca, desasignación, denegaciones y preservación de ACL, propietario, RLS y datos durables verificados."
+    },
+    "postgres18_1": {
+      "tipo": "SQL y HTTP E05 en PostgreSQL desechable de loopback",
+      "comando": "python tests/integration/run_c03.py --departures",
+      "resultado": "Aprobado (salida 0) con fragmento 053, 009 y rollback comprobados antes de ejecutar cuatro servicios con identidad y almacenamiento simulados."
+    },
+    "regresionConvivencia": {
+      "postgres": "18.1",
+      "comando": "python tests/run_isolated.py",
+      "aprobadas": 137,
+      "advertencias": 1
+    },
+    "pruebaDurable": "tests/integration/private_v1_retiro.py",
+    "procedencia": "Cinco SHA-256 LF originales cotejados. La restauración nueva desde el respaldo cifrado se acredita en fase9_1.",
+    "publicacion": "Pendientes nuevo SHA integrado, reconstrucción o acreditación de artefactos, ventana, validación real y E06 físico."
+  },
+  "fase9_1": {
+    "estado": "Restauración original reproducida y matriz SQL aprobada; E05 HTTP histórico pendiente",
+    "origen": {
+      "base": "roomies_scrum101_test",
+      "postgres": "17.6"
+    },
+    "respaldo": {
+      "bytesCifrado": 39328,
+      "sha256Cifrado": "4c91ddd9af2b102ce3f7203dde8dbff04422cdeefe9da6709a8178c369fd6809",
+      "bytesTarGzip": 39297,
+      "sha256TarGzip": "a48cd19c327cda09971c0c019cb9603a57d6493e7b54b0f2c1b4f09c3b1fbca4",
+      "inventarioLineas": 519,
+      "inventarioIdentico": true
+    },
+    "restauracion": {
+      "postgres": "17.6",
+      "red": "none",
+      "puertosPublicados": false,
+      "propietariosYACL": true
+    },
+    "precio": {
+      "idPublicacion": 42,
+      "originalCLP": 3000000000,
+      "ajustadoCLP": 300000,
+      "incompatiblesDespues": 0
+    },
+    "migraciones": {
+      "huellasCotejadas": 7,
+      "aplicadasEnOrden": 6,
+      "propietarios": {
+        "listado": "scrum101_owner",
+        "008": "postgres",
+        "009": "scrum101_owner"
+      }
+    },
+    "sql": {
+      "rol": "sql_convivencia_mensajeria",
+      "antes": "42501",
+      "despues": "00000",
+      "rollback": "42501",
+      "reaplicacion": "00000",
+      "aclYDatosPreservados": true
+    },
+    "e05Http": {
+      "postgres17_6": "Pendiente. El runner inicializa una base desechable propia y no admite conectar a la restauración aislada.",
+      "postgres18_1": "Aprobado en Fase 9 sobre base desechable con fragmento 053."
+    }
+  }
+}

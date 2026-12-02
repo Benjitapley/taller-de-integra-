@@ -19,6 +19,9 @@ const formatPrice = (value: number | string | undefined) => new Intl.NumberForma
   maximumFractionDigits: 0,
 }).format(Number(value ?? 0));
 
+// Physical deletion is gated pending contract and data-retention approval.
+const physicalDeletionEnabled = false;
+
 export default function MyPublications() {
   const [status, setStatus] = useState("");
   const [closing, setClosing] = useState<number | null>(null);
@@ -117,7 +120,7 @@ export default function MyPublications() {
           {item.tipo === "Arrendador" && <Link href={`/postulantes/${item.id_publicacion}`}>Ver postulantes</Link>}
           <Link href={`/editar-publicacion?id=${item.id_publicacion}`} style={{ display: "inline-block", textDecoration: "none", padding: "10px 14px", borderRadius: 8, background: "#e5e7eb", color: "#111827", fontWeight: 700 }}>Editar</Link>
           <Button variant="secondary" disabled={item.estado === "Cerrada" || closing !== null || deleting !== null} onClick={() => void close(item.id_publicacion)}>{closing === item.id_publicacion ? "Cerrando…" : "Cerrar publicación"}</Button>
-          <Button variant="secondary" disabled={closing !== null || deleting !== null} onClick={() => void remove(item.id_publicacion)}>{deleting === item.id_publicacion ? "Eliminando…" : "Eliminar publicación"}</Button>
+          {physicalDeletionEnabled && <Button variant="secondary" disabled={closing !== null || deleting !== null} onClick={() => void remove(item.id_publicacion)}>{deleting === item.id_publicacion ? "Eliminando…" : "Eliminar publicación"}</Button>}
         </div>
       </Card>)}
     </div> : null}

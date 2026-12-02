@@ -90,6 +90,20 @@ def test_timeout_despues_commit_y_reinicio_reusa_uuid_sin_falso_exito(repository
     assert len(peer.receipts)==1 and {call[1] for call in peer.calls}=={key}
     accepted=Admissions(service()).detail(22,application)
     assert accepted["estado"]=="Aceptada" and accepted["id_arriendo"]==42
+    from types import SimpleNamespace
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+    from app.api.routes import router, service as service_dependency
+    from backend.service_runtime.security import confirmed_actor
+
+    application_api = FastAPI()
+    application_api.include_router(router)
+    application_api.dependency_overrides[service_dependency] = service
+    application_api.dependency_overrides[confirmed_actor] = lambda: SimpleNamespace(user_id=1)
+    with TestClient(application_api) as web:
+        listed = web.get("/api/publicaciones/mias")
+    assert listed.status_code == 200
+    assert {item["id_publicacion"]: item["id_arriendo"] for item in listed.json()["items"]}[publication] == 42
     assert not accepted["incorporacion_pendiente"]
     with pytest.raises(RuleViolation) as error: Admissions(service()).detail(99,application)
     assert error.value.status==404

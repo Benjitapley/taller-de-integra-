@@ -1,6 +1,7 @@
 """Aceptación confirmada por Convivencia, con reintentos de la misma operación."""
 from uuid import UUID
 import psycopg
+from backend.service_runtime.delivery import DeliveryFailure
 from backend.service_runtime.contracts import RuleViolation, DependencyUnavailable
 from app.domain.publications import transition
 from app.infrastructure.admissions import AdmissionsRepository
@@ -98,6 +99,9 @@ class Admissions:
                     body={"code":error.code,"detail":error.message}
                     result={**self.view(self.repository.application(operation["id_postulacion"]),{**operation,"estado":"Rechazada","codigo_error":error.code}),**body}
                     self.operations.finish(key,error.status,body,error.code,result)
+                return
+            except DeliveryFailure as error:
+                self.operations.defer(key, error.delay)
                 return
             except DependencyUnavailable:
                 return

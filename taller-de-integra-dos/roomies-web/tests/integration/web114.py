@@ -18,7 +18,7 @@ def exercise(base,gateway,identity,people,database):
         admin,reporter,owner=[stack.enter_context(httpx.Client(base_url=base,timeout=40,trust_env=False,headers={'Origin':base,'X-Haycupo-CSRF':'1'})) for _ in range(3)]
         for client,index in [(admin,13),(reporter,12),(owner,0)]:
             check(client,'POST','/web-api/auth/login',json={'correo':f'c03-{index}@example.com','contrasena':'Synthetic-password-123'})
-        form={'titulo':'Publicacion para reportes D04','descripcion':'Solo SQL temporal','ubicacion':'Temuco','precio':'150000','cupos_totales':'1','tipo':'Arrendador','categoria':'ofrezco','tipo_vivienda':'habitacion','mascota':'no','id_region':'9','id_comuna':'9101'}
+        form={'titulo':'Publicacion para reportes D04','descripcion':'Solo SQL temporal','precio':'150000','cupos_totales':'1','tipo':'Arrendador','tipo_vivienda':'Habitacion','mascota':'no','id_region':'9','id_comuna':'9101'}
         publication=check(owner,'POST','/web-api/publicaciones',201,files=[(k,(None,v)) for k,v in form.items()],headers={'Idempotency-Key':str(uuid4())}).json()['id_publicacion']
         reports=[]
         for index in range(43):

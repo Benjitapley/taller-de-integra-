@@ -11,8 +11,8 @@ let auth;
 const cache = new Map();
 const host = (tag) => function Host({ children }) { return React.createElement(tag, null, children); };
 const Stack = host("main");
-Stack.Protected = ({ guard, children }) => guard ? children : null;
-Stack.Screen = ({ name }) => name ? React.createElement("span", { "data-route": name }) : null;
+Stack.Protected = function Protected({ guard, children }) { return guard ? children : null; };
+Stack.Screen = function Screen({ name }) { return name ? React.createElement("span", { "data-route": name }) : null; };
 
 // Prueba la composición real del layout. Los componentes
 // host sustituyen React Native/Expo; no se ejecutan SDK, red ni variables locales.

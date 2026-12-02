@@ -11,7 +11,7 @@ REASON = {"id_usuario":2,"motivo":"Incumplimiento de reglas","confirmo":True}
 def setup(service, ports, count=2):
     ports[1].owner = lambda publication: 1
     projections = []
-    ports[1].occupancy = lambda payload: projections.append(payload)
+    ports[1].occupancy = lambda payload, key: projections.append(payload)
     for user in range(2,2+count):
         assert service.incorporate(uuid4(), {"id_usuario":user,"id_publicacion":7,"id_postulacion":user+10,"version_capacidad":1})[0] == 201
     return projections
@@ -61,14 +61,14 @@ def test_ultimo_finaliza_y_outbox_se_recupera(service,ports,repository,monkeypat
     projections = setup(service,ports,count=1)
     notifications = []
     monkeypatch.setattr("backend.service_runtime.notifications.send_notification",lambda event: notifications.append(event))
-    ports[1].occupancy = lambda payload: (_ for _ in ()).throw(TimeoutError())
+    ports[1].occupancy = lambda payload, key: (_ for _ in ()).throw(TimeoutError())
     result = service.expel(1,1,REASON)
     assert result["estado"] == "Finalizado"
     service.dispatch_departures()
     with repository.transaction() as c:
         assert c.execute("SELECT estado FROM convivencia_mensajeria.arriendo").fetchone()["estado"] == "Finalizado"
         assert c.execute("SELECT count(*) AS n FROM convivencia_mensajeria.retiro_outbox WHERE NOT enviado").fetchone()["n"] == 1
-    ports[1].occupancy = lambda payload: projections.append(payload)
+    ports[1].occupancy = lambda payload, key: projections.append(payload)
     restarted = Convivencia(repository,*ports)
     restarted.dispatch_departures()
     restarted.dispatch_departures()

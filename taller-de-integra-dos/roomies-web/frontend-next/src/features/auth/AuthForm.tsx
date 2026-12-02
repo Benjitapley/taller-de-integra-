@@ -68,8 +68,8 @@ export default function AuthForm({ mode, passwordMinimum = 6, supabaseAuth = fal
       <p>{register ? "¿Ya tienes cuenta?" : "¿No tienes cuenta?"} <Link href={register ? routes.access : routes.register}>{register ? "Iniciar sesión" : "Crear cuenta nueva"}</Link></p>
       {!register && <Link href="/recuperar-contrasena">¿Olvidaste tu contraseña?</Link>}
     </div>
-    {!register && (supabaseAuth
+    {(register || supabaseAuth)
       ? <nav aria-label="Pasos de acceso" className={styles.flowLinks}><Link href={routes.verify}>Verificar mi correo</Link></nav>
-      : <AuthFlowLinks screen={mode} />)}
+      : <AuthFlowLinks screen={mode} />}
   </form>;
 }

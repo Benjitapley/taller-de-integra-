@@ -1,4 +1,5 @@
 """DTO público y descripción del multipart consumido por web/Expo."""
+from copy import deepcopy
 from datetime import datetime
 from typing import Literal
 from pydantic import BaseModel, Field
@@ -116,6 +117,15 @@ MULTIPART={
         }
     }}}}
 }
+
+
+EDIT_MULTIPART = deepcopy(MULTIPART)
+_edit_schema = EDIT_MULTIPART["requestBody"]["content"]["multipart/form-data"]["schema"]
+_edit_schema["required"].remove("tipo")
+EDIT_MULTIPART["description"] = (
+    "El origen (tipo y categoria) se conserva si se omite. "
+    "Si se reenvia, debe coincidir con el origen actual."
+)
 
 
 class OwnerPublication(Publication):

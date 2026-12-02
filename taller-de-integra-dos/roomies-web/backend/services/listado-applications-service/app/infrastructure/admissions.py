@@ -49,7 +49,15 @@ class AdmissionsRepository:
           ("Confirmada" if status==200 else "Rechazada",error,status,Jsonb(body),Jsonb(result,dumps=lambda value:json.dumps(value,default=lambda item:item.isoformat())),key))
 
     def pending(self):
-        return self.repository.query("SELECT * FROM listado_applications.admision_operacion WHERE estado='Pendiente' ORDER BY ultimo_intento NULLS FIRST,creado_en LIMIT 20",many=True)
+        return self.repository.query("SELECT * FROM listado_applications.admision_operacion WHERE estado='Pendiente' AND (ultimo_intento IS NULL OR ultimo_intento <= clock_timestamp()) ORDER BY ultimo_intento NULLS FIRST,creado_en LIMIT 20",many=True)
+
+    def defer(self, key, delay):
+        self.repository.query(
+            """UPDATE listado_applications.admision_operacion
+               SET ultimo_intento=clock_timestamp() + %s * interval '1 second'
+               WHERE id_operacion=%s AND estado='Pendiente' RETURNING id_operacion""",
+            (delay, key),
+        )
 
     @contextmanager
     def delivery(self,key):
@@ -58,8 +66,12 @@ class AdmissionsRepository:
             name=f"admision:{key}"
             acquired=connection.execute("SELECT pg_try_advisory_lock(hashtextextended(%s,0)) AS acquired",(name,)).fetchone()["acquired"]
             try:
-                if acquired:
-                    self.repository.query("UPDATE listado_applications.admision_operacion SET ultimo_intento=clock_timestamp() WHERE id_operacion=%s RETURNING id_operacion",(key,))
-                yield acquired
+                due = acquired and self.repository.query(
+                    """UPDATE listado_applications.admision_operacion SET ultimo_intento=clock_timestamp()
+                       WHERE id_operacion=%s AND estado='Pendiente'
+                       AND (ultimo_intento IS NULL OR ultimo_intento <= clock_timestamp()) RETURNING id_operacion""",
+                    (key,),
+                )
+                yield bool(due)
             finally:
                 if acquired: connection.execute("SELECT pg_advisory_unlock(hashtextextended(%s,0))",(name,))

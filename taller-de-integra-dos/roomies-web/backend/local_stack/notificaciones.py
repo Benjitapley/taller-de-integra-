@@ -6,7 +6,7 @@ import jwt
 import psycopg
 
 
-def exercise_notifications(owner, request, client, auth_origin, keys, ids, legacy_token):
+def exercise_notifications(owner, request, client, auth_origin, keys, ids):
     internal = auth_origin + "/internal/notificaciones"
     listing_key = keys["LISTADO_AUTH_JWT_KEY"]
     convivencia_key = keys["CONVIVENCIA_AUTH_JWT_KEY"]
@@ -42,8 +42,11 @@ def exercise_notifications(owner, request, client, auth_origin, keys, ids, legac
     send(canonical, "listado-applications", listing_key)
     send({**canonical, "id_usuario": ids[2]}, "listado-applications", listing_key, status=409)
     for event, status in ((application, 200), ({**application, "id_usuario": ids[2]}, 409)):
+        now = int(time.time())
+        token = jwt.encode({"iss": "listado-applications", "aud": "auth-users", "iat": now, "exp": now + 60},
+                           listing_key, algorithm="HS256")
         result = client.post(internal.replace("/internal/", "/internal/v1/"), json=event,
-                             headers={"X-Roomies-Service": legacy_token})
+                             headers={"Authorization": f"Bearer {token}", "Idempotency-Key": event["event_key"]})
         assert result.status_code == status
 
     # Convivencia todavía no expone la operación de expulsión en esta rama.

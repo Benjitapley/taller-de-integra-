@@ -1,0 +1,11 @@
+**
+!manifest.json
+!kubero_historical.py
+!historical_load.py
+!0*.sql
+!checks/
+!checks/*.sql
+!upstream/
+!upstream/*.sql
+!kubero-transport/
+!kubero-transport/transport.py

@@ -50,9 +50,9 @@ export function Catalogo({ inicio = false }: { inicio?: boolean }) {
     <Boton secundario onPress={() => ir("/personas")}>Buscar personas</Boton>
     <Text style={s.muted}>Encuentra un lugar para vivir.</Text>
     <Campo titulo="Comuna, sector o palabra clave" value={texto} onChangeText={setTexto} maxLength={200} />
-    <View style={s.fila}><View style={s.flex}><Campo titulo="Precio máximo CLP" value={precio} onChangeText={setPrecio} numeric maxLength={12} /></View>
+    <View style={s.fila}><View style={s.flex}><Campo titulo="Precio máximo CLP" value={precio} onChangeText={setPrecio} numeric maxLength={8} /></View>
       <View style={s.flex}><Campo titulo="Cupos exactos" value={cupos} onChangeText={setCupos} numeric maxLength={3} /></View></View>
-    <Boton onPress={() => setQuery(new URLSearchParams({ ...(texto.trim() ? { consulta: texto.trim() } : {}), ...(precio ? { precio_max: precio } : {}), ...(cupos ? { cupos_disponibles: cupos } : {}) }).toString())}>Buscar</Boton>
+    <Boton disabled={precio !== "" && (!/^\d+$/.test(precio) || Number(precio) > 10000000)} onPress={() => setQuery(new URLSearchParams({ ...(texto.trim() ? { consulta: texto.trim() } : {}), ...(precio ? { precio_max: precio } : {}), ...(cupos ? { cupos_disponibles: cupos } : {}) }).toString())}>Buscar</Boton>
     {estado.items.map(aviso => <TarjetaAviso key={aviso.id_publicacion} aviso={aviso} />)}
     {estado.iniciada && !estado.items.length && <Text>No hay publicaciones para estos filtros.</Text>}<Pie estado={estado} />
     <Boton secundario onPress={() => ir("/postulaciones")}>Mis postulaciones</Boton><Boton secundario onPress={() => ir("/mis-publicaciones")}>Mis publicaciones</Boton>
@@ -65,6 +65,7 @@ export function DetallePublicacion() {
   const { resultado, actualizar } = useConsulta(`/api/publicaciones/${Number(identificador)}/detalle`, publicacionValida, !sesion);
   const perfil = useConsulta(sesion ? "/api/usuarios/me" : "", perfilValido);
   const operacion = useOperacion();
+  const [motivoPostulante, setMotivoPostulante] = useState("");
   const [notice, setNotice] = useState("");
   if (!resultado) return <Pantalla titulo="Publicación"><ActivityIndicator /></Pantalla>;
   if (!resultado.exito) return <Pantalla titulo="Publicación"><Aviso>{resultado.error}</Aviso><Boton onPress={actualizar}>Reintentar</Boton></Pantalla>;
@@ -76,9 +77,12 @@ export function DetallePublicacion() {
       {Array.isArray(aviso.reglas) && aviso.reglas.map((regla, i) => <Text key={i}>{String(regla)}</Text>)}</Panel>
     {autor && <Boton secundario onPress={() => ir(`/usuario/${Number(autor.id_usuario ?? autor.id_usuario_PK)}`)}>{typeof autor.nombre === "string" ? autor.nombre : "Ver arrendador"}</Boton>}
     <Aviso>{operacion.mensaje}</Aviso>{notice ? <Text accessibilityRole="summary">{notice}</Text> : null}
-    {sesion && perfil.resultado?.exito && id(aviso.id_propietario) && aviso.id_propietario !== perfil.resultado.datos.id_usuario && aviso.estado !== "Cerrada" && Number(aviso.cupos_disponibles) > 0 && <Boton disabled={operacion.ocupado} onPress={() => void operacion.ejecutar(
-      () => consultar(`/api/publicaciones/${aviso.id_publicacion}/postulaciones`, postulacionValida, { metodo: "POST" }),
-      () => { setNotice("Postulación enviada y guardada."); actualizar(); })}>Postular al arriendo</Boton>}
+    {sesion && aviso.tipo === "Arrendador" && perfil.resultado?.exito && id(aviso.id_propietario) && aviso.id_propietario !== perfil.resultado.datos.id_usuario && aviso.estado !== "Cerrada" && Number(aviso.cupos_disponibles) > 0 && <>
+      <Campo titulo="Motivo de postulación (opcional)" value={motivoPostulante} onChangeText={setMotivoPostulante} maxLength={1000} editable={!operacion.ocupado} />
+      <Boton disabled={operacion.ocupado} onPress={() => void operacion.ejecutar(
+      () => consultar(`/api/publicaciones/${aviso.id_publicacion}/postulaciones`, postulacionValida, { metodo: "POST",
+        ...(motivoPostulante.trim() ? { cuerpo: { motivo_postulante: motivoPostulante.trim() } } : {}) }),
+      () => { setNotice("Postulación enviada y guardada."); actualizar(); })}>Postular al arriendo</Boton></>}
     {sesion ? <><Boton secundario onPress={() => ir(`/postulaciones?idPublicacion=${aviso.id_publicacion}`)}>Ver mi postulación</Boton>
       <Boton secundario onPress={() => ir(`/reportes?tipo=Publicacion&objetivo=${aviso.id_publicacion}`)}>Reportar publicación</Boton></> : <Boton onPress={() => ir("/login")}>Iniciar sesión para postular</Boton>}
   </Pantalla>;
@@ -247,7 +251,7 @@ export function MisPostulaciones() {
   const op = useOperacion();
   return <Pantalla titulo="Mis postulaciones"><View style={s.fila}>{["", "Pendiente", "Preseleccionada", "Aceptada", "Cancelada"].map(e => <Boton key={e} secundario disabled={op.ocupado} onPress={() => setFiltro(e)}>{e || "Todas"}</Boton>)}</View>
     <Aviso>{op.mensaje}</Aviso>{estado.items.map(p => <Panel key={p.id_postulacion}><Text style={s.subtitulo}>{typeof p.titulo === "string" ? p.titulo : `Postulación #${p.id_postulacion}`}</Text>
-      <Text style={s.purpura}>{p.estado}</Text>{typeof p.motivo === "string" && <Text>{p.motivo}</Text>}<Boton secundario onPress={() => ir(`/publicacion/${p.id_publicacion}`)}>Ver publicación</Boton>
+      <Text style={s.purpura}>{p.estado}</Text>{typeof p.motivo_postulante === "string" && p.motivo_postulante.length > 0 && <Text>{p.motivo_postulante}</Text>}{typeof p.motivo === "string" && <Text>{p.motivo}</Text>}<Boton secundario onPress={() => ir(`/publicacion/${p.id_publicacion}`)}>Ver publicación</Boton>
       {["Pendiente", "Preseleccionada"].includes(p.estado) && <Boton secundario disabled={op.ocupado} onPress={() => void op.ejecutar(() => consultar(`/api/postulaciones/${p.id_postulacion}/retiro`, postulacionValida, { metodo: "POST" }), estado.actualizar)}>Retirar postulación</Boton>}
       {p.estado === "Aceptada" && <Boton secundario onPress={() => ir("/arriendo")}>Consultar mi arriendo</Boton>}</Panel>)}<Pie estado={estado} /></Pantalla>;
 }
