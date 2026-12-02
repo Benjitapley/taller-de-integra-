@@ -206,7 +206,7 @@ export default function ChatPreviewPage() {
 
   return <main id="contenido" className={styles.page}>
     <PageHeader title="Chat del arriendo" description="Conversación compartida por integrantes activos." />
-    <p className={styles.backLink}><Link href="/mi-arriendo">Volver a Mi arriendo</Link></p>
+    <p className={styles.backLink}><Link href="/chat">Volver a Chat</Link> · <Link href="/mi-arriendo">Ver Mi arriendo</Link></p>
     <Card className={styles.chatCard}>
       <header className={styles.conversationHeader}>
         <div className={styles.groupAvatar} aria-hidden="true">⌂</div>

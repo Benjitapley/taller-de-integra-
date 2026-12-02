@@ -48,7 +48,7 @@ results = []
 args.output.mkdir(parents=True, exist_ok=True)
 for name, folder, command in jobs:
     print(f"E06: {name}", flush=True)
-    result = subprocess.run(command, cwd=folder, env=browser_environment if name == "e06-browser" else environment, capture_output=True, text=True,
+    result = subprocess.run(command, cwd=folder, env=browser_environment if name in {"web-tests", "e06-browser"} else environment, capture_output=True, text=True,
                             encoding="utf-8", errors="replace", timeout=900,
                             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0)
     (args.output / f"{name}.txt").write_text(result.stdout + result.stderr, encoding="utf-8")

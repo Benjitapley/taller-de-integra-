@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -282,6 +283,15 @@ class MatchContract(unittest.TestCase):
         self.assertIn("SET LOCAL ROLE sql_match_conexion;", behavior)
 
 
+def read_historical_source(source):
+    worktree = ROOT.parents[3]
+    path = (ROOT / source["path"]).resolve().relative_to(worktree).as_posix()
+    data = subprocess.check_output(
+        ["git", "show", f'{source["revision"]}:{path}'], cwd=worktree,
+    )
+    return data.decode("utf-8").replace("\r\n", "\n")
+
+
 class ConvivenciaContract(unittest.TestCase):
     steps = [step for step in MANIFEST["steps"] if step["id"] in {"050", "051", "052"}]
 
@@ -303,10 +313,10 @@ class ConvivenciaContract(unittest.TestCase):
                 self.assertIn(f"convivencia_stage = '{stage + 1}';\n\\ir checks/convivencia-shape.sql", body)
                 for source in step["sources"]:
                     self.assertEqual(source["revision"], "9dc8f10")
-                    self.assertEqual(hashlib.sha256(read(source["path"]).encode()).hexdigest(), source["sha256_lf"])
+                    self.assertEqual(hashlib.sha256(read_historical_source(source).encode()).hexdigest(), source["sha256_lf"])
 
     def test_deployed_ddl_and_backfills_match_historical_sources(self):
-        history = [[read(source["path"]).splitlines() for source in step["sources"]] for step in self.steps]
+        history = [[read_historical_source(source).splitlines() for source in step["sources"]] for step in self.steps]
         base, extensions, messaging = [read(step["entrypoint"]) for step in self.steps]
         self.assertIn("\n".join(history[0][0][15:87]), base)
         self.assertIn("\n".join(history[1][0][2:18]), extensions)

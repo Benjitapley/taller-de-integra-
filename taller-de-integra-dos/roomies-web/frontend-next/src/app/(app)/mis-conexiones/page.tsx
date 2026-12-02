@@ -9,7 +9,7 @@ type Connection = { id_conexion: number; id_solicitante_FK: number; id_receptor_
 const tabs = [{ value: "recibidas", label: "Recibidas" }, { value: "enviadas", label: "Enviadas" }, { value: "aceptadas", label: "Aceptadas" }];
 export default function ConnectionsPage() {
   const [view, setView] = useState("recibidas");
-  return <main><PageHeader title="Mis conexiones" description="Gestiona las solicitudes para conocer a otros roomies." />
+  return <main><PageHeader title="Contactos y solicitudes" description="Revisa tus solicitudes enviadas y recibidas, y las conexiones que aceptaste." />
     <Tabs items={tabs} value={view} label="Solicitudes de conexión" onChange={setView}><ConnectionList key={view} view={view} /></Tabs>
   </main>;
 }

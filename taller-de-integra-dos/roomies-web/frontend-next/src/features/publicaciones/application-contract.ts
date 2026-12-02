@@ -12,6 +12,7 @@ export type Application = {
   fecha_postulacion?: string;
   fecha_estado?: string;
   estado: ApplicationState;
+  motivo_postulante?: string | null;
   motivo?: string | null;
   id_arriendo?: number | null;
   incorporacion_pendiente?: boolean;

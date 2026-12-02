@@ -6,6 +6,7 @@ from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from backend.service_runtime.settings import database_url, persistence_layout
 from backend.service_runtime.contracts import RuleViolation
+from app.domain.publications import validate_origin_edit
 from app.infrastructure.admissions import AdmissionsRepository
 
 SELECT="""SELECT p.*,(SELECT i.url FROM listado_applications.imagen_publicacion i
@@ -68,7 +69,7 @@ class PostgresPublications:
         if owner is not None:
             where.append("p.id_usuario=%s");params.append(owner)
         else:
-            where.extend(["p.tipo='Arrendador'","p.estado IN ('Disponible','Activa')","p.ocupacion_confirmada IS NOT NULL",VACANCIES+">0"])
+            where.extend(["p.estado IN ('Disponible','Activa')", "((p.tipo='Arrendador' AND p.ocupacion_confirmada IS NOT NULL AND " + VACANCIES + ">0) OR (p.tipo='Compartida' AND p.ocupacion_confirmada=0))"])
         for key,op,column in [("estado","=","estado"),("precio_min",">=","precio"),("precio_max","<=","precio"),("tipo_vivienda","=","tipo_vivienda"),("mascota","=","mascota"),("categoria","=","categoria"),("id_region","=","id_region"),("id_comuna","=","id_comuna")]:
             if filters.get(key) is not None:
                 where.append(f"p.{column}{op}%s");params.append(filters[key])
@@ -138,6 +139,7 @@ class PostgresPublications:
             with self.transaction(): return self.update(id,data)
         previous=self.publication(id,lock=True)
         if previous is None: raise RuleViolation("Publicación no encontrada.",404)
+        validate_origin_edit(previous, data)
         if data.get("cupos_totales",previous["cupos_totales"])!=previous["cupos_totales"]:
             if AdmissionsRepository(self).busy(id):
                 raise RuleViolation("Hay una incorporación pendiente; no puedes cambiar capacidad.",409)
@@ -178,6 +180,19 @@ class PostgresPublications:
             return False
         raise RuleViolation("La clave o versión de ocupación corresponde a otros datos.", 409)
 
+    def has_applications(self,id):
+        return self.query("SELECT 1 FROM listado_applications.postulacion WHERE id_publicacion=%s LIMIT 1",(id,)) is not None
+
+    def delete_publication(self,id):
+        if self.connection is None:
+            with self.transaction(): return self.delete_publication(id)
+        self.query("""INSERT INTO listado_applications.publication_image_cleanup(object_path)
+            SELECT object_path FROM listado_applications.imagen_publicacion
+            WHERE id_publicacion=%s AND bucket='publicaciones' AND object_path IS NOT NULL
+            ON CONFLICT DO NOTHING RETURNING object_path""",(id,),many=True)
+        self.query("DELETE FROM listado_applications.imagen_publicacion WHERE id_publicacion=%s RETURNING id_imagen",(id,),many=True)
+        return self.query("DELETE FROM listado_applications.publicacion WHERE id_publicacion=%s RETURNING id_publicacion",(id,))
+
     def update_occupancy(self,id,count,version):
         return self.query("UPDATE listado_applications.publicacion SET ocupacion_confirmada=%s,version_ocupacion=%s,estado=CASE WHEN estado='Cerrada' THEN estado WHEN %s>0 THEN 'Activa' ELSE 'Disponible' END WHERE id_publicacion=%s RETURNING id_publicacion",(count,version,count,id))
 
@@ -193,9 +208,9 @@ class PostgresPublications:
     def remove_image(self,id,image_id):
         return self.query("DELETE FROM listado_applications.imagen_publicacion WHERE id_publicacion=%s AND id_imagen=%s RETURNING url",(id,image_id))
 
-    def postulate(self,id,user_id):
+    def postulate(self,id,user_id,motive=""):
         try:
-            return self.query("INSERT INTO listado_applications.postulacion (id_publicacion,id_usuario) VALUES (%s,%s) RETURNING *",(id,user_id))
+            return self.query("INSERT INTO listado_applications.postulacion (id_publicacion,id_usuario,motivo_postulante) VALUES (%s,%s,%s) RETURNING *",(id,user_id,motive))
         except psycopg.errors.UniqueViolation:
             raise RuleViolation("Ya existe una postulación vigente.",409) from None
 

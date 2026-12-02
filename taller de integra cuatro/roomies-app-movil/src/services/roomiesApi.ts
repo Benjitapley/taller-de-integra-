@@ -14,18 +14,18 @@ export type MensajeApi = Objeto & { id_mensaje: number; id_conversacion: number;
 export type ReporteApi = Objeto & { id_reporte: number; estado: string; categoria: string; descripcion: string; fecha: string };
 export type PerfilApi = Objeto & { id_usuario: number; nombre: string; foto_perfil: string | null };
 export type ArriendoApi = Objeto & { id_arriendo: number; id_publicacion: number; estado: string; ocupacion: number; cupos_totales: number };
-export type PostulacionApi = Objeto & { id_postulacion: number; id_publicacion: number; id_usuario: number; estado: string; fecha_postulacion: string };
+export type PostulacionApi = Objeto & { id_postulacion: number; id_publicacion: number; id_usuario: number; estado: string; fecha_postulacion: string; motivo_postulante?: string | null };
 export type NotificacionApi = Objeto & { id_notificacion: number; tipo: string; referencia_id: number; fecha: string };
 export type PersonaApi = Objeto & { id_usuario_PK: number; nombre: string };
 
-export const publicacionValida = (v: unknown): v is PublicacionApi => objeto(v) && id(v.id_publicacion) && typeof v.titulo === "string" && typeof v.descripcion === "string" && typeof v.ubicacion === "string" && Number.isSafeInteger(v.precio) && Number(v.precio) >= 0 && ["Disponible", "Activa", "Cerrada"].includes(String(v.estado)) && id(v.cupos_totales) && (v.cupos_disponibles === null || Number.isSafeInteger(v.cupos_disponibles) && Number(v.cupos_disponibles) >= 0);
+export const publicacionValida = (v: unknown): v is PublicacionApi => objeto(v) && id(v.id_publicacion) && typeof v.titulo === "string" && typeof v.descripcion === "string" && typeof v.ubicacion === "string" && Number.isSafeInteger(v.precio) && Number(v.precio) >= 0 && Number(v.precio) <= 10000000 && ["Disponible", "Activa", "Cerrada"].includes(String(v.estado)) && id(v.cupos_totales) && (v.cupos_disponibles === null || Number.isSafeInteger(v.cupos_disponibles) && Number(v.cupos_disponibles) >= 0);
 export const integranteValido = (v: unknown): v is IntegranteApi => objeto(v) && id(v.id_usuario) && (v.nombre === null || typeof v.nombre === "string") && typeof v.activo === "boolean";
 export const conversacionValida = (v: unknown): v is ConversacionApi => objeto(v) && id(v.id_conversacion) && id(v.id_arriendo) && fecha(v.fecha_creacion);
 export const mensajeValido = (v: unknown): v is MensajeApi => objeto(v) && id(v.id_mensaje) && id(v.id_conversacion) && id(v.id_remitente) && typeof v.contenido === "string" && typeof v.nombre_remitente === "string" && fecha(v.fecha_envio);
 export const reporteValido = (v: unknown): v is ReporteApi => objeto(v) && id(v.id_reporte) && ["Pendiente", "En_Revision", "Resuelto", "Descartado"].includes(String(v.estado)) && typeof v.categoria === "string" && typeof v.descripcion === "string" && fecha(v.fecha);
 export const perfilValido = (v: unknown): v is PerfilApi => objeto(v) && id(v.id_usuario) && typeof v.nombre === "string" && (v.foto_perfil === null || typeof v.foto_perfil === "string");
 export const arriendoValido = (v: unknown): v is ArriendoApi => objeto(v) && id(v.id_arriendo) && id(v.id_publicacion) && ["Activo", "Finalizado"].includes(String(v.estado)) && Number.isSafeInteger(v.ocupacion) && id(v.cupos_totales);
-export const postulacionValida = (v: unknown): v is PostulacionApi => objeto(v) && id(v.id_postulacion) && id(v.id_publicacion) && id(v.id_usuario) && ["Pendiente", "Preseleccionada", "Aceptada", "Rechazada", "Cancelada"].includes(String(v.estado)) && fecha(v.fecha_postulacion);
+export const postulacionValida = (v: unknown): v is PostulacionApi => objeto(v) && id(v.id_postulacion) && id(v.id_publicacion) && id(v.id_usuario) && ["Pendiente", "Preseleccionada", "Aceptada", "Rechazada", "Cancelada"].includes(String(v.estado)) && fecha(v.fecha_postulacion) && (v.motivo_postulante == null || typeof v.motivo_postulante === "string");
 export const notificacionValida = (v: unknown): v is NotificacionApi => objeto(v) && id(v.id_notificacion) && id(v.referencia_id) && typeof v.tipo === "string" && fecha(v.fecha);
 export const personaValida = (v: unknown): v is PersonaApi => objeto(v) && id(v.id_usuario_PK) && typeof v.nombre === "string";
 

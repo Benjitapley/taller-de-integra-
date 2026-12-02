@@ -124,6 +124,23 @@ test("cierre bloquea CSRF e identificadores manipulados antes de contactar backe
   assert.equal((await handlePublicationRequest(req,"close","../auth/login",config,deny)).status,400);
 });
 
+test("eliminar publicación exige CSRF, respeta permisos y confirma el aviso eliminado", async () => {
+  const noNetwork=()=>{throw new Error("no-network");};
+  const invalid=new Request(`${config.origin}/web-api/publicaciones/42`,{method:"DELETE",headers:{cookie}});
+  assert.equal((await handlePublicationRequest(invalid,"delete","42",config,noNetwork)).status,403);
+  const req=()=>new Request(`${config.origin}/web-api/publicaciones/42`,{method:"DELETE",headers:{cookie,Origin:config.origin,"X-Haycupo-CSRF":"1"}});
+  const ok=await handlePublicationRequest(req(),"delete","42",config,async(url,options)=>{
+    assert.equal(url,`${config.backend}/api/publicaciones/42`);
+    assert.equal(options.method,"DELETE");
+    return new Response(null,{status:204});
+  });
+  assert.deepEqual(await ok.json(),{id_publicacion:42});
+  for(const status of [401,403,404,409]){
+    const result=await handlePublicationRequest(req(),"delete","42",config,async()=>Response.json({}, {status}));
+    assert.equal(result.status,status);
+  }
+});
+
 test("cierre preserva capacidad y limpia sesión solo ante 401, no ante 403", async () => {
   const req=()=>new Request(`${config.origin}/web-api/publicaciones/42/cerrar`,{method:"PATCH",headers:{cookie,Origin:config.origin,"X-Haycupo-CSRF":"1"}});
   const ok=await handlePublicationRequest(req(),"close","42",config,async(url,options)=>{
@@ -149,11 +166,11 @@ test("listado no presenta respuesta malformada ni errores internos como éxito",
 });
 
 test("precio CLP conserva extremos y rechaza fracciones, negativos y exceso", () => {
-  for (const price of ["0", "999999999999"]) {
+  for (const price of ["0", "10000000"]) {
     const form = validForm(); form.set("precio", price);
     assert.equal(validatePublicationForm(form), null);
   }
-  for (const price of ["-1", "1.5", "1000000000000", "1e3"]) {
+  for (const price of ["-1", "1.5", "10000001", "1e3"]) {
     const form = validForm(); form.set("precio", price);
     assert.match(validatePublicationForm(form), /precio/);
   }
@@ -232,7 +249,7 @@ test("propias transmite cursor y límite sin aceptar otra identidad", async () =
 });
 
 test("adaptador recorre tres páginas sin duplicar avisos y conserva ocupación desconocida", () => {
-  const item = id => ({ id_publicacion: id, titulo: "Aviso", precio: 999999999999, cupos_disponibles: null, imagenes: [{ id_imagen: id, url: `https://example.supabase.co/storage/v1/object/public/publicaciones/${id}.png`, orden: 0 }] });
+  const item = id => ({ id_publicacion: id, titulo: "Aviso", precio: 10000000, cupos_disponibles: null, imagenes: [{ id_imagen: id, url: `https://example.supabase.co/storage/v1/object/public/publicaciones/${id}.png`, orden: 0 }] });
   let rows = [];
   for (const [ids, cursor] of [[[5,4], "a"], [[4,3,2], "b"], [[2,1], null]]) {
     const page = publicationPage({ items: ids.map(item), siguiente_cursor: cursor });
@@ -241,7 +258,7 @@ test("adaptador recorre tres páginas sin duplicar avisos y conserva ocupación 
   }
   assert.deepEqual(rows.map(row => row.id_publicacion), [5,4,3,2,1]);
   assert.equal(rows[0].cupos_disponibles, null);
-  assert.equal(rows[0].precio, 999999999999);
+  assert.equal(rows[0].precio, 10000000);
   for (const url of ["data:image/png,a", "blob:local", "file:///photo.png", "https://user:secret@example.com/a"]) assert.equal(publicImageURL(url), null);
   assert.throws(() => publicationPage([item(1)]));
 });
@@ -337,4 +354,19 @@ test("solo se envían campos y enumeraciones del contrato Sprint 3 v2", () => {
   assert.match(validatePublicationForm(form), /arrendador/);
   form.set("tipo", "Arrendador"); form.set("tipo_vivienda", "habitacion");
   assert.match(validatePublicationForm(form), /vivienda/);
+});
+
+test("editar Compartida conserva el origen y devuelve un conflicto de Listado", async () => {
+  const form = validForm();
+  form.set("tipo", "Compartida");
+  const request = new Request(config.origin + "/web-api/publicaciones/42", {
+    method: "PUT", body: form, headers: { cookie, Origin: config.origin, "X-Haycupo-CSRF": "1" },
+  });
+  const result = await handleSavePublication(request, config, async (url, options) => {
+    assert.equal(url, config.backend + "/api/publicaciones/42");
+    assert.equal(options.body.get("tipo"), "Compartida");
+    return Response.json({ codigo: "conflicto", mensaje: "El origen no puede modificarse." }, { status: 409 });
+  }, "42");
+  assert.equal(result.status, 409);
+  assert.equal((await result.json()).codigo, "conflicto");
 });

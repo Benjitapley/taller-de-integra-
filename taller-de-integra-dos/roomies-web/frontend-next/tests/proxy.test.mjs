@@ -82,7 +82,7 @@ test("rewrites HTTP con servidor aislado: sin FastAPI, usuarios ni base de datos
       const publication = {
         id_publicacion: 4242, titulo: "Aviso guardado con formato canónico", ubicacion: "Sector Centro",
         estado: e01Closed ? "Cerrada" : "Disponible", tipo: "Arrendador", tipo_vivienda: "habitacion", mascota: "no",
-        precio: 999999999999, cupos_totales: 2, cupos_disponibles: e01Closed ? 0 : 2,
+        precio: 10000000, cupos_totales: 2, cupos_disponibles: e01Closed ? 0 : 2,
         descripcion: "Descripción guardada", imagenes: [],
         region: { id: 9, nombre: "La Araucanía" }, comuna: { id: 9112, nombre: "Padre Las Casas" },
         autor: { id_usuario: 5, nombre: "Arrendadora de prueba", foto: null },

@@ -42,7 +42,13 @@ export default function AuthForm({ mode, passwordMinimum = 6, supabaseAuth = fal
     setFailed(!result.ok);
     setMessage(result.message);
     setValues((previous) => ({ ...previous, contrasena: "" }));
-    if (result.ok) { router.push(register ? routes.verify + (supabaseAuth ? "?estado=registro-recibido" : "") : routes.home); router.refresh(); }
+    if (result.ok) {
+      if (register) {
+        try { window.sessionStorage.setItem("roomies_pending_email", values.correo.trim()); } catch { /* La verificación conserva un campo alternativo si el almacenamiento está deshabilitado. */ }
+      }
+      router.push(register ? routes.verify + (supabaseAuth ? "?estado=registro-recibido" : "") : routes.home);
+      router.refresh();
+    }
 
   }
   const invalid = Object.values(errors).some(Boolean);
@@ -58,9 +64,11 @@ export default function AuthForm({ mode, passwordMinimum = 6, supabaseAuth = fal
     </fieldset>
     <noscript><p>Activa JavaScript para validar el formulario. El envío seguro requiere JavaScript.</p></noscript>
     <FormMessage error={submitted && (invalid || failed)}>{submitted ? invalid ? "Revisa los campos indicados." : message : null}</FormMessage>
-    <p className={styles.switch}>{register ? "¿Ya tienes cuenta?" : "¿No tienes cuenta?"} <Link href={register ? routes.access : routes.register}>{register ? "Iniciar sesión" : "Crear cuenta nueva"}</Link></p>
-    {!register && <p><Link href="/recuperar-contrasena">¿Olvidaste tu contraseña?</Link></p>}
-    {supabaseAuth
+    <div className={styles.accountLinks}>
+      <p>{register ? "¿Ya tienes cuenta?" : "¿No tienes cuenta?"} <Link href={register ? routes.access : routes.register}>{register ? "Iniciar sesión" : "Crear cuenta nueva"}</Link></p>
+      {!register && <Link href="/recuperar-contrasena">¿Olvidaste tu contraseña?</Link>}
+    </div>
+    {(register || supabaseAuth)
       ? <nav aria-label="Pasos de acceso" className={styles.flowLinks}><Link href={routes.verify}>Verificar mi correo</Link></nav>
       : <AuthFlowLinks screen={mode} />}
   </form>;

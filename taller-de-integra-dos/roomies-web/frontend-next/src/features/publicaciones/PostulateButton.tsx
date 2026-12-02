@@ -8,6 +8,7 @@ import type { Application, CursorPage } from "./application-contract";
 export default function PostulateButton({ id }: { id: number }) {
   const [pending, setPending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [motive, setMotive] = useState("");
   const [message, setMessage] = useState("");
   const busy = useRef(false);
   const key = useRef<string>(null);
@@ -17,7 +18,7 @@ export default function PostulateButton({ id }: { id: number }) {
     setPending(true); setMessage("");
     try {
       key.current ??= crypto.randomUUID();
-      await mutateApplication<Application>("POST", { publicacion: id }, key.current);
+      await mutateApplication<Application>("POST", { publicacion: id, ...(motive.trim() ? { motivo_postulante: motive.trim() } : {}) }, key.current);
       setSubmitted(true);
       setMessage("Postulación enviada.");
     } catch (error) {
@@ -35,6 +36,6 @@ export default function PostulateButton({ id }: { id: number }) {
       }
     } finally { busy.current = false; setPending(false); }
   }
-  return <div><Button disabled={pending || submitted} onClick={() => void apply()}>{pending ? "Enviando…" : "Postular al arriendo"}</Button>
+  return <div><label>Motivo de postulación (opcional) <textarea value={motive} maxLength={1000} disabled={pending || submitted} onChange={event => setMotive(event.target.value)} /></label><Button disabled={pending || submitted} onClick={() => void apply()}>{pending ? "Enviando…" : "Postular al arriendo"}</Button>
     {message && <p role="status">{message}</p>}<p><Link href="/mis-postulaciones">Mis postulaciones</Link></p></div>;
 }

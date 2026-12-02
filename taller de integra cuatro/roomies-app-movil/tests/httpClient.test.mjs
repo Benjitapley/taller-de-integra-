@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { createServer } from "node:http";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
@@ -310,4 +311,50 @@ test("multipart distingue errores HTTP, red, JSON inválido y timeout sin repeti
     assert.equal(cliente.cierresSesion(), 0);
     assert.equal(cliente.registros.length, 0);
   }
+});
+
+test("postulación con motivo usa el transporte HTTP real hacia una API de prueba local", async (t) => {
+  let recibida;
+  const api = createServer(async (request, response) => {
+    let json = "";
+    for await (const chunk of request) json += chunk.toString();
+    recibida = {
+      ruta: request.url, metodo: request.method,
+      autorizacion: request.headers.authorization, cuerpo: JSON.parse(json),
+    };
+    response.writeHead(201, { "Content-Type": "application/json" });
+    response.end(JSON.stringify({ id_postulacion: 1, ...recibida.cuerpo }));
+  });
+  await new Promise((resolve, reject) => {
+    api.once("error", reject);
+    api.listen(0, "127.0.0.1", resolve);
+  });
+  t.after(() => new Promise((resolve) => api.close(resolve)));
+
+  const cliente = preparar({ base: `http://127.0.0.1:${api.address().port}`, responder: fetch });
+  const motivo = "Busco arriendo en Temuco.";
+  const resultado = await cliente.solicitar("/api/publicaciones/42/postulaciones", {
+    metodo: "POST", cuerpo: { motivo_postulante: motivo },
+  });
+  assert.equal(resultado.exito, true);
+  assert.equal(resultado.estadoHttp, 201);
+  assert.equal(resultado.datos.motivo_postulante, motivo);
+  assert.deepEqual(recibida, {
+    ruta: "/api/publicaciones/42/postulaciones", metodo: "POST",
+    autorizacion: "Bearer token-ficticio-para-pruebas", cuerpo: { motivo_postulante: motivo },
+  });
+});
+
+test("PUT de un aviso Compartida conserva el origen multipart y el estado 409", async () => {
+  const form = new FormData();
+  form.set("tipo", "Compartida");
+  form.set("categoria", "busco");
+  const cliente = preparar({ responder: async (_url, opciones) => {
+    assert.equal(opciones.body.get("tipo"), "Compartida");
+    assert.equal(opciones.body.get("categoria"), "busco");
+    return Response.json({ codigo: "conflicto" }, { status: 409 });
+  }});
+  const resultado = await cliente.formulario("/api/publicaciones/42", { metodo: "PUT", cuerpo: form });
+  assert.equal(resultado.exito, false);
+  assert.equal(resultado.estadoHttp, 409);
 });

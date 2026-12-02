@@ -31,7 +31,7 @@ export default function AuthScreen({ mode, supabaseAuth = false, notice = "", no
       </section>
       <Card className={styles.card}>
         <h1>{verify ? "Verifica tu correo" : register ? "Crea tu cuenta" : "¡Bienvenido de vuelta!"}</h1>
-        <p className={styles.subtitle}>{verify ? (supabaseAuth ? "Abre el enlace de confirmación que recibiste por correo." : "Introduce tu correo y el código de seis dígitos.") : register ? "Encuentra tu próximo espacio ideal." : "Inicia sesión para encontrar tu próximo hogar."}</p>
+        {!verify && <p className={styles.subtitle}>{register ? "Encuentra tu próximo espacio ideal." : "Inicia sesión para encontrar tu próximo hogar."}</p>}
         {register && <p className={styles.hint}>Usa un correo al que tengas acceso. Te enviaremos las instrucciones para confirmar tu cuenta.</p>}
         {!verify && notice && <p role="status">{notice}</p>}
         {verify ? supabaseAuth ? <EmailConfirmation error={noticeType === "error" ? notice : ""} notice={noticeType === "info" ? notice : ""} /> : <VerificationForm /> : <AuthForm key={mode} mode={mode} passwordMinimum={passwordMinimum} supabaseAuth={supabaseAuth} />}

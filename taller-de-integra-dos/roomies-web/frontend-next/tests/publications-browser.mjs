@@ -53,7 +53,7 @@ export async function publicationsBrowser({ base, cookie, playwrightPath, browse
     assert.deepEqual(location, { region: "9", commune: String(selected.id_comuna) });
     await page.getByLabel("Título", { exact: true }).fill("Aviso de prueba local");
     await page.getByLabel("Tipo de vivienda").selectOption("Habitacion");
-    await page.getByLabel("Precio del arriendo (CLP)", { exact: true }).fill("999999999999");
+    await page.getByLabel("Precio del arriendo (CLP)", { exact: true }).fill("10000000");
     await page.getByLabel("Capacidad total", { exact: true }).fill("2");
     await page.getByLabel("Descripción", { exact: true }).fill("Descripción de prueba local");
     const images = page.getByLabel("Fotografías (hasta 5 en total)");
@@ -73,7 +73,7 @@ export async function publicationsBrowser({ base, cookie, playwrightPath, browse
       assert.match(contentType, /^multipart\/form-data; boundary=.+/);
       const form = await new Response(request.postDataBuffer(), { headers: { "content-type": contentType } }).formData();
       assert.equal(form.get("tipo"), "Arrendador");
-      assert.equal(form.get("precio"), "999999999999");
+      assert.equal(form.get("precio"), "10000000");
       assert.deepEqual(JSON.parse(form.get("reglas_arrendador")), ["Sin humo", "Respetar horarios"]);
       assert.deepEqual(form.getAll("imagenes").map(file => file.name), ["pieza.png", "entrada.png"]);
       const body = request.postDataBuffer().toString();
@@ -102,7 +102,7 @@ export async function publicationsBrowser({ base, cookie, playwrightPath, browse
     const existing = {
       id_publicacion: 42, region: { id: 9, nombre: "La Araucanía" },
       comuna: { id: selected.id_comuna, nombre: selected.nombre }, titulo: "Publicación existente",
-      estado: "Disponible", tipo: "Arrendador", tipo_vivienda: "Habitacion", precio: 999999999999,
+      estado: "Disponible", tipo: "Arrendador", tipo_vivienda: "Habitacion", precio: 10000000,
       ubicacion: "Centro", cupos_totales: 2, mascota: "no", descripcion: "Detalle existente",
       imagenes: [{ id_imagen: 11 }, { id_imagen: 12 }], reglas_arrendador: ["Sin humo"],
     };
@@ -118,14 +118,14 @@ export async function publicationsBrowser({ base, cookie, playwrightPath, browse
       assert.deepEqual(form.getAll("imagenes").map(file => file.name), ["nueva.png"]);
       assert.equal(form.get("cupos_totales"), "1");
       assert.deepEqual(JSON.parse(form.get("reglas_arrendador")), ["Respetar horarios"]);
-      assert.equal(form.get("precio"), "999999999999");
+      assert.equal(form.get("precio"), "10000000");
       return route.fulfill({ status: 409, json: { detail: "Capacidad inferior a los integrantes activos" } });
     });
     await page.goto(`${base}/editar-publicacion?id=42`);
     await page.getByLabel("Comuna de La Araucanía").getByRole("option", { name: "Temuco", exact: true }).waitFor({ state: "attached" });
     assert.equal(await page.getByLabel("Región", { exact: true }).inputValue(), "La Araucanía");
     assert.equal(await page.getByLabel("Comuna de La Araucanía").inputValue(), String(selected.id_comuna));
-    assert.equal(await page.getByLabel("Precio del arriendo (CLP)", { exact: true }).inputValue(), "999999999999");
+    assert.equal(await page.getByLabel("Precio del arriendo (CLP)", { exact: true }).inputValue(), "10000000");
     const removed = page.getByRole("checkbox", { name: "Conservar imagen" }).nth(1);
     await removed.uncheck();
     await images.setInputFiles(photo("nueva.png"));
