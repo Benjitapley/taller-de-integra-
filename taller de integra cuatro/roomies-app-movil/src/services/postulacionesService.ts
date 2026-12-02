@@ -107,7 +107,7 @@ export type ResultadoPostulacion =
   | { exito: true; datos: PostulacionCreadaResponse; estadoHttp: number }
   | ErrorHttp;
 
-/** `motivo_postulante`: obligatorio, hasta 1000 caracteres (el servidor lo recorta). */
+/** `motivo_postulante`: opcional, hasta 1000 caracteres (el servidor lo recorta). */
 export const MAX_LARGO_MOTIVO_POSTULACION = 1000;
 
 export const rutaPostular = (idPublicacion: number): string =>
@@ -133,11 +133,12 @@ function leerPostulacionCreada(datos: unknown): PostulacionCreadaResponse | null
 
 /**
  * Postula al usuario con sesión a una publicación de arrendador. El servidor
- * exige `motivo_postulante` (por qué quiere el cupo): sin él responde 422.
+ * acepta `motivo_postulante` (por qué quiere el cupo) como dato opcional: si va vacío
+ * se omite el body, porque un motivo vacío lo rechaza con 422.
  */
 export async function postularAPublicacion(
   idPublicacion: number,
-  motivo: string,
+  motivo?: string | null,
   enviar: EnviarPostulacion = solicitarJson,
 ): Promise<ResultadoPostulacion> {
   if (!esEnteroPositivo(idPublicacion)) {
@@ -148,10 +149,10 @@ export async function postularAPublicacion(
     };
   }
 
-  const motivoLimpio = typeof motivo === "string" ? motivo.trim() : "";
-  if (!motivoLimpio) {
-    return { exito: false, codigo: "peticion_invalida", error: "Cuéntale al arrendador por qué quieres este cupo." };
+  if (motivo !== undefined && motivo !== null && typeof motivo !== "string") {
+    return { exito: false, codigo: "peticion_invalida", error: "El motivo no es válido." };
   }
+  const motivoLimpio = typeof motivo === "string" ? motivo.trim() : "";
   if (motivoLimpio.length > MAX_LARGO_MOTIVO_POSTULACION) {
     return {
       exito: false,
@@ -162,7 +163,8 @@ export async function postularAPublicacion(
 
   const resultado = await enviar(rutaPostular(idPublicacion), {
     metodo: "POST",
-    cuerpo: { motivo_postulante: motivoLimpio },
+    // Sin motivo no se envía body: el servidor lo trata como opcional, pero no acepta uno vacío.
+    ...(motivoLimpio ? { cuerpo: { motivo_postulante: motivoLimpio } } : {}),
   });
   if (!resultado.exito) return resultado;
 
@@ -180,7 +182,7 @@ export async function postularAPublicacion(
  */
 export async function postularConVerificacion(
   idPublicacion: number,
-  motivo: string,
+  motivo?: string | null,
   enviar: EnviarPostulacion = solicitarJson,
 ): Promise<ResultadoPostulacion> {
   const resultado = await postularAPublicacion(idPublicacion, motivo, enviar);

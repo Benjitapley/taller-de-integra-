@@ -107,7 +107,7 @@ function DetallePublicacion({ id }: { id: string }) {
     // repetida, publicación propia, correo confirmado) las valida el backend; aquí solo
     // se interpreta su respuesta. Un error nunca se trata como postulación exitosa.
     const postular = async () => {
-        if (postulandoRef.current || !motivo.trim()) return;
+        if (postulandoRef.current) return;
         postulandoRef.current = true;
         setPostulando(true);
 
@@ -195,9 +195,8 @@ function DetallePublicacion({ id }: { id: string }) {
         }
         void postular();
     };
-    // El campo del motivo solo aplica a avisos de Arrendador que aún admiten postular.
+    // El campo del motivo (opcional) solo aplica a avisos de Arrendador que aún admiten postular.
     const pedirMotivo = publicacion.tipo === 'Arrendador' && !cerrada && !postulada;
-    const sinMotivo = pedirMotivo && !motivo.trim();
     const autor = usuariosMock.find((u) => u.idUsuario === publicacion.idUsuario);
     const cuposTexto =
         publicacion.cuposDisponibles > 0
@@ -303,7 +302,7 @@ function DetallePublicacion({ id }: { id: string }) {
                     {pedirMotivo ? (
                         <View style={styles.motivo}>
                             <CustomInput
-                                etiqueta="Tu motivo para postular"
+                                etiqueta="Tu motivo para postular (opcional)"
                                 icono="chatbubble-ellipses-outline"
                                 mostrarIconoInterior={false}
                                 multilinea
@@ -312,7 +311,7 @@ function DetallePublicacion({ id }: { id: string }) {
                                 maxLength={MAX_LARGO_MOTIVO_POSTULACION}
                                 editable={!postulando}
                                 placeholder="Cuéntale al arrendador por qué quieres este cupo"
-                                ayuda={`Obligatorio. ${motivo.length}/${MAX_LARGO_MOTIVO_POSTULACION} caracteres.`}
+                                ayuda={`${motivo.length}/${MAX_LARGO_MOTIVO_POSTULACION} caracteres.`}
                             />
                         </View>
                     ) : null}
@@ -327,7 +326,7 @@ function DetallePublicacion({ id }: { id: string }) {
                     }
                     onPress={accionPrincipal}
                     cargando={postulando}
-                    deshabilitado={cerrada || postulada || sinMotivo}
+                    deshabilitado={cerrada || postulada}
                 />
                 {!cerrada ? <Text style={styles.pieNota}>{cta.nota}</Text> : null}
             </View>
