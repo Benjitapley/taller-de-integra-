@@ -73,17 +73,15 @@ test("categorías, claves, límites y campos protegidos se rechazan antes de la 
   }
 });
 
-test("historial rechaza filtros de otra cuenta y respuestas malformadas", async () => {
+test("historial personal no está disponible: revisión solo administrativa", async () => {
   process.env.WEB_REPORTES_ENABLED = "true";
-  const denied = async () => { throw new Error("No debe consultar"); };
-  for (const query of ["?id_usuario=2", "?cursor=a&cursor=b", "?cursor="]) {
-    assert.equal((await handleReports(new Request(config.origin + "/web-api/reportes" + query, { headers }), config, denied)).status, 422);
-  }
-  for (const response of [{ items: [{ ...report, id_reporte: -1 }], siguiente_cursor: null }, { items: [], siguiente_cursor: "https://evil.invalid" }]) {
-    assert.equal((await handleReports(new Request(config.origin + "/web-api/reportes", { headers }), config, async () => Response.json(response))).status, 503);
+  for (const query of ["", "?id_usuario=2", "?cursor=a&cursor=b", "?cursor="]) {
+    const response = await handleReports(new Request(config.origin + "/web-api/reportes" + query, { headers }), config, async () => { throw new Error("No debe consultar historial"); });
+    assert.equal(response.status, 403);
+    assert.equal("items" in await response.json(), false);
   }
   process.env.WEB_REPORTES_ENABLED = "false";
-  assert.equal((await handleReports(new Request(config.origin + "/web-api/reportes", { headers }), config, denied)).status, 404);
+  assert.equal((await handleReports(new Request(config.origin + "/web-api/reportes", { headers }), config)).status, 404);
 });
 
 test("integrantes solo se consultan con sesión y la respuesta elimina datos ajenos al selector", async () => {
@@ -101,18 +99,6 @@ test("integrantes solo se consultan con sesión y la respuesta elimina datos aje
   assert.equal((await handleReportMembers(request, "7", config, async () => new Response(null, { status: 403 }))).status, 403);
   assert.equal((await handleReportMembers(request, "../7", config)).status, 422);
 });
-
-test("BFF consulta solo el historial propio y filtra campos privados", async () => {
-  process.env.WEB_REPORTES_ENABLED = "true";
-  const request = new Request(config.origin + "/web-api/reportes?cursor=abc.def", { headers });
-  const response = await handleReports(request, config, async (url, options) => {
-    assert.equal(url, config.backend + "/api/reportes/mios?cursor=abc.def");
-    assert.equal(options.method, "GET");
-    return Response.json({ items: [{ ...report, id_denunciante: 77, nota_interna: "reservada" }], siguiente_cursor: null });
-  });
-  assert.deepEqual(await response.json(), { items: [report], siguiente_cursor: null });
-});
-
 
 test("integrantes funciona sin Reportes y conserva errores y cursor sin inventar datos", async () => {
   process.env.WEB_REPORTES_ENABLED = "false";

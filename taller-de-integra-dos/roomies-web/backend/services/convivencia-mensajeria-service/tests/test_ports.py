@@ -41,6 +41,20 @@ def test_reserva_envia_clave_y_payload_congelados(transport):
     assert json.loads(sent.content) == {**PAYLOAD, "id_operacion": str(KEY)}
 
 
+def test_names_only_contains_requested_public_profiles(transport):
+    def handler(request):
+        assert request.url.path == "/local/v1/usuarios/publicos"
+        assert request.url.params["ids"] == "2,3"
+        return httpx.Response(200, json=[
+            {"id_usuario_PK": 2, "nombre": "Camila Demo", "correo": "private@example.com"},
+            {"id_usuario_PK": 3, "nombre": "Tomas Demo"},
+            {"id_usuario_PK": 999, "nombre": "Fuera del arriendo"},
+        ])
+    transport(handler)
+    assert HttpIdentity().names([]) == {}
+    assert HttpIdentity().names([2, 3]) == {2: "Camila Demo", 3: "Tomas Demo"}
+
+
 @pytest.mark.parametrize("body", [
     {**RESERVATION, "id_usuario": 99}, {**RESERVATION, "version_capacidad": 2},
     {**RESERVATION, "cupos_totales": 0}, {**RESERVATION, "otro": "no"},

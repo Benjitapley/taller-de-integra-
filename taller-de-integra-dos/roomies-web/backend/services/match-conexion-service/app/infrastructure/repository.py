@@ -64,6 +64,30 @@ class PostgresConnections:
     def count(self):
         return self.query("SELECT count(*) AS total FROM match_conexion.conexion")["total"]
 
+    def _chat_access(self, id, actor):
+        row = self.query("SELECT * FROM match_conexion.conexion WHERE id_conexion=%s FOR SHARE", (id,))
+        if row is None or row['estado'] != 'Aceptada' or actor not in (row['id_solicitante_FK'],row['id_receptor_FK']):
+            raise RuleViolation("El chat solo está disponible entre contactos aceptados.",403)
+
+    def messages(self, id, actor, before=None):
+        with self.transaction():
+            self._chat_access(id, actor)
+            rows = self.query("SELECT id_mensaje,id_conexion,id_emisor,nombre_emisor,contenido,fecha FROM match_conexion.mensaje WHERE id_conexion=%s AND (%s::bigint IS NULL OR id_mensaje<%s) ORDER BY id_mensaje DESC LIMIT 51", (id,before,before), True)
+            return {'items':list(reversed(rows[:50])), 'antes':rows[49]['id_mensaje'] if len(rows)>50 else None}
+
+    def send_message(self, id, actor, name, content, client_id):
+        with self.transaction():
+            self._chat_access(id, actor)
+            previous = self.query("SELECT * FROM match_conexion.mensaje WHERE id_conexion=%s AND id_emisor=%s AND id_cliente=%s", (id,actor,client_id))
+            if previous and previous['contenido'] != content:
+                raise RuleViolation("El identificador corresponde a otro mensaje.",409)
+            row = previous or self.query("INSERT INTO match_conexion.mensaje(id_conexion,id_emisor,nombre_emisor,contenido,id_cliente) VALUES(%s,%s,%s,%s,%s) ON CONFLICT(id_conexion,id_emisor,id_cliente) DO NOTHING RETURNING *", (id,actor,name[:200],content,client_id))
+            if row is None:
+                row = self.query("SELECT * FROM match_conexion.mensaje WHERE id_conexion=%s AND id_emisor=%s AND id_cliente=%s", (id,actor,client_id))
+            if row['contenido'] != content:
+                raise RuleViolation("El identificador corresponde a otro mensaje.",409)
+            return {key:row[key] for key in ['id_mensaje','id_conexion','id_emisor','nombre_emisor','contenido','fecha']}
+
     def ever_accepted(self, a, b):
         return self.query(
             """SELECT EXISTS (

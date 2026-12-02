@@ -12,6 +12,8 @@ import DevelopmentReviewControl from "@/features/recorrido/DevelopmentReviewCont
 import { ArriendoStatus } from "@/features/recorrido/JourneyStatus";
 import type { MiArriendoVista } from "@/features/recorrido/types";
 import styles from "@/features/recorrido/recorrido.module.css";
+import OwnedRentals from "@/features/recorrido/OwnedRentals";
+import TasksPreviewPage from "@/features/recorrido/TasksPreviewPage";
 
 type PreviewState = "api" | "loading" | "empty" | "error" | "active";
 const isDevelopment = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_ROOMIES_VISUAL_REVIEW === "true";
@@ -47,13 +49,13 @@ export default function MyArriendoPage({ canReport = false }: { canReport?: bool
     ]} /> : null}
     {visibleLoading ? <Card><p role="status">Cargando tu arriendo…</p></Card> : null}
     {!visibleLoading && visibleError ? <Card><p role="alert">{showingPreview ? "No pudimos cargar tu arriendo. Intenta nuevamente." : error}</p><Button onClick={retry}>Reintentar</Button></Card> : null}
-    {visibleEmpty ? <Card><h2>Sin arriendo activo</h2><p>Aún no tienes un arriendo activo.</p><Link href="/mis-postulaciones">Ver mis postulaciones</Link></Card> : null}
+    {visibleEmpty ? <OwnedRentals /> : null}
     {!visibleLoading && !visibleError && visibleArriendo ? <>
       <div className={styles.dashboardLayout}>
         <div className={styles.dashboardMain}>
           <Link className={styles.homeBanner} href="/mi-arriendo/integrantes">
             <span className={styles.iconBubble}><Icon name="home" size={26} /></span>
-            <span><strong>Nuestro lugar</strong><small>Arriendo #{visibleArriendo.id_arriendo} · Publicación #{visibleArriendo.id_publicacion}</small><b>{visibleArriendo.integrantes_activos} integrantes · {visibleArriendo.estado === "Activo" ? "viviendo juntos" : "arriendo finalizado"}</b></span>
+            <span><strong>Nuestro hogar</strong><small>Arriendo #{visibleArriendo.id_arriendo} · Publicación #{visibleArriendo.id_publicacion}</small><b>{visibleArriendo.integrantes_activos} integrantes · {visibleArriendo.estado === "Activo" ? "viviendo juntos" : "arriendo finalizado"}</b></span>
             <span className={styles.cardArrow} aria-hidden="true">›</span>
           </Link>
           {visibleArriendo.estado === "Activo" ? <>
@@ -62,11 +64,7 @@ export default function MyArriendoPage({ canReport = false }: { canReport?: bool
               <span><strong>Chat del arriendo</strong><small>Conversación compartida por integrantes activos</small></span>
               <span className={styles.cardArrow} aria-hidden="true">›</span>
             </Link>
-            <Card className={styles.taskPreview}>
-              <div className={styles.sectionHeading}><h2>Organización de la casa</h2><Link href="/mi-arriendo/tareas">Ver tareas <span aria-hidden="true">›</span></Link></div>
-              <p>Coordina las tareas con los integrantes del arriendo.</p>
-              <Link className={styles.taskPreviewAction} href="/mi-arriendo/tareas"><Icon name="plus" size={19} /> Abrir tareas</Link>
-            </Card>
+            {!showingPreview && <TasksPreviewPage embedded />}
           </> : null}
           <Link className={styles.journeyLink} href="/mi-arriendo/integrantes">
             <span className={styles.iconBubble}><Icon name="user" size={22} /></span>

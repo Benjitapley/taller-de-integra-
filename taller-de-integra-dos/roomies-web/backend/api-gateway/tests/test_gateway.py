@@ -71,6 +71,17 @@ def test_kubero_routes_and_upstream_authorization(kubero, method, path, host, st
     assert result.status_code == status
 
 
+@pytest.mark.parametrize("method,status", [("GET", 200), ("POST", 201), ("GET", 403)])
+def test_kubero_direct_messages_are_never_cached(kubero, method, status):
+    def handler(request):
+        assert request.url.host == "match.test"
+        return reply(status, content=b"{}", headers={"Cache-Control": "public, max-age=300"})
+
+    response = exercise(handler, method, "/conexiones/7/mensajes", settings=kubero)
+    assert response.status_code == status
+    assert response.headers.get_list("cache-control") == ["no-store"]
+
+
 @pytest.mark.parametrize("method,path,status", [
     ("GET", "/docs", 404),
     ("GET", "/openapi.json", 404),

@@ -29,4 +29,4 @@ class User:
     def public(self):
         return {"id_usuario_PK": self.id_usuario, "nombre": self.nombre, "edad": self.age(),
                 "presupuesto": self.presupuesto, "zona_interes": self.zona_interes,
-                "ocupacion": self.ocupacion}
+                "ocupacion": self.ocupacion, "ciudad": self.ciudad, "sobre_mi": self.sobre_mi}

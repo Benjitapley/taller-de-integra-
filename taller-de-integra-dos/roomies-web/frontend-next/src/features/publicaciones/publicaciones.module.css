@@ -1,6 +1,9 @@
 .publishContent { max-width: 811px; padding-top: 15px; }
 .typeGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 21px; }
 .publishInfo { margin-top: 26px; color: var(--muted); font-size: 13px; }
+.choiceInfo { margin-top: 26px; padding: 24px; background: var(--soft); border: 1px solid var(--line); border-radius: 20px; }
+.choiceInfo h2 { margin: 0 0 8px; font-size: 18px; color: var(--primary); }
+.choiceInfo p { margin: 0; font-size: 14px; color: var(--muted); }
 .formSection { padding: 24px; border: 1px solid var(--line); border-radius: 20px; background: white; }
 .backButton { padding: 0; border: 0; background: transparent; color: var(--primary); font-weight: 700; cursor: pointer; }
 .formSection > h2 { margin: 20px 0 5px; font-size: 22px; color: var(--primary); }

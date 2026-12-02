@@ -9,6 +9,7 @@ import jwt
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, Header, Path, Query, Request
+from pydantic import BaseModel, ConfigDict, Field
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -141,6 +142,17 @@ def create_app(instance=None, run_recovery=True):
                 raise ServiceError("FORBIDDEN", "No tienes acceso al arriendo.", 403)
             return application_service.repository.get(id, identity.user_id, owner=True)
 
+    class ResponsibleChange(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+        id_usuario: Annotated[int, Field(strict=True, gt=0, le=9223372036854775807)]
+
+    @application.patch("/api/arriendos/{id}/responsable", response_model=Rental, responses=errors)
+    def change_responsible(id: Annotated[int, Path(gt=0)], data: ResponsibleChange, identity=Depends(confirmed_actor), application_service=Depends(service)):
+        publication = application_service.repository.rental_publication(id)
+        if application_service.publications.owner(publication) != identity.user_id:
+            raise ServiceError("FORBIDDEN", "Solo el dueño puede cambiar al responsable.", 403)
+        return application_service.repository.change_responsible(id, data.id_usuario)
+
     @application.get("/api/arriendos/{id}/integrantes")
     def members(id: Annotated[int, Path(gt=0, le=9223372036854775807)],
                 limite: Annotated[int, Query(ge=1, le=100)] = 20,
@@ -171,7 +183,16 @@ def create_app(instance=None, run_recovery=True):
             owner = application_service.publications.owned_by(publication, identity.user_id, token)
         rows = repository.members(id, identity.user_id, owner, after, limite)
         next_cursor = jwt.encode({**context, "after": rows[limite-1]["id_pertenencia"]}, secret, algorithm="HS256") if len(rows) > limite else None
-        return {"items": [{"id_usuario": row["id_usuario"], "nombre": None,
+        names = {}
+        lookup = getattr(application_service.identity, "names", None)
+        if callable(lookup):
+            try:
+                result = lookup([row["id_usuario"] for row in rows[:limite]])
+                if isinstance(result, dict):
+                    names = result
+            except ServiceError:
+                pass  # La caída de perfiles no quita el acceso al arriendo.
+        return {"items": [{"id_usuario": row["id_usuario"], "nombre": names.get(row["id_usuario"]),
                   "fecha_ingreso": row["fecha_ingreso"], "activo": row["activo"],
                   "es_responsable": row["es_responsable"]} for row in rows[:limite]], "siguiente_cursor": next_cursor,
                 "puede_retirar": owner is True}

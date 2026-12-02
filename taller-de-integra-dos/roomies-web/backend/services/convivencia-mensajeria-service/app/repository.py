@@ -48,7 +48,7 @@ class PostgresRepository:
         with self.transaction() as c:
             row = c.execute("""SELECT a.id_arriendo,a.id_publicacion,a.cupos_totales,a.version_capacidad,a.estado,
                 (SELECT count(*) FROM convivencia_mensajeria.pertenencia p WHERE p.id_arriendo=a.id_arriendo AND p.estado='Activa') AS ocupacion
-                ,(SELECT CASE WHEN p.estado='Activa' THEN p.id_usuario ELSE NULL END FROM convivencia_mensajeria.pertenencia p WHERE p.id_arriendo=a.id_arriendo ORDER BY p.id_pertenencia LIMIT 1) AS id_responsable
+                ,COALESCE((SELECT p.id_usuario FROM convivencia_mensajeria.pertenencia p WHERE p.id_arriendo=a.id_arriendo AND p.id_usuario=a.id_responsable AND p.estado='Activa'),(SELECT p.id_usuario FROM convivencia_mensajeria.pertenencia p WHERE p.id_arriendo=a.id_arriendo AND p.estado='Activa' ORDER BY p.id_pertenencia LIMIT 1)) AS id_responsable
                 FROM convivencia_mensajeria.arriendo a
                 WHERE a.id_arriendo=%s AND (%s OR EXISTS (SELECT 1 FROM convivencia_mensajeria.pertenencia p
                   WHERE p.id_arriendo=a.id_arriendo AND p.id_usuario=%s AND p.estado='Activa'))""", (rental_id, owner, user_id)).fetchone()
@@ -205,6 +205,8 @@ class PostgresRepository:
 
     def create_task(self, rental_id, user_id, title, description, assignee):
         with self.transaction() as c:
+            if assignee is not None:
+                self._require_responsible(c, rental_id, user_id)
             self._active_member(c, rental_id, user_id)
             if assignee is not None:
                 self._validate_assignee(c, rental_id, assignee)
@@ -223,6 +225,7 @@ class PostgresRepository:
     def reassign_task(self, task_id, user_id, assignee):
         rental_id = self.task_rental(task_id)
         with self.transaction() as c:
+            self._require_responsible(c, rental_id, user_id)
             self._active_member(c, rental_id, user_id)
             if assignee is not None:
                 self._validate_assignee(c, rental_id, assignee)
@@ -269,6 +272,19 @@ class PostgresRepository:
             params.append(limit + 1)
             return c.execute("""SELECT id_pertenencia,id_usuario,creada_en AS fecha_ingreso,
                 estado='Activa' AS activo,
-                id_pertenencia=(SELECT min(first.id_pertenencia) FROM convivencia_mensajeria.pertenencia first WHERE first.id_arriendo=%s) AS es_responsable FROM convivencia_mensajeria.pertenencia
+                id_usuario=COALESCE((SELECT a.id_responsable FROM convivencia_mensajeria.arriendo a WHERE a.id_arriendo=%s AND EXISTS(SELECT 1 FROM convivencia_mensajeria.pertenencia p WHERE p.id_arriendo=a.id_arriendo AND p.id_usuario=a.id_responsable AND p.estado='Activa')),(SELECT first.id_usuario FROM convivencia_mensajeria.pertenencia first WHERE first.id_arriendo=pertenencia.id_arriendo AND first.estado='Activa' ORDER BY first.id_pertenencia LIMIT 1)) AS es_responsable FROM convivencia_mensajeria.pertenencia
                 WHERE id_arriendo=%s AND estado='Activa'""" + seek +
                 " ORDER BY creada_en,id_pertenencia LIMIT %s", params).fetchall()
+
+    @staticmethod
+    def _require_responsible(c, rental_id, user_id):
+        row = c.execute("""SELECT COALESCE((SELECT p.id_usuario FROM convivencia_mensajeria.pertenencia p WHERE p.id_arriendo=a.id_arriendo AND p.id_usuario=a.id_responsable AND p.estado='Activa'),(SELECT p.id_usuario FROM convivencia_mensajeria.pertenencia p WHERE p.id_arriendo=a.id_arriendo AND p.estado='Activa' ORDER BY p.id_pertenencia LIMIT 1)) AS responsible FROM convivencia_mensajeria.arriendo a WHERE a.id_arriendo=%s FOR SHARE OF a""", (rental_id,)).fetchone()
+        if row is None or row['responsible'] != user_id:
+            raise ServiceError("TASK_FORBIDDEN", "Solo el responsable de convivencia puede asignar tareas.", 403)
+
+    def change_responsible(self, rental_id, user_id):
+        with self.transaction() as c:
+            c.execute("SELECT id_arriendo FROM convivencia_mensajeria.arriendo WHERE id_arriendo=%s FOR UPDATE", (rental_id,))
+            self._validate_assignee(c, rental_id, user_id)
+            c.execute("UPDATE convivencia_mensajeria.arriendo SET id_responsable=%s WHERE id_arriendo=%s", (user_id, rental_id))
+        return self.get(rental_id, user_id)

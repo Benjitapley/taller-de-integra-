@@ -7,7 +7,7 @@ import { TasksView } from "./ConvivenciaViews";
 import type { EstadoRecurso, EstadoTarea, IntegranteArriendoDto, TareaDto } from "./types";
 import styles from "./recorrido.module.css";
 
-export default function TasksPreviewPage() {
+export default function TasksPreviewPage({ embedded = false }: { embedded?: boolean }) {
   const [state, setState] = useState<EstadoRecurso<TareaDto[]>>({ status: "loading" });
   const [members, setMembers] = useState<IntegranteArriendoDto[]>([]);
   const [currentUserId, setCurrentUserId] = useState<number>();
@@ -63,7 +63,10 @@ export default function TasksPreviewPage() {
   useEffect(() => {
     const token = generation;
     queueMicrotask(() => void load());
-    return () => { token.current++; };
+    const refresh = () => { if (!pending.current && document.visibilityState === "visible") void load(); };
+    const interval = window.setInterval(refresh, 5000);
+    window.addEventListener("focus",refresh);
+    return () => { token.current++; window.clearInterval(interval); window.removeEventListener("focus",refresh); };
   }, [load]);
   async function mutate(path: string, method: string, body: object): Promise<boolean> {
     if (pending.current) return false;
@@ -115,9 +118,11 @@ export default function TasksPreviewPage() {
     } catch { if (version === generation.current) setError("No se pudieron cargar más tareas. Puedes reintentar."); }
     finally { pending.current = false; setBusy(false); }
   }
-  return <main>
-    <PageHeader title="Tareas del arriendo" description="Organiza las responsabilidades del hogar." />
-    <p><Link href="/mi-arriendo">Volver a Mi arriendo</Link></p>
+  const Surface = embedded ? "section" : "main";
+  const canAssign = members.some(member=>member.activo && member.es_responsable && member.id_usuario===currentUserId);
+  return <Surface aria-label={embedded ? "Tareas del hogar" : undefined}>
+    {!embedded && <><PageHeader title="Tareas del arriendo" description="Organiza las responsabilidades del hogar." />
+    <p><Link href="/mi-arriendo">Volver a Mi arriendo</Link></p></>}
     {state.status !== "forbidden" ? <div className={styles.taskToolbar}>
       <label>Estado <select aria-label="Filtrar por estado" value={filter} disabled={busy || state.status === "loading"} onChange={event => {
         generation.current++; setFilter(event.target.value as EstadoTarea | ""); setCursor(null); setState({ status: "loading" }); setNotice(""); setError("");
@@ -127,10 +132,10 @@ export default function TasksPreviewPage() {
     {notice ? <p role="status">{notice}</p> : null}
     {busy ? <p role="status">Guardando o cargando tareas…</p> : null}
     {error ? <p role="alert">{error}</p> : null}
-    <TasksView state={state} members={members} busy={busy} currentUserId={currentUserId} error={error} onRetry={() => void load()}
+    <TasksView state={state} members={members} canAssign={canAssign} busy={busy} currentUserId={currentUserId} error={error} onRetry={() => void load()}
       onCreate={busy || !rentalId ? undefined : input => mutate(`/web-api/arriendos/${rentalId}/tareas`, "POST", input)}
-      onAssign={(id, id_asignado) => void mutate(`/web-api/tareas/${id}`, "PATCH", { id_asignado })}
+      onAssign={canAssign ? (id, id_asignado) => void mutate(`/web-api/tareas/${id}`, "PATCH", { id_asignado }) : undefined}
       onComplete={id => void mutate(`/web-api/tareas/${id}/estado`, "PATCH", { estado: "Completada" })} />
     {cursor && state.status === "ready" ? <Button disabled={busy} onClick={() => void more()}>Más tareas</Button> : null}
-  </main>;
+  </Surface>;
 }

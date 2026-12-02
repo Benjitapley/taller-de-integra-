@@ -9,7 +9,8 @@ import { ArriendoStatus } from "@/features/recorrido/JourneyStatus";
 import type { ArriendoDto } from "@/features/recorrido/types";
 import styles from "@/features/recorrido/recorrido.module.css";
 
-export default function OwnerRentalView({ rentalId }: { rentalId: string }) {
+export default function OwnerRentalView({ rentalId, embedded = false, title }: { rentalId: string; embedded?: boolean; title?: string }) {
+  const [publicationTitle, setPublicationTitle] = useState(title ?? "");
   const [rental, setRental] = useState<ArriendoDto | null>(null);
   const [status, setStatus] = useState<"loading" | "ready" | "error" | "forbidden" | "missing">("loading");
   const [version, setVersion] = useState(0);
@@ -25,26 +26,31 @@ export default function OwnerRentalView({ rentalId }: { rentalId: string }) {
           !["Activo", "Finalizado"].includes(data.estado) ||
           ![data.cupos_totales, data.integrantes_activos, data.cupos_disponibles].every(value => Number.isSafeInteger(value) && value >= 0) ||
           data.integrantes_activos + data.cupos_disponibles !== data.cupos_totales) throw new Error();
+      if (!title) {
+        const publication = await fetch(`/web-api/publicaciones/${data.id_publicacion}`, { cache: "no-store", signal });
+        if (publication.ok) { const item = await publication.json(); setPublicationTitle(item.titulo ?? "Tu arriendo"); }
+      }
       setRental(data);
       setStatus("ready");
     } catch { if (!signal.aborted) setStatus("error"); }
-  }, [rentalId]);
+  }, [rentalId, title]);
   useEffect(() => {
     const controller = new AbortController();
     void Promise.resolve().then(() => load(controller.signal));
     return () => controller.abort();
   }, [load, version]);
 
-  return <main>
-    <PageHeader title="Arriendo de tu publicación" description="Consulta la ocupación y los integrantes autorizados de esta publicación." />
-    <p><Link href="/mis-publicaciones">Volver a Mis publicaciones</Link></p>
+  const Surface = embedded ? "section" : "main";
+  return <Surface>
+    {!embedded && <PageHeader title="Arriendo de tu publicación" description="Consulta la ocupación y los integrantes autorizados de esta publicación." />}
+    {!embedded && <p><Link href="/mi-arriendo">Volver a mis arriendos</Link></p>}
     {status === "loading" ? <Card><p role="status">Cargando información del arriendo…</p></Card> : null}
     {status === "error" ? <Card><p role="alert">No pudimos cargar el arriendo. Intenta nuevamente.</p><Button onClick={() => { setStatus("loading"); setVersion(value => value + 1); }}>Reintentar</Button></Card> : null}
     {status === "forbidden" ? <Card><p role="alert">No tienes permiso para consultar este arriendo.</p></Card> : null}
     {status === "missing" ? <Card><p role="status">No se encontró un arriendo para esta publicación.</p></Card> : null}
-    {status === "ready" && rental ? <Card>
-      <div className={styles.header}><div><h2 style={{ margin: 0 }}>Arriendo #{rental.id_arriendo}</h2>
-        <p style={{ margin: "6px 0 0" }}><Link href={`/publicaciones/${rental.id_publicacion}`}>Ver publicación #{rental.id_publicacion}</Link></p></div>
+    {status === "ready" && rental ? <Card className={styles.groupCard}>
+      <div className={styles.header}><div><h2 style={{ margin: 0 }}>{publicationTitle || "Tu arriendo"}</h2>
+        <p style={{ margin: "6px 0 0" }}><Link href={`/publicaciones/${rental.id_publicacion}`}>Ver publicación</Link></p></div>
         <ArriendoStatus estado={rental.estado} />
       </div>
       <div className={styles.facts}>
@@ -55,5 +61,5 @@ export default function OwnerRentalView({ rentalId }: { rentalId: string }) {
       <div className={styles.actions}><Link className={styles.actionLink} href={`/mi-arriendo/${rental.id_arriendo}/integrantes`}>Ver integrantes</Link></div>
       <p>La vista de dueño permite consultar integrantes. Las conversaciones y tareas son privadas para integrantes autorizados.</p>
     </Card> : null}
-  </main>;
+  </Surface>;
 }

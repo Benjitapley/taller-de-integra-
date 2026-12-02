@@ -14,7 +14,7 @@ class HttpProfiles:
             result=response.json()
             if not isinstance(result,list) or any(not isinstance(row,dict) or type(row.get("id_usuario_PK")) is not int for row in result):
                 raise ValueError()
-            fields={"id_usuario_PK","nombre","edad","presupuesto","zona_interes","ocupacion"}
+            fields={"id_usuario_PK","nombre","edad","presupuesto","zona_interes","ocupacion","ciudad","sobre_mi"}
             return [{k:v for k,v in row.items() if k in fields} for row in result]
         except Exception:
             raise DependencyUnavailable() from None

@@ -33,6 +33,7 @@ class ImagesPort(Protocol):
 
 class OwnersPort(Protocol):
     def exists(self, user_id: int) -> bool: ...
+    def summaries(self, user_ids: list[int]) -> dict: ...
 
 
 class Publications:
@@ -161,6 +162,13 @@ class Publications:
         after=pagination.decode(cursor,scope) if cursor is not None else None
         rows=self.repository.applications(owner=actor_id if publication is None else None,publication=publication,limit=limit+1,after=after,state=state)
         items=rows[:limit]
+        if publication is not None and self.owners is not None:
+            try:
+                profiles=self.owners.summaries(sorted({item["id_usuario"] for item in items}))
+                if isinstance(profiles,dict):
+                    items=[{**item,"nombre_postulante":profiles.get(item["id_usuario"],{}).get("nombre")} for item in items]
+            except DependencyUnavailable:
+                pass
         last={"fecha_publicacion":items[-1]["fecha_postulacion"],"id_publicacion":items[-1]["id_postulacion"]} if items else None
         return {"items":items,"siguiente_cursor":pagination.encode(last,scope) if len(rows)>limit else None}
 

@@ -37,7 +37,7 @@ export default function RemoveMember({ rentalId, members, onRemoved }: {
     } catch (caught) { setError(caught instanceof Error ? caught.message : "No se pudo confirmar el retiro."); }
     finally { inFlight.current = false; setBusy(false); }
   }
-  return <Card>
+  return <Card className={styles.groupCard}>
     <h2>Gestión de integrantes</h2>
     <p>Como dueño del aviso puedes retirar a un integrante del arriendo. Esta acción es distinta del retiro voluntario de una postulación.</p>
     {error ? <p role="alert">{error}</p> : null}

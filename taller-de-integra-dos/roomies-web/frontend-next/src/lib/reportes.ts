@@ -23,7 +23,7 @@ export function publicReport(value: unknown): Report {
   return Object.fromEntries(responseFields.map(key => [key, report[key]])) as Report;
 }
 
-const unavailable = () => authReply(503, { detail: "No pudimos confirmar la operación. Revisa tus reportes antes de volver a enviarlo." });
+const unavailable = () => authReply(503, { detail: "No pudimos confirmar la operación. Reintenta el mismo envío para evitar duplicados." });
 const invalid = () => authReply(422, { detail: "Revisa los datos del reporte." });
 
 export async function handleReports(request: Request, config: WebAuthConfig | null = authConfig(), transport: Transport = fetch) {
@@ -56,10 +56,7 @@ export async function handleReports(request: Request, config: WebAuthConfig | nu
     } catch { return invalid(); }
     path = "/api/reportes";
   } else if (request.method === "GET") {
-    if ([...query.keys()].some(key => key !== "cursor" || query.getAll(key).length !== 1)) return invalid();
-    const cursor = query.get("cursor");
-    if (cursor !== null && !/^[A-Za-z0-9_.-]{1,512}$/.test(cursor)) return invalid();
-    path = "/api/reportes/mios" + (cursor === null ? "" : "?" + query.toString());
+    return authReply(403, { detail: "La revisión de reportes está disponible en el panel administrativo." });
   } else {
     return authReply(405, { detail: "Método no permitido." }, { Allow: "GET, POST" });
   }
@@ -76,7 +73,7 @@ export async function handleReports(request: Request, config: WebAuthConfig | nu
       : "Tu cuenta no puede consultar estos reportes." });
     if (response.status === 404) return authReply(404, { detail: sending ? "El objetivo del reporte no está disponible." : "No se encontraron reportes para esta sesión." });
     if (response.status === 422) return invalid();
-    if (response.status === 409) return authReply(409, { detail: "La clave de envío ya corresponde a otro reporte. Revisa tus reportes antes de repetirlo." });
+    if (response.status === 409) return authReply(409, { detail: "La clave de envío ya corresponde a otro reporte. Reintenta el envío original." });
     if (response.status === 429) return authReply(429, { detail: "Espera unos minutos antes de volver a intentarlo." });
     if (response.status !== (sending ? 201 : 200)) return unavailable();
     const data = await response.json();

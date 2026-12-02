@@ -6,7 +6,9 @@ import ts from "typescript";
 const transpile = (source) => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 const moduleURL = (source) => `data:text/javascript;base64,${Buffer.from(transpile(source)).toString("base64")}`;
 const gateway = (await readFile(new URL("../src/lib/auth/gateway.ts", import.meta.url), "utf8")).replace('import "server-only";', "");
-const validation = moduleURL(await readFile(new URL("../src/features/publicaciones/validation.ts", import.meta.url), "utf8"));
+const limits = moduleURL(await readFile(new URL("../src/features/publicaciones/publication-limits.ts", import.meta.url), "utf8"));
+const { boundedNumber } = await import(limits);
+const validation = moduleURL((await readFile(new URL("../src/features/publicaciones/validation.ts", import.meta.url), "utf8")).replace('"./publication-limits"', JSON.stringify(limits)));
 const source = (await readFile(new URL("../src/lib/publicaciones/server.ts", import.meta.url), "utf8"))
   .replace('import "server-only";', "")
   .replace('"../auth/gateway"', JSON.stringify(moduleURL(gateway)))
@@ -170,7 +172,7 @@ test("precio CLP conserva extremos y rechaza fracciones, negativos y exceso", ()
     const form = validForm(); form.set("precio", price);
     assert.equal(validatePublicationForm(form), null);
   }
-  for (const price of ["-1", "1.5", "10000001", "1e3"]) {
+  for (const price of ["-1", "1.5", "10000001", "1000000000000", "1e3"]) {
     const form = validForm(); form.set("precio", price);
     assert.match(validatePublicationForm(form), /precio/);
   }
@@ -345,28 +347,52 @@ test("multipart de edición conserva archivos, IDs y boundary generado por el tr
   assert.equal(response.status, 200);
 });
 
-test("solo se envían campos y enumeraciones del contrato Sprint 3 v2", () => {
+test("tipos de aviso y campos admitidos; la categoría se deriva en el servicio", () => {
   for (const field of ["categoria", "ubicacion", "permitir_comentarios", "cupos_min", "cupos_disponibles", "ids_atributos_evaluables"]) {
     const form = validForm(); form.set(field, "1");
     assert.match(validatePublicationForm(form), /no permitidos/);
   }
   const form = validForm(); form.set("tipo", "Compartida");
-  assert.match(validatePublicationForm(form), /arrendador/);
+  assert.equal(validatePublicationForm(form), null);
   form.set("tipo", "Arrendador"); form.set("tipo_vivienda", "habitacion");
   assert.match(validatePublicationForm(form), /vivienda/);
 });
 
+test("capacidad de 1 a 10 y valores del formulario se ajustan al rango", () => {
+  for (const total of ["1", "10"]) {
+    const form = validForm(); form.set("cupos_totales", total);
+    assert.equal(validatePublicationForm(form), null);
+  }
+  for (const total of ["0", "11", "2.5", "2147483647"]) {
+    const form = validForm(); form.set("cupos_totales", total);
+    assert.match(validatePublicationForm(form), /capacidad/);
+  }
+  assert.equal(boundedNumber("10000001", 0, 10000000), "10000000");
+  assert.equal(boundedNumber("-1", 0, 10000000), "0");
+  assert.equal(boundedNumber("11", 1, 10), "10");
+  assert.equal(boundedNumber("", 1, 10), "");
+});
+
+test("crear y editar oportunidades compartidas conserva el tipo sin enviar campos ajenos", async () => {
+  for (const id of [undefined, "42"]) {
+    const form = validForm(); form.set("tipo", "Compartida");
+    const request = new Request(`${config.origin}/web-api/publicaciones${id ? "/42" : ""}`, { method: id ? "PUT" : "POST", headers: { Cookie: cookie, Origin: config.origin, "X-Haycupo-CSRF": "1" }, body: form });
+    const response = await handleSavePublication(request, config, async (_url, options) => {
+      assert.equal(options.body.get("tipo"), "Compartida");
+      assert.equal(options.body.has("categoria"), false);
+      return Response.json({ id_publicacion: 42, tipo: "Compartida" }, { status: id ? 200 : 201 });
+    }, id);
+    assert.equal(response.status, id ? 200 : 201);
+  }
+});
+
+
 test("editar Compartida conserva el origen y devuelve un conflicto de Listado", async () => {
-  const form = validForm();
-  form.set("tipo", "Compartida");
-  const request = new Request(config.origin + "/web-api/publicaciones/42", {
-    method: "PUT", body: form, headers: { cookie, Origin: config.origin, "X-Haycupo-CSRF": "1" },
-  });
-  const result = await handleSavePublication(request, config, async (url, options) => {
-    assert.equal(url, config.backend + "/api/publicaciones/42");
-    assert.equal(options.body.get("tipo"), "Compartida");
-    return Response.json({ codigo: "conflicto", mensaje: "El origen no puede modificarse." }, { status: 409 });
-  }, "42");
-  assert.equal(result.status, 409);
-  assert.equal((await result.json()).codigo, "conflicto");
+  const form = validForm();form.set("tipo", "Compartida");
+  const request = new Request(config.origin + "/web-api/publicaciones/42", {method:"PUT",body:form,headers:{cookie,Origin:config.origin,"X-Haycupo-CSRF":"1"}});
+  const result=await handleSavePublication(request,config,async(url,options)=>{
+    assert.equal(url,config.backend+"/api/publicaciones/42");assert.equal(options.body.get("tipo"),"Compartida");
+    return Response.json({codigo:"conflicto",mensaje:"El origen no puede modificarse."},{status:409});
+  },"42");
+  assert.equal(result.status,409);assert.equal((await result.json()).codigo,"conflicto");
 });

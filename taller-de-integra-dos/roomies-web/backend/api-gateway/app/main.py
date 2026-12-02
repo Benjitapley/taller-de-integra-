@@ -1,5 +1,6 @@
 from contextlib import asynccontextmanager
 import logging
+import re
 
 import httpx
 from fastapi import FastAPI, Request
@@ -21,6 +22,7 @@ class RouteGuard:
         private = (path.startswith("/api/usuarios/me") or path.rstrip("/") in {"/usuarios/me", "/api/publicaciones/mias", "/api/mis-publicaciones"}
                    or path.startswith("/api/arriendos/") or path.startswith("/api/tareas/")
                    or path.startswith("/api/conversaciones/") or path == "/api/conversaciones"
+                   or re.fullmatch(r"/conexiones/[1-9][0-9]*/mensajes", path) is not None
                    or path.startswith("/api/postulaciones/")
                    or (path.startswith("/api/publicaciones/") and path.endswith("/detalle"))
                    or (path.startswith("/api/publicaciones") and scope["method"] != "GET"))

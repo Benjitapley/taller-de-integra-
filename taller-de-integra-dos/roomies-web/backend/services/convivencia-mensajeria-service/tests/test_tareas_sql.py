@@ -38,7 +38,7 @@ def status(expected, operation):
 def test_tarea_creada_reasignada_y_completada_persiste_en_otra_conexion(repository, rental, migrated_database):
     task = repository.create_task(rental, 2, "Tarea cruzada", "Cocina", None)
     assert task["estado"] == "Pendiente" and task["id_asignado"] is None
-    assert repository.reassign_task(task["id_tarea"], 3, 3)["id_asignado"] == 3
+    assert repository.reassign_task(task["id_tarea"], 2, 3)["id_asignado"] == 3
     status(403, lambda: repository.complete_task(task["id_tarea"], 2))
     assert repository.complete_task(task["id_tarea"], 3)["estado"] == "Completada"
     rows, cursor = PostgresRepository().list_tasks(rental, 2, "Completada", None, 20)
@@ -116,3 +116,16 @@ def test_completado_concurrente_con_retiro_no_salta_revocacion(repository, renta
         future.result(timeout=5)
     rows, _ = repository.list_tasks(rental, 2, "Pendiente", None, 20)
     assert len(rows) == 1 and rows[0]["id_asignado"] is None
+
+
+def test_only_responsible_assigns_after_persisted_change(repository, rental):
+    task = repository.create_task(rental, 3, "Para cualquiera", None, None)
+    status(403, lambda: repository.create_task(rental, 3, "No autorizada", None, 2))
+    status(403, lambda: repository.reassign_task(task["id_tarea"], 3, 3))
+    repository.change_responsible(rental, 3)
+    assert PostgresRepository().get(rental, 2)["id_responsable"] == 3
+    rows = repository.members(rental, 2)
+    assert [member["id_usuario"] for member in rows if member["es_responsable"]] == [3]
+    status(403, lambda: repository.reassign_task(task["id_tarea"], 2, 2))
+    assert repository.reassign_task(task["id_tarea"], 3, 2)["id_asignado"] == 2
+    status(422, lambda: repository.change_responsible(rental, 99))

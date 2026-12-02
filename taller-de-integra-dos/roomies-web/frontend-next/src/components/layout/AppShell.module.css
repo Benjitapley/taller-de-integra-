@@ -13,6 +13,7 @@
 .sidebarSecondary { margin: 20px 10px 22px; font-size: 11px; }
 .sidebarSecondary > a { display: inline-block; padding: 8px 0; }
 .userMenu { position: relative; }
+.userMenu .adminLink { display: block; padding: 9px 0; color: var(--primary); font-size: 13px; font-weight: 700; text-decoration: none; }
 .userMenu button { display: flex; align-items: center; gap: 6px; padding: 8px 0; border: 0; background: none; color: var(--muted); cursor: pointer; text-align: left; font-size: 11px; }
 .userPanel { padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); overflow-wrap: anywhere; }
 .userPanel p { margin: 6px 0; }
