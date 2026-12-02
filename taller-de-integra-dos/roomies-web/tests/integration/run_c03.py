@@ -282,6 +282,10 @@ def main():
                     if ".down." not in migration.name:
                         database.execute(migration.read_text(encoding="utf-8"))
 
+            if args.departures:
+                from private_v1_retiro import prepare_historical_departures
+                prepare_historical_departures(database, ROOT)
+
         if args.reports:
             with psycopg.connect(admin,autocommit=True) as database:
                 database.execute("CREATE ROLE sql_reportes LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS")
