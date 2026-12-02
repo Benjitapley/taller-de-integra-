@@ -37,3 +37,6 @@
 .actions a { color: var(--primary); font-weight: 700; font-size: 13px; }
 .actions .primaryAction, .actions .secondaryAction { font-size: 12px; }
 @media (max-width: 850px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+.moderationNotice { margin-top: 14px; padding: 13px 15px; border: 1px solid #efd3aa; border-radius: 12px; background: #fff8e9; color: #754800; font-size: 13px; line-height: 1.5; }
+.moderationNotice p { margin: 5px 0 0; }

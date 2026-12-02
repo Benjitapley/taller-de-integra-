@@ -117,6 +117,7 @@ export default function MyPublications() {
             <p className={styles.location}><Icon name="home" size={15} />{[item.comuna?.nombre, item.region?.nombre].filter(Boolean).join(", ") || item.ubicacion || "Sin ubicación"}</p>
             <strong className={styles.price}>{formatPrice(item.precio)} <small>{shared ? "/ persona al mes" : "/ mes"}</small></strong>
             <p className={styles.meta}>{shared ? `Aviso para compartir arriendo · Busca ${item.cupos_totales ?? "—"} personas` : `${item.cupos_disponibles ?? "Por confirmar"} cupos disponibles · ${item.cupos_totales ?? "—"} personas de capacidad`}</p>
+            {item.oculta_por_moderacion && <div className={styles.moderationNotice}><strong>Publicación oculta por administración</strong><p>No aparece en Inicio ni en las búsquedas. Puedes editarla, pero solo la administración puede volver a mostrarla.</p></div>}
             <div className={styles.actions}>
               <Link className={shared ? styles.primaryAction : styles.secondaryAction} href={`/publicaciones/${item.id_publicacion}`}>Ver detalle</Link>
               {!shared && <Link className={styles.primaryAction} href={`/postulantes/${item.id_publicacion}`}>Revisar solicitudes</Link>}

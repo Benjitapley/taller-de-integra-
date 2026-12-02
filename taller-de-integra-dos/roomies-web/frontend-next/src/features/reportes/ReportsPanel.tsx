@@ -17,7 +17,7 @@ export default function ReportsPanel({ target }: { target?: ReportTarget }) {
   const operation = useRef<{ body: string; key: string } | null>(null);
   const submitting = useRef(false);
   const submission = useRef<AbortController | null>(null);
-  const targetText = target && ("id_usuario_reportado" in target ? `Usuario #${target.id_usuario_reportado}` : `Publicación #${target.id_publicacion_reportada}`);
+  const targetText = target && `Publicación #${target.id_publicacion_reportada}`;
 
   useEffect(() => () => submission.current?.abort(), []);
 
@@ -45,8 +45,8 @@ export default function ReportsPanel({ target }: { target?: ReportTarget }) {
       if (!response.ok) { setSendError(data.detail || "No se pudo enviar el reporte. Conservamos lo que escribiste."); return; }
       if (response.status !== 201 || !Number.isSafeInteger(data.id_reporte) || data.id_reporte <= 0 ||
           data.categoria !== categoria || data.descripcion !== descripcion ||
-          data.id_usuario_reportado !== ("id_usuario_reportado" in target ? target.id_usuario_reportado : null) ||
-          data.id_publicacion_reportada !== ("id_publicacion_reportada" in target ? target.id_publicacion_reportada : null)) throw new Error();
+          data.id_usuario_reportado !== null ||
+          data.id_publicacion_reportada !== target.id_publicacion_reportada) throw new Error();
       setSent(data);
     } catch {
       if (!controller.signal.aborted) setSendError("No pudimos confirmar el envío. Reintenta el mismo envío; conservaremos su identificador para evitar duplicados.");
@@ -64,7 +64,6 @@ export default function ReportsPanel({ target }: { target?: ReportTarget }) {
         <Button variant="secondary" onClick={() => { setSent(null); setCategory(""); setDescription(""); setConfirm(false); operation.current = null; }}>Enviar otro reporte</Button>
       </div> : <form onSubmit={send}>
         <p>{targetText}</p>
-        {"id_usuario_reportado" in target && <p>Puedes reportar a personas con quienes tuviste una conexión aceptada o compartiste arriendo. El servidor verifica el permiso.</p>}
         <fieldset className={styles.form} disabled={sending} aria-busy={sending}>
           <label htmlFor="report-category">Categoría</label>
           <select id="report-category" name="categoria" value={category} onChange={event => setCategory(event.target.value)} required>

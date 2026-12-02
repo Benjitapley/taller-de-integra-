@@ -274,6 +274,7 @@ def main():
         admin = admin.rsplit("/", 1)[0] + "/roomies_sprint2_disposable"
         with psycopg.connect(admin, autocommit=True) as database:
             database.execute((ROOT / "backend/local_stack/bootstrap.sql").read_text(encoding="utf-8"))
+            database.execute((ROOT / "backend/services/auth-users-service/migrations/003_administration_read.up.sql").read_text(encoding="utf-8"))
             database.execute("CREATE ROLE sql_convivencia_mensajeria LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS")
             database.execute("GRANT CONNECT ON DATABASE roomies_sprint2_disposable TO sql_convivencia_mensajeria")
             database.execute((ROOT / "supabase/migrations/20261123213932_scrum111_perfil_comun.sql").read_text(encoding="utf-8").replace(",anon,authenticated", ""))
@@ -297,7 +298,7 @@ def main():
         admin_key = "sb_secret_disposable_c03_only_000000000000"
         with IdentityFixture(admin_key=admin_key) as identity, FaultProxy(origins["convivencia"], lambda method, path: path == "/internal/incorporaciones") as admission_proxy, FaultProxy(origins["listado"], lambda method, path: method in {"PUT", "DELETE"} and ("/reservas/" in path or (args.departures and path.endswith("/ocupacion")))) as callbacks, httpx.Client(timeout=20, trust_env=False) as client:
             allowed = [pg_port, identity.server.server_port, admission_proxy.server.server_port, callbacks.server.server_port, *[int(value.rsplit(":", 1)[1]) for value in origins.values()]]
-            common = {**clean, "ROOMIES_LOCAL_MODE": "1", "ROOMIES_RUNTIME_MODE": "disposable", "ROOMIES_PERSISTENCE_LAYOUT": "private-v1", "ROOMIES_TEST_RUNNER": "disposable-only", "ROOMIES_ALLOWED_PORTS": json.dumps(allowed), "ROOMIES_AUTH_PROVIDER_URL": identity.origin, "ROOMIES_AUTH_PUBLISHABLE_KEY": identity.publishable_key, "ROOMIES_CURSOR_SECRET": "synthetic-c03-cursor-key-000000000000", "AUTH_USERS_UPSTREAM_URL": origins["auth"], "LISTADO_UPSTREAM_URL": origins["listado"], "CONVIVENCIA_UPSTREAM_URL": admission_proxy.origin}
+            common = {**clean, "ROOMIES_LOCAL_MODE": "1", "ROOMIES_RUNTIME_MODE": "disposable", "ROOMIES_PERSISTENCE_LAYOUT": "private-v1", "ROOMIES_TEST_RUNNER": "disposable-only", "ROOMIES_ALLOWED_PORTS": json.dumps(allowed), "ROOMIES_AUTH_PROVIDER_URL": identity.origin, "ROOMIES_AUTH_PUBLISHABLE_KEY": identity.publishable_key, "ROOMIES_CURSOR_SECRET": "synthetic-c03-cursor-key-000000000000", "AUTH_NOTIFICATIONS_CURSOR_SECRET": "synthetic-c03-auth-notifications-key-000000000000", "AUTH_USERS_UPSTREAM_URL": origins["auth"], "LISTADO_UPSTREAM_URL": origins["listado"], "CONVIVENCIA_UPSTREAM_URL": admission_proxy.origin}
             roles = {"auth": "sql_auth_users", "listado": "sql_listado_applications", "convivencia": "sql_convivencia_mensajeria"}
             fixture_keys = {
                 "CONVIVENCIA_AUTH_JWT_KEY": "synthetic-c03-convivencia-auth-key-000000000000",

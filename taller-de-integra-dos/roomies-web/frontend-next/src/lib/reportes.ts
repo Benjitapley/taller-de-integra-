@@ -48,7 +48,7 @@ export async function handleReports(request: Request, config: WebAuthConfig | nu
     try {
       const data = await limitedJson(request);
       const { categoria, descripcion, id_usuario_reportado: person, id_publicacion_reportada: listing } = data;
-      const allowed = ["categoria", "descripcion", "id_usuario_reportado", "id_publicacion_reportada"];
+      const allowed = ["categoria", "descripcion", "id_publicacion_reportada"];
       if (Object.keys(data).some(key => !allowed.includes(key)) || !validText(categoria, 80) ||
           !reportCategories.some(value => value === categoria.trim()) || !validText(descripcion, 1000)) return invalid();
       if ((person != null && !positiveId(person)) || (listing != null && !positiveId(listing)) || (person == null) === (listing == null)) return invalid();
@@ -69,7 +69,7 @@ export async function handleReports(request: Request, config: WebAuthConfig | nu
     }) : await upstream(config, path, token, undefined, transport);
     if (response.status === 401) return expired();
     if (response.status === 403) return authReply(403, { detail: sending
-      ? "No puedes reportar ese objetivo. Confirma tu correo y comprueba que la publicación sea ajena o que hayas tenido una conexión aceptada o convivencia con esa persona."
+      ? "Solo puedes reportar publicaciones ajenas con una cuenta y correo confirmado."
       : "Tu cuenta no puede consultar estos reportes." });
     if (response.status === 404) return authReply(404, { detail: sending ? "El objetivo del reporte no está disponible." : "No se encontraron reportes para esta sesión." });
     if (response.status === 422) return invalid();

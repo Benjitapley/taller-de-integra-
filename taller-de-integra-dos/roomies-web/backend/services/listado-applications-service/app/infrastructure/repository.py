@@ -9,7 +9,7 @@ from backend.service_runtime.contracts import RuleViolation
 from app.domain.publications import validate_origin_edit
 from app.infrastructure.admissions import AdmissionsRepository
 
-SELECT="""SELECT p.*,(SELECT i.url FROM listado_applications.imagen_publicacion i
+SELECT="""SELECT p.*,COALESCE((SELECT m.oculta FROM listado_applications.publicacion_moderacion m WHERE m.id_publicacion=p.id_publicacion),false) AS oculta_por_moderacion,(SELECT i.url FROM listado_applications.imagen_publicacion i
  WHERE i.id_publicacion=p.id_publicacion ORDER BY i.orden,i.id_imagen LIMIT 1) AS imagen
  ,COALESCE((SELECT jsonb_agg(jsonb_build_object('id_imagen',i.id_imagen,'url',i.url,'orden',i.orden) ORDER BY i.orden,i.id_imagen)
  FROM listado_applications.imagen_publicacion i WHERE i.id_publicacion=p.id_publicacion),'[]'::jsonb) AS imagenes
@@ -56,7 +56,13 @@ class PostgresPublications:
             return cursor.fetchall() if many else cursor.fetchone()
 
     def publication(self,id,lock=False):
-        return self.query(self.select+" WHERE p.id_publicacion=%s"+(" FOR UPDATE OF p" if lock else ""),(id,))
+        row = self.query(self.select+" WHERE p.id_publicacion=%s"+(" FOR UPDATE OF p" if lock else ""),(id,))
+        if row is not None and lock:
+            # Read visibility after acquiring the publication lock: another moderation
+            # transaction may have committed while this statement was waiting.
+            state = self.query("SELECT oculta FROM listado_applications.publicacion_moderacion WHERE id_publicacion=%s", (id,))
+            row['oculta_por_moderacion'] = state['oculta'] if state else False
+        return row
 
     def report_target(self, publication_id):
         return self.query(
@@ -69,6 +75,7 @@ class PostgresPublications:
         if owner is not None:
             where.append("p.id_usuario=%s");params.append(owner)
         else:
+            where.append("NOT EXISTS(SELECT 1 FROM listado_applications.publicacion_moderacion m WHERE m.id_publicacion=p.id_publicacion AND m.oculta)")
             where.extend(["p.estado IN ('Disponible','Activa')", "((p.tipo='Arrendador' AND p.ocupacion_confirmada IS NOT NULL AND " + VACANCIES + ">0) OR (p.tipo='Compartida' AND p.ocupacion_confirmada=0))"])
         for key,op,column in [("estado","=","estado"),("precio_min",">=","precio"),("precio_max","<=","precio"),("tipo_vivienda","=","tipo_vivienda"),("mascota","=","mascota"),("categoria","=","categoria"),("id_region","=","id_region"),("id_comuna","=","id_comuna")]:
             if filters.get(key) is not None:
@@ -98,6 +105,31 @@ class PostgresPublications:
             WHERE id_publicacion=%s AND estado='Aceptada' AND id_arriendo IS NOT NULL
             ORDER BY id_postulacion LIMIT 1""", (publication_id,))
         return row["id_arriendo"] if row else None
+
+    def moderation_contexts(self, ids=None, search=None):
+        condition, params = ("p.id_publicacion=ANY(%s)", [ids]) if ids is not None else ("p.titulo ILIKE %s", ["%"+search.replace("\\","\\\\").replace("%","\\%").replace("_","\\_")+"%"])
+        rows = self.query(self.select+" WHERE "+condition+" ORDER BY p.id_publicacion LIMIT 100", params, True)
+        result=[]
+        for row in rows:
+            history=self.query("SELECT id_actuacion,id_administrador,id_reporte,oculta_anterior,oculta_nueva,motivo,fecha FROM listado_applications.moderacion_historial WHERE id_publicacion=%s ORDER BY id_actuacion DESC LIMIT 50",(row['id_publicacion'],),True)
+            result.append({"id_publicacion":row['id_publicacion'],"titulo":row['titulo'],"descripcion":row['descripcion'],"id_propietario":row['id_usuario'],"precio":int(row['precio']),"ubicacion":row['ubicacion'],"estado":row['estado'],"oculta":row['oculta_por_moderacion'],"historial":history})
+        return result
+
+    def moderate(self, id, administrator, data, operation):
+        with self.transaction():
+            self.query("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))",(f"moderacion:{operation}",))
+            row=self.publication(id,lock=True)
+            if row is None: raise RuleViolation("Publicación no encontrada.",404)
+            replay=self.query("SELECT * FROM listado_applications.moderacion_historial WHERE id_operacion=%s",(operation,))
+            if replay:
+                expected={"id_publicacion":id,"id_administrador":administrator,"id_reporte":data.id_reporte,"oculta_anterior":data.oculta_esperada,"oculta_nueva":data.oculta,"motivo":data.motivo}
+                if any(replay[key]!=value for key,value in expected.items()): raise RuleViolation("La clave corresponde a otra medida.",409)
+                return {"id_publicacion":id,"id_actuacion":replay['id_actuacion'],"oculta":replay['oculta_nueva']}
+            current=row['oculta_por_moderacion']
+            if current!=data.oculta_esperada or current==data.oculta: raise RuleViolation("La visibilidad cambió. Actualiza antes de decidir.",409)
+            self.query("INSERT INTO listado_applications.publicacion_moderacion(id_publicacion,oculta) VALUES(%s,%s) ON CONFLICT(id_publicacion) DO UPDATE SET oculta=EXCLUDED.oculta,actualizada_en=clock_timestamp() RETURNING id_publicacion",(id,data.oculta))
+            audit=self.query("INSERT INTO listado_applications.moderacion_historial(id_operacion,id_publicacion,id_administrador,id_reporte,oculta_anterior,oculta_nueva,motivo) VALUES(%s,%s,%s,%s,%s,%s,%s) RETURNING id_actuacion",(operation,id,administrator,data.id_reporte,current,data.oculta,data.motivo))
+            return {"id_publicacion":id,"id_actuacion":audit['id_actuacion'],"oculta":data.oculta}
 
     def viewer_application(self, publication_id, user_id):
         return self.query("""SELECT id_postulacion,estado FROM listado_applications.postulacion

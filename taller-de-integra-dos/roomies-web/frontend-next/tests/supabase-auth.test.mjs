@@ -334,3 +334,13 @@ test("logout revoca negocio y proveedor; errores se ocultan y limpian cookies", 
   assert.ok(calls[1].endsWith("/logout?scope=local"));
   assert.equal(response.headers.getSetCookie().length, 2);
 });
+
+
+test("login pendiente devuelve una señal para ingresar o reenviar el código sin abrir sesión", async () => {
+ const response = await handleAuth(req("login", credentials), "login", config, async () => Response.json({error_code:"email_not_confirmed"},{status:400}));
+ assert.equal(response.status,403);
+ assert.equal((await response.json()).verification_required,true);
+ assert.equal(response.headers.get("set-cookie"),null);
+ const wrong = await handleAuth(req("login", credentials), "login", config, async () => Response.json({error_code:"invalid_credentials"},{status:400}));
+ assert.equal(wrong.status,401);assert.equal((await wrong.json()).verification_required,undefined);
+});

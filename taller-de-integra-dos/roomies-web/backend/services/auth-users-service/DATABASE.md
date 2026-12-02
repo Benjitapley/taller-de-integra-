@@ -298,3 +298,12 @@ Remove-Variable downSql
 sus datos, y luego el esquema; no usa `CASCADE`, por lo que falla si hay otros
 objetos. Ejecuta la reversión solo en la base local desechable correcta y con
 respaldo si sus datos importan.
+
+
+## Canal del sistema Administración de Roomies
+
+En el runtime compartido, los resultados finales de reportes ya se almacenan en `auth_users.notificacion` mediante la entrega interna autenticada de Reportes. La migración `003_administration_read.up.sql` añade solo las marcas de lectura por destinatario, con el rol dedicado `sql_auth_users` y RLS. Aplicarla antes de iniciar la versión que expone `/api/administracion/avisos`, reutilizando el mismo ejecutor transaccional (`--single-transaction`, `ON_ERROR_STOP=1`). No ejecuta SQL de otros servicios ni cambia notificaciones anteriores.
+
+El canal requiere `AUTH_NOTIFICATIONS_CURSOR_SECRET` de al menos 32 caracteres para sus cursores. La reversión `003_administration_read.down.sql` conserva los avisos y sus resultados; elimina las marcas de lectura, por lo que se mostrarán nuevamente como no leídos. No se aplicó ninguna de estas migraciones a un entorno compartido durante la implementación local.
+
+Prueba SQL independiente: `tests/run_administration_sql.py` crea un PostgreSQL efímero, restringe conexiones a loopback y elimina exclusivamente ese entorno al terminar. No utiliza dotenv ni la base de desarrollo existente.

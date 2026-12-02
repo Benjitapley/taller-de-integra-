@@ -169,3 +169,32 @@ class PostgresUsers:
                 columns=",".join(extra); values=",".join(["%s"]*len(extra))
                 assignments=",".join(f"{key}=EXCLUDED.{key}" for key in extra)
                 connection.execute(f"INSERT INTO auth_users.perfil_comun(supabase_user_id,{columns}) VALUES(%s,{values}) ON CONFLICT(supabase_user_id) DO UPDATE SET {assignments}", (subject,*extra.values()))
+
+    def administration_messages(self, user_id, limit, before):
+        boundary = " AND n.id<%s" if before is not None else ""
+        with self.connect() as connection:
+            rows = connection.execute(
+                f"""SELECT n.id,n.referencia_id,n.estado,n.creado_en,
+                    EXISTS(SELECT 1 FROM auth_users.administracion_lectura l
+                           WHERE l.id_usuario=n.id_usuario AND l.id_notificacion=n.id) AS leido
+                    FROM auth_users.notificacion n WHERE n.id_usuario=%s
+                      AND n.tipo='reporte_actualizado' AND n.estado IN ('Resuelto','Descartado'){boundary}
+                    ORDER BY n.id DESC LIMIT %s""", (user_id, *((before,) if before is not None else ()), limit),
+            ).fetchall()
+            unread = connection.execute("""SELECT count(*) AS total FROM auth_users.notificacion n
+                WHERE n.id_usuario=%s AND n.tipo='reporte_actualizado' AND n.estado IN ('Resuelto','Descartado')
+                AND NOT EXISTS(SELECT 1 FROM auth_users.administracion_lectura l
+                    WHERE l.id_usuario=n.id_usuario AND l.id_notificacion=n.id)""", (user_id,)).fetchone()['total']
+            return rows, unread
+
+    def read_administration_messages(self, user_id, identifiers):
+        from backend.service_runtime.contracts import RuleViolation
+        with self.connect() as connection:
+            owned = connection.execute("""SELECT id FROM auth_users.notificacion WHERE id_usuario=%s
+                AND tipo='reporte_actualizado' AND estado IN ('Resuelto','Descartado') AND id=ANY(%s)""",
+                (user_id, identifiers)).fetchall()
+            if len(owned) != len(identifiers):
+                raise RuleViolation('Mensaje no disponible para esta cuenta.', 404)
+            connection.execute("""INSERT INTO auth_users.administracion_lectura(id_usuario,id_notificacion)
+                SELECT %s, unnest(%s::bigint[]) ON CONFLICT DO NOTHING""", (user_id, identifiers))
+        return {'leidos': identifiers}

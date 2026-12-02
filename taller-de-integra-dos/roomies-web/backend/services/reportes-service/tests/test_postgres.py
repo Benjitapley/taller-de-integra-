@@ -18,6 +18,9 @@ class Relationships:
     def publication_owner(self, publication):
         return 1 if publication == 1 else None if publication == 999 else 90
 
+    def search_targets(self, query):
+        return {"users": [1] if query.startswith("Camila") else [], "publications": [42] if query == "Casa" else []}
+
     def related_users(self, user, target):
         return target == 2
 
@@ -85,9 +88,9 @@ def test_permissions_verified_email_and_private_history(scenario):
     assert send(client, "own-listing", {**BODY, "id_publicacion_reportada": 1}).status_code == 403
     assert send(client, "missing", {**BODY, "id_publicacion_reportada": 999}).status_code == 404
     user = {"categoria": "Otro", "descripcion": "Ficticio", "id_usuario_reportado": 1}
-    assert send(client, "self", user).status_code == 403
-    assert send(client, "unrelated", {**user, "id_usuario_reportado": 3}).status_code == 403
-    assert send(client, "related", {**user, "id_usuario_reportado": 2}).status_code == 201
+    assert send(client, "self", user).status_code == 422
+    assert send(client, "unrelated", {**user, "id_usuario_reportado": 3}).status_code == 422
+    assert send(client, "related", {**user, "id_usuario_reportado": 2}).status_code == 422
     person[0] = Actor(uuid4(), 3, False)
     assert send(client, "unconfirmed").status_code == 403
     assert client.get("/api/reportes/mios").status_code == 403
@@ -167,3 +170,37 @@ def test_normal_account_cannot_read_reports(scenario):
     assert send(client, "confidential-report").status_code == 201
     assert client.get("/api/reportes/mios").status_code == 403
     assert client.get("/api/admin/reportes").status_code == 403
+
+
+def test_summary_oldest_search_and_final_reason(scenario):
+    client, _ = scenario
+    first=send(client,'moderation-first').json()['id_reporte']
+    second=send(client,'moderation-second',{**BODY,'descripcion':'Caso especial'}).json()['id_reporte']
+    summary=client.get('/api/admin/reportes/resumen').json()
+    assert summary['estados']['Pendiente']==2
+    assert [row['id_reporte'] for row in summary['pendientes_antiguos']]==[first,second]
+    page=client.get('/api/admin/reportes?orden=antiguos&limite=1').json()
+    assert page['items'][0]['id_reporte']==first
+    next_page=client.get('/api/admin/reportes',params={'orden':'antiguos','limite':1,'cursor':page['siguiente_cursor']}).json()
+    assert next_page['items'][0]['id_reporte']==second
+    assert client.get('/api/admin/reportes',params={'orden':'recientes','cursor':page['siguiente_cursor']}).status_code==422
+    assert client.patch(f'/api/admin/reportes/{first}',json={'estado':'Descartado'}).status_code==422
+    assert client.patch(f'/api/admin/reportes/{first}',json={'estado':'Descartado','nota_interna':'No se encontraron antecedentes suficientes'}).status_code==200
+    assert client.patch(f'/api/admin/reportes/{second}',json={'estado':'En_Revision'}).status_code==200
+    assert client.patch(f'/api/admin/reportes/{second}',json={'estado':'Resuelto','nota_interna':' '}).status_code==422
+    assert client.patch(f'/api/admin/reportes/{second}',json={'estado':'Resuelto','nota_interna':'Publicación corregida y verificada'}).status_code==200
+    assert client.get('/api/admin/reportes/resumen').json()['estados']=={'Pendiente':0,'En_Revision':0,'Resuelto':1,'Descartado':1}
+
+
+def test_search_targets_and_long_filter_cursor_stay_scoped(scenario):
+    client, _ = scenario
+    for index in range(3): send(client,f'search-{index}')
+    query='Camila'+'a'*194
+    response=client.get('/api/admin/reportes',params={'consulta':query,'orden':'antiguos','limite':1})
+    assert response.status_code==200
+    cursor=response.json()['siguiente_cursor']
+    assert len(cursor)<=512
+    assert client.get('/api/admin/reportes',params={'consulta':query,'orden':'antiguos','cursor':cursor}).status_code==200
+    assert client.get('/api/admin/reportes',params={'consulta':'Casa','orden':'antiguos','cursor':cursor}).status_code==422
+    assert len(client.get('/api/admin/reportes?consulta=Casa').json()['items'])==3
+    assert client.get('/api/admin/reportes?consulta=SinCoincidencias').json()['items']==[]

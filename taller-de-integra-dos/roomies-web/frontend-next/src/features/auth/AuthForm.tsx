@@ -8,7 +8,6 @@ import { routes } from "@/config/navigation";
 import AuthField from "./AuthField";
 import FormMessage from "./FormMessage";
 import SubmitButton from "./SubmitButton";
-import AuthFlowLinks from "./AuthFlowLinks";
 import { useFormReady } from "./useFormReady";
 import { validateAuth, type AuthErrors, type AuthFieldName, type AuthMode, type AuthValues } from "./validation";
 import styles from "./auth.module.css";
@@ -42,6 +41,11 @@ export default function AuthForm({ mode, passwordMinimum = 6, supabaseAuth = fal
     setFailed(!result.ok);
     setMessage(result.message);
     setValues((previous) => ({ ...previous, contrasena: "" }));
+    if (!register && result.verificationRequired) {
+      try { window.sessionStorage.setItem("roomies_pending_email", values.correo.trim()); } catch { /* El correo también se puede ingresar en la pantalla de código. */ }
+      router.push(routes.verify + "?estado=correo-pendiente"); router.refresh();
+      return;
+    }
     if (result.ok) {
       if (register) {
         try { window.sessionStorage.setItem("roomies_pending_email", values.correo.trim()); } catch { /* La verificación conserva un campo alternativo si el almacenamiento está deshabilitado. */ }
@@ -68,8 +72,6 @@ export default function AuthForm({ mode, passwordMinimum = 6, supabaseAuth = fal
       <p>{register ? "¿Ya tienes cuenta?" : "¿No tienes cuenta?"} <Link href={register ? routes.access : routes.register}>{register ? "Iniciar sesión" : "Crear cuenta nueva"}</Link></p>
       {!register && <Link href="/recuperar-contrasena">¿Olvidaste tu contraseña?</Link>}
     </div>
-    {(register || supabaseAuth)
-      ? <nav aria-label="Pasos de acceso" className={styles.flowLinks}><Link href={routes.verify}>Verificar mi correo</Link></nav>
-      : <AuthFlowLinks screen={mode} />}
+
   </form>;
 }

@@ -51,3 +51,12 @@ test("caída de servicio y JSON inválido se manejan sin filtrar detalles intern
     t.mock.restoreAll();
   }
 });
+
+
+test("solo un rechazo explícito por correo pendiente abre la pantalla del código", async t => {
+ for (const [status,flag,expected] of [[403,true,true],[403,false,false],[401,true,false],[200,true,false]]) {
+  t.mock.method(globalThis,"fetch",async()=>Response.json({verification_required:flag},{status}));
+  assert.equal((await submitAuth("login",{correo:"test@example.com",contrasena:"Test12345"})).verificationRequired,expected);
+  t.mock.restoreAll();
+ }
+});

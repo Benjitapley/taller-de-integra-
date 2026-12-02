@@ -11,8 +11,8 @@ export const routes = {
 
 // Enlaces explícitos; no implican registro o verificación satisfactorios.
 export const authFlowLinks = {
-  login: [{ href: routes.verify, label: "¿Tienes un código? Ir a verificación" }],
-  register: [{ href: routes.verify, label: "¿Tienes un código? Ir a verificación" }],
+  login: [],
+  register: [],
   verify: [
     { href: routes.access, label: "Volver al inicio de sesión" },
     { href: routes.register, label: "Volver al registro" },

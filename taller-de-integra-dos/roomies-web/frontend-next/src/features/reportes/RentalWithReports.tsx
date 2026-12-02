@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useActiveRental } from "@/features/convivencia/useActiveRental";
 import Link from "next/link";
-import ReportMembers from "@/features/reportes/ReportMembers";
 import PageHeader from "@/components/layout/PageHeader";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
@@ -22,7 +21,7 @@ const previewRental: MiArriendoVista = {
   integrantes_activos: 3, cupos_disponibles: 1, id_responsable: 7,
 };
 
-export default function MyArriendoPage({ canReport = false }: { canReport?: boolean }) {
+export default function MyArriendoPage() {
   const { rental: arriendo, status, retry: retryRental } = useActiveRental();
   const loading = status === "loading";
   const error = status === "error" ? "No pudimos cargar tu arriendo. Intenta nuevamente." :
@@ -84,7 +83,6 @@ export default function MyArriendoPage({ canReport = false }: { canReport?: bool
           </Card>
         </aside>
       </div>
-      {canReport && !showingPreview ? <ReportMembers rentalId={visibleArriendo.id_arriendo} /> : null}
     </> : null}
   </main>;
 }

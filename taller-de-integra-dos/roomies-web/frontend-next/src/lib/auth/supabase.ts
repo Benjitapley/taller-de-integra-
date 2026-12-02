@@ -311,7 +311,8 @@ export async function handleSupabaseAuth(request: Request, action: string, confi
       const response = await provider(config, "/token?grant_type=password", transport, { email: data.correo, password: data.contrasena });
       if (!response.ok) {
         const error = await response.json().catch(() => null);
-        return bridge.error(response.status === 429 ? 429 : error?.error_code === "email_not_confirmed" ? 403 : 401);
+        if ((error?.error_code ?? error?.code) === "email_not_confirmed") return bridge.reply(403, { verification_required: true, detail: "Te falta confirmar tu correo. Ingresa el código o solicita uno nuevo." });
+        return bridge.error(response.status === 429 ? 429 : 401);
       }
       result = await response.json();
     } else return bridge.reply(404, { detail: "Ruta no disponible." });

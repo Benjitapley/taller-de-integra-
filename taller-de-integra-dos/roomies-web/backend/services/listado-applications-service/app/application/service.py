@@ -142,6 +142,8 @@ class Publications:
                 raise RuleViolation("Publicación no encontrada.",404)
             if row["tipo"]!="Arrendador" or row["id_usuario"]==actor_id:
                 raise RuleViolation("Solo puedes postular a publicaciones de otro arrendador.",403)
+            if row.get("oculta_por_moderacion"):
+                raise RuleViolation("La publicación no está disponible.",409)
             if self.owners is not None and not self.owners.exists(row["id_usuario"]):
                 raise RuleViolation("La publicación requiere revisar su propietario antes de recibir postulaciones.",409)
             if row["estado"]=="Cerrada" or available(row,self.occupancy)<1:

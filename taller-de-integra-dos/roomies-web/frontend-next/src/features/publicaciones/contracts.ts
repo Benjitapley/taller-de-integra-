@@ -1,6 +1,7 @@
 export type PublicationImage = { id_imagen: number; url: string; orden?: number };
 export type PublicationPlace = { id: number; nombre: string };
 export type Publication = {
+  oculta_por_moderacion?: boolean;
   region?: PublicationPlace | null; comuna?: PublicationPlace | null;
   autor?: { id_usuario: number; nombre: string; foto: string | null } | null;
   fecha_publicacion?: string | null; reglas_arrendador?: string[];
@@ -34,6 +35,7 @@ export function publicationPage(value: unknown): PublicationPage {
       const text = (name: string) => typeof item[name] === "string" ? item[name] as string : null;
       return {
         id_publicacion: item.id_publicacion as number,
+        ...(typeof item.oculta_por_moderacion === "boolean" ? { oculta_por_moderacion: item.oculta_por_moderacion } : {}),
         id_arriendo: Number.isSafeInteger(item.id_arriendo) && Number(item.id_arriendo) > 0 ? Number(item.id_arriendo) : null,
         titulo: text("titulo") || "Publicación sin título", precio: item.precio as number,
         region, comuna, fecha_publicacion: text("fecha_publicacion"),

@@ -4,7 +4,7 @@ import json
 
 import jwt
 
-from backend.service_runtime.contracts import RuleViolation
+from backend.service_runtime.contracts import RuleViolation, DependencyUnavailable
 from backend.service_runtime.reporting_security import service_key
 from app.models import MAX_ID
 
@@ -25,6 +25,8 @@ class Reports:
         self.relationships = relationships
 
     def create(self, actor_id, data, operation=None):
+        if data.id_usuario_reportado is not None:
+            raise RuleViolation("Solo se pueden reportar publicaciones.", 422)
         fingerprint = hashlib.sha256(json.dumps(data.model_dump(), sort_keys=True, separators=(",", ":")).encode()).hexdigest()
         if operation is not None:
             previous = self.repository.operation(actor_id, operation, fingerprint)
@@ -45,22 +47,64 @@ class Reports:
         return self._page(actor_id, limit, cursor, "mis-reportes",
                           lambda size, before: self.repository.mine(actor_id, size, before))
 
-    def admin_queue(self, admin_id, limit, cursor, status, kind):
-        return self._page(admin_id, limit, cursor, "admin-reportes",
-                          lambda size, before: self.repository.moderation_queue(status, kind, size, before),
-                          {"estado": status, "tipo": kind})
+    def enrich(self, rows, detail=False):
+        if not rows or not callable(getattr(self.relationships, 'describe', None)):
+            return rows
+        try:
+            people, publications = self.relationships.describe(rows)
+        except DependencyUnavailable:
+            if detail:
+                for row in rows: row['contexto'] = {"disponible": False}
+            return rows
+        def name(identifier):
+            return people.get(identifier, {}).get('nombre')
+        for row in rows:
+            row['nombre_denunciante'] = name(row['id_denunciante'])
+            publication = publications.get(row['id_publicacion_reportada'])
+            row['nombre_objetivo'] = publication['titulo'] if publication else name(row['id_usuario_reportado'])
+            for entry in row.get('historial', []): entry['nombre_administrador'] = name(entry['id_administrador'])
+            if detail:
+                if publication:
+                    publication['nombre_propietario'] = name(publication['id_propietario'])
+                    for entry in publication['historial']: entry['nombre_administrador'] = name(entry['id_administrador'])
+                    row['contexto'] = {"disponible": True, "publicacion": publication}
+                else:
+                    person = people.get(row['id_usuario_reportado'])
+                    row['contexto'] = {"disponible": bool(person), "persona": person} if person else {"disponible": False}
+        return rows
+
+    def summary(self):
+        return {"estados": self.repository.summary(),
+                "pendientes_antiguos": self.enrich(self.repository.moderation_queue('Pendiente', None, 5, None, order='antiguos'))}
+
+    def admin_queue(self, admin_id, limit, cursor, status, kind, category=None, query=None, order="recientes"):
+        filters = {"estado": status, "tipo": kind}
+        targets = self.relationships.search_targets(query) if query else None
+        if category is not None: filters['categoria'] = category
+        if query is not None: filters['consulta'] = query
+        if order != 'recientes': filters['orden'] = order
+        def load(size, before):
+            if category is None and query is None and order == 'recientes':
+                return self.repository.moderation_queue(status, kind, size, before)
+            return self.repository.moderation_queue(status, kind, size, before, category, query, targets, order)
+        # Bind all search filters without embedding long or private search text in the cursor.
+        if category is not None or query is not None or order != 'recientes':
+            filters = {"huella": hashlib.sha256(json.dumps(filters, sort_keys=True).encode()).hexdigest()}
+        page = self._page(admin_id, limit, cursor, "admin-reportes", load, filters)
+        page['items'] = self.enrich(page['items'])
+        return page
 
     def detail(self, report_id):
         row = self.repository.detail(report_id)
         if row is None:
             raise RuleViolation("Reporte no encontrado.", 404)
-        return row
+        return self.enrich([row], detail=True)[0]
 
     def review(self, report_id, administrator_id, data):
         row = self.repository.review(report_id, administrator_id, data, check_transition)
         if row is None:
             raise RuleViolation("Reporte no encontrado.", 404)
-        return row
+        return self.enrich([row], detail=True)[0]
 
     @staticmethod
     def _page(actor_id, limit, cursor, audience, load, filters=None):

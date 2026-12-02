@@ -14,6 +14,12 @@ export async function handlePeopleSearch(request: Request, config: WebAuthConfig
   if ([...query.keys()].some(key => !allowed.includes(key) || query.getAll(key).length !== 1)) {
     return authReply(422, { detail: "Revisa los filtros de búsqueda." });
   }
+  if (query.has("id_region") && query.get("id_region") !== "9") return authReply(422, { detail: "Selecciona la región de La Araucanía." });
+  for (const key of ["edad_min", "edad_max"]) {
+    const value = query.get(key);
+    if (value !== null && (!/^[0-9]+$/.test(value) || Number(value) < 18 || Number(value) > 120)) return authReply(422, { detail: "La edad debe estar entre 18 y 120 años." });
+  }
+  if (query.has("edad_min") && query.has("edad_max") && Number(query.get("edad_min")) > Number(query.get("edad_max"))) return authReply(422, { detail: "La edad mínima no puede superar la máxima." });
   try {
     if (query.has("id_comuna")) {
       if (!/^[1-9]\d{0,9}$/.test(query.get("id_comuna")!) || (query.get("id_region") ?? "9") !== "9") return authReply(422, { detail: "Selecciona una comuna de La Araucanía." });

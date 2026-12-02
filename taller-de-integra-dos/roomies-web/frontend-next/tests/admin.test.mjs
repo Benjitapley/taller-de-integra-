@@ -10,7 +10,7 @@ const {handleAdmin} = await import(moduleURL(source));
 const config = {origin:"https://web.example.com",backend:"https://api.example.com",secure:true};
 const req = (query="", cookie="__Host-haycupo_session=a.b.c") => new Request(config.origin+"/web-api/admin"+query,{headers:{cookie,Authorization:"Bearer spoofed"}});
 const summary = {usuarios:2,publicaciones:1,conexiones:0};
-const publication = {id:1,titulo:"Casa",precio:100,ubicacion:"Ciudad",estado:"Disponible",cupos_totales:2};
+const publication = {id:1,titulo:"Casa",precio:100,ubicacion:"Ciudad",estado:"Disponible",cupos_totales:2,oculta_por_moderacion:true};
 
 test("admin consulta destinos fijos con cookie y filtra campos privados", async()=>{
   const calls=[];

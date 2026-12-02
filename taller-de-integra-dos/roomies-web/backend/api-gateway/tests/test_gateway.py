@@ -55,6 +55,8 @@ def kubero(monkeypatch):
     ("GET", "/conexiones/aceptadas", "match.test", 200),
     ("GET", "/api/arriendos/mio", "convivencia.test", 200),
     ("GET", "/api/admin/reportes", "reportes.test", 403),
+    ("GET", "/api/administracion/avisos", "auth-users.test", 200),
+    ("PATCH", "/api/administracion/avisos/lectura", "auth-users.test", 200),
     ("PATCH", "/usuarios/me", "auth-users.test", 200),
 ])
 def test_kubero_routes_and_upstream_authorization(kubero, method, path, host, status):
@@ -81,6 +83,7 @@ def test_kubero_routes_and_upstream_authorization(kubero, method, path, host, st
     ("GET", "/api/publicaciones/7/%69nternal", 404),
     ("DELETE", "/api/usuarios/me", 405),
     ("POST", "/api/arriendos/mio", 405),
+    ("POST", "/api/administracion/avisos", 405),
 ])
 def test_kubero_denies_unlisted_routes_and_methods(kubero, method, path, status):
     assert exercise(unexpected, method, path, settings=kubero).status_code == status

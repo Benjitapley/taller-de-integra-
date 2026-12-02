@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import AdministrationChannelCard from "@/features/administracion/AdministrationChannelCard";
 import { useOwnedPublications } from "./useOwnedPublications";
 import PageHeader from "@/components/layout/PageHeader";
 import Card from "@/components/ui/Card";
@@ -11,6 +12,7 @@ export default function ChatHubPage() {
   const receivesApplications = owned.items.some(item => item.tipo === "Arrendador");
   return <main className={styles.page}>
     <PageHeader title="Chat" description="Conecta con personas y encuentra el espacio de tu arriendo." />
+    <AdministrationChannelCard />
     <section className={styles.cards} aria-label="Opciones de chat">
       <Link className={styles.cardLink} href="/mis-conexiones"><Card className={styles.card}>
         <span className={styles.icon}><Icon name="user" size={25} /></span><div><h2>Contactos</h2><p>Conexiones para conocer personas y compartir información.</p><small>Solicitudes de contacto enviadas y recibidas</small></div><span className={styles.arrow}>›</span>

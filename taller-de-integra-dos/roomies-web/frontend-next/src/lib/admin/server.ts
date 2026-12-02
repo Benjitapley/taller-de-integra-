@@ -12,7 +12,8 @@ export function normalizeAdmin(summary: unknown, publications: unknown, page: nu
     const r = row as Record<string, unknown>;
     if (!count(r.id) || r.id === 0 || ![r.titulo, r.ubicacion, r.estado].every(v => typeof v === "string" || v === null) ||
       !(r.precio === null || typeof r.precio === "number" && Number.isFinite(r.precio) && r.precio >= 0) || !(r.cupos_totales === null || count(r.cupos_totales))) throw new Error("Invalid publication");
-    return { id: r.id, titulo: r.titulo as string ?? "", ubicacion: r.ubicacion as string ?? "", estado: r.estado as string ?? "", precio: r.precio as number | null, cupos_totales: r.cupos_totales as number | null };
+    if (r.oculta_por_moderacion !== undefined && typeof r.oculta_por_moderacion !== "boolean") throw new Error("Invalid visibility");
+    return { ...(typeof r.oculta_por_moderacion === "boolean" ? { oculta_por_moderacion: r.oculta_por_moderacion } : {}), id: r.id, titulo: r.titulo as string ?? "", ubicacion: r.ubicacion as string ?? "", estado: r.estado as string ?? "", precio: r.precio as number | null, cupos_totales: r.cupos_totales as number | null };
   });
   return { resumen: { usuarios: s.usuarios, publicaciones: s.publicaciones, conexiones: s.conexiones } as AdminSummary, items, pagina: page, hay_mas: p.hay_mas };
 }

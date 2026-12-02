@@ -325,3 +325,30 @@ def my_notifications(
 @router.get("/internal/v1/resumen")
 def summary(_=Depends(administrator),service=Depends(users)):
     return {"usuarios":service.repository.count()}
+
+
+class AdministrationRead(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    ids: list[Annotated[int, Field(strict=True, gt=0, le=MAX_ID)]] = Field(min_length=1, max_length=50)
+
+    @field_validator('ids')
+    @classmethod
+    def unique_ids(cls, value):
+        if len(set(value)) != len(value):
+            raise ValueError('No repitas identificadores.')
+        return value
+
+
+@router.get('/api/administracion/avisos')
+def administration_messages(who=Depends(identity), service=Depends(users),
+                            limite: Annotated[int, Query(ge=1, le=50)] = 30,
+                            cursor: Annotated[str | None, Query(min_length=1, max_length=512)] = None):
+    from app.application.system_messages import administration_page
+    user = service.own(who[0])
+    return administration_page(service.repository, user.id_usuario, limite, cursor)
+
+
+@router.patch('/api/administracion/avisos/lectura')
+def read_administration_messages(data: AdministrationRead, who=Depends(identity), service=Depends(users)):
+    user = service.own(who[0])
+    return service.repository.read_administration_messages(user.id_usuario, data.ids)

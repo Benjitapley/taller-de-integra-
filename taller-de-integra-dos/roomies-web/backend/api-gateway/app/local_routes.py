@@ -6,6 +6,8 @@ from starlette.responses import JSONResponse, Response
 from .proxy import forward_to,bounded_body,BodyTooLarge
 
 ROUTES=[
+ (r"/api/administracion/avisos",{"GET"},"upstream"),
+ (r"/api/administracion/avisos/lectura",{"PATCH"},"upstream"),
  (r"/api/arriendos/[1-9][0-9]*/responsable",{"PATCH"},"convivencia_upstream"),
  (r"/conexiones/[1-9][0-9]*/mensajes",{"GET","POST"},"match_upstream"),
  (r"/api/arriendos/[1-9][0-9]*/expulsiones",{"POST"},"convivencia_upstream"),
@@ -18,6 +20,8 @@ ROUTES=[
  (r"/api/reportes",{"POST"},"reportes_upstream"),
  (r"/api/reportes/mios",{"GET"},"reportes_upstream"),
  (r"/api/admin/reportes",{"GET"},"reportes_upstream"),
+ (r"/api/admin/reportes/resumen",{"GET"},"reportes_upstream"),
+ (r"/api/admin/publicaciones/[1-9][0-9]{0,18}/moderacion",{"GET","PATCH"},"listado_upstream"),
  (r"/api/admin/reportes/[1-9][0-9]{0,18}",{"GET","PATCH"},"reportes_upstream"),
  (r"/usuarios/me",{"GET","PATCH"},"upstream"),
  (r"/(?:local|api)/v1/sesion/revocar",{"POST"},"upstream"),

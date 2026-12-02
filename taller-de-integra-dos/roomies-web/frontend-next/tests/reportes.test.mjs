@@ -17,8 +17,8 @@ const reportContracts = compile(await source("../src/features/reportes/contracts
 const { handleReports, handleReportMembers } = await import(compile((await source("../src/lib/reportes.ts")).replace('"./auth/gateway"', JSON.stringify(gateway)).replace('"../features/reportes/contracts"', JSON.stringify(reportContracts))));
 const config = { provider: "supabase", origin: "https://web.example.org", backend: "https://api.example.org", secure: true };
 const headers = { cookie: "__Host-roomies_sb_access=fixture.token.signed", origin: config.origin, "x-haycupo-csrf": "1", "Content-Type": "application/json", "Idempotency-Key": "report-operation-1" };
-const data = { categoria: " Conducta inapropiada ", descripcion: "Texto ficticio", id_usuario_reportado: 42 };
-const report = { id_reporte: 5, tipo: "Usuario", id_usuario_reportado: 42, id_publicacion_reportada: null, categoria: "Conducta inapropiada", descripcion: data.descripcion, estado: "Pendiente", fecha: "2026-11-20T12:00:00Z" };
+const data = { categoria: " Conducta inapropiada ", descripcion: "Texto ficticio", id_publicacion_reportada: 42 };
+const report = { id_reporte: 5, tipo: "Publicacion", id_usuario_reportado: null, id_publicacion_reportada: 42, categoria: "Conducta inapropiada", descripcion: data.descripcion, estado: "Pendiente", fecha: "2026-11-20T12:00:00Z" };
 
 test("BFF valida origen, sesión y objetivo antes de enviar un reporte", async () => {
   process.env.WEB_REPORTES_ENABLED = "true";
@@ -29,7 +29,7 @@ test("BFF valida origen, sesión y objetivo antes de enviar un reporte", async (
   assert.equal((await handleReports(post(data, { origin: "https://other.example.org" }), config, denied)).status, 403);
   assert.equal((await handleReports(post(data, { cookie: "" }), config, denied)).status, 401);
   assert.equal((await handleReports(post({ ...data, id_denunciante: 2 }), config, denied)).status, 422);
-  assert.equal((await handleReports(post({ ...data, id_publicacion_reportada: 12 }), config, denied)).status, 422);
+  assert.equal((await handleReports(post({ ...data, id_usuario_reportado: 12 }), config, denied)).status, 422);
   const response = await handleReports(post(data), config, async (url, options) => {
     assert.equal(url, config.backend + "/api/reportes");
     assert.equal(options.method, "POST");
@@ -53,7 +53,7 @@ test("reintentos mantienen la clave y no inventan éxito ante errores o respuest
   assert.equal((await handleReports(post(), config, transport)).status, 503);
   assert.equal((await handleReports(post(), config, transport)).status, 201);
   assert.deepEqual(calls, ["report-operation-1", "report-operation-1"]);
-  assert.equal((await handleReports(post(), config, async () => Response.json({ ...report, id_usuario_reportado: 99 }, { status: 201 }))).status, 503);
+  assert.equal((await handleReports(post(), config, async () => Response.json({ ...report, id_publicacion_reportada: 99 }, { status: 201 }))).status, 503);
   for (const status of [401, 403, 404, 409, 422, 429, 503]) {
     const response = await handleReports(post(), config, async () => Response.json({ nota_interna: "SECRET" }, { status }));
     assert.equal(response.status, status);
@@ -121,4 +121,13 @@ test("integrantes funciona sin Reportes y conserva errores y cursor sin inventar
     const invalid = new Request(config.origin + "/web-api/arriendos/7/integrantes?" + query, { headers });
     assert.equal((await handleReportMembers(invalid, "7", config, async () => { throw new Error("No debe consultar"); })).status, 422);
   }
+});
+
+
+test("reportes de cuentas quedan deshabilitados aunque se invoque el BFF directamente", async () => {
+ process.env.WEB_REPORTES_ENABLED="true";
+ for (const target of [{id_usuario_reportado:42},{id_usuario_reportado:42,id_publicacion_reportada:9}]) {
+  const response=await handleReports(new Request(config.origin+"/web-api/reportes",{method:"POST",headers,body:JSON.stringify({categoria:"Otro",descripcion:"Prueba",...target})}),config,async()=>assert.fail("No debe reenviar reportes de cuentas"));
+  assert.equal(response.status,422);
+ }
 });

@@ -81,7 +81,7 @@ function price(value: number | string) {
   return new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 2 }).format(Number(value));
 }
 
-export default function HomeContent({ canReport = false }: { canReport?: boolean }) {
+export default function HomeContent() {
   const params = useSearchParams();
   const router = useRouter();
   const value = items.some(item => item.value === params.get("vista")) ? params.get("vista")! : "arriendos";
@@ -256,7 +256,6 @@ export default function HomeContent({ canReport = false }: { canReport?: boolean
           </div>
         <div className={styles.personActions}>
           {connections[person.id_usuario_PK]?.estado==='Aceptada' ? <Link className={styles.profileDisclosure} href={`/mis-conexiones?chat=${connections[person.id_usuario_PK].id}`}>Conversar</Link> : <Button disabled={sending !== null || connections[person.id_usuario_PK]?.estado==='Pendiente'} onClick={() => void connect(person.id_usuario_PK)}>{connections[person.id_usuario_PK]?.estado==='Pendiente' ? "Solicitud pendiente" : sending === person.id_usuario_PK ? "Enviando…" : "Enviar solicitud"}</Button>}
-          {canReport && <p><Link href={`/mis-reportes?usuario=${person.id_usuario_PK}`} aria-label={`Reportar a ${person.nombre}`}>Reportar</Link></p>}
         </div>
       </article>)}</div>
       : <EmptyState icon="user" title="No hay personas para estos filtros" description="Prueba con otro nombre, rango de edad, comuna u ocupación." />)}

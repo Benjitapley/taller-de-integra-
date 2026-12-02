@@ -2,7 +2,7 @@ import asyncio
 import logging
 import os
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import Depends, FastAPI, Header, Path, Query
 from fastapi.exceptions import RequestValidationError
@@ -118,10 +118,18 @@ def admin_queue(
     service: Annotated[Reports, Depends(reports)],
     estado: ReportStatus | None = None,
     tipo: ReportType | None = None,
+    categoria: Annotated[str | None, Query(min_length=1, max_length=80, pattern=r"^[^\x00]+$")] = None,
+    consulta: Annotated[str | None, Query(min_length=1, max_length=200, pattern=r"^[^\x00]+$")] = None,
+    orden: Literal["antiguos", "recientes"] = "recientes",
     limite: Annotated[int, Query(ge=1, le=100)] = 20,
     cursor: Annotated[str | None, Query(min_length=1, max_length=512)] = None,
 ):
-    return service.admin_queue(identity.user_id, limite, cursor, estado, tipo)
+    return service.admin_queue(identity.user_id, limite, cursor, estado, tipo, categoria, consulta, orden)
+
+
+@app.get("/api/admin/reportes/resumen")
+def report_summary(identity: AdminIdentity, service: Annotated[Reports, Depends(reports)]):
+    return service.summary()
 
 
 @app.get("/api/admin/reportes/{id}", response_model=AdminReportDetail)

@@ -23,6 +23,53 @@ from backend.service_runtime.contracts import DependencyUnavailable
 
 router=APIRouter()
 
+def service():
+    return Publications(PostgresPublications(),UnavailableOccupancy(),publication_image_storage(),HttpOwners())
+
+class ModerationInput(BaseModel):
+    model_config=ConfigDict(extra="forbid",str_strip_whitespace=True)
+    oculta: bool=Field(strict=True)
+    oculta_esperada: bool=Field(strict=True)
+    motivo: str=Field(min_length=1,max_length=1000)
+    id_reporte: int|None=Field(default=None,gt=0,le=9223372036854775807,strict=True)
+
+    @field_validator("motivo")
+    @classmethod
+    def valid_reason(cls,value):
+        if not value.strip() or "\x00" in value: raise ValueError("Indica un motivo válido.")
+        return value
+
+@router.get("/internal/reportes/publicaciones")
+def report_context(ids:str|None=Query(None,max_length=2100),consulta:str|None=Query(None,max_length=200),app=Depends(service),authorization:Annotated[str|None,Header()]=None):
+    verify_report_service(authorization,"listado-applications","REPORTES_LISTADO_JWT_KEY")
+    parsed=None
+    if ids is not None:
+        try:
+            parsed=[int(value) for value in ids.split(',')]
+            if not 1<=len(parsed)<=100 or any(not 0<value<=9223372036854775807 for value in parsed): raise ValueError()
+        except ValueError: raise HTTPException(422,"Identificadores inválidos.") from None
+    if parsed is None and (not consulta or not consulta.strip() or "\x00" in consulta): raise HTTPException(422,"Indica la búsqueda.")
+    return {"items":app.repository.moderation_contexts(parsed,consulta)}
+
+@router.get("/api/admin/publicaciones/{id}/moderacion")
+def moderation_detail(id:Annotated[int,Path(gt=0,le=9223372036854775807)],identity=Depends(admin_actor),app=Depends(service)):
+    rows=app.repository.moderation_contexts([id])
+    if not rows:raise HTTPException(404,"Publicación no encontrada.")
+    return rows[0]
+
+@router.patch("/api/admin/publicaciones/{id}/moderacion")
+def moderate_publication(id:Annotated[int,Path(gt=0,le=9223372036854775807)],data:ModerationInput,idempotency_key:Annotated[UUID,Header()],identity=Depends(admin_actor),app=Depends(service)):
+    return app.repository.moderate(id,identity.user_id,data,idempotency_key)
+
+def check_public_visibility(row,credentials):
+    if not row.get("oculta_por_moderacion"):return
+    if credentials is not None:
+        try:
+            identity=actor(access_token(credentials))
+            if identity.user_id==row['id_usuario'] or identity.administrator:return
+        except HTTPException:pass
+    raise HTTPException(404,"Publicación no disponible.")
+
 
 class PostulationCreate(BaseModel):
     model_config=ConfigDict(extra="forbid")
@@ -36,9 +83,6 @@ class PostulationCreate(BaseModel):
             raise ValueError("El motivo es obligatorio.")
         return value
 
-
-def service():
-    return Publications(PostgresPublications(),UnavailableOccupancy(),publication_image_storage(),HttpOwners())
 
 
 def owner_summaries(app, rows):
@@ -108,7 +152,7 @@ def mine(limite:int=Query(20,ge=1,le=100),cursor:str|None=Query(None,max_length=
         filters["estado"] = estado
     page = app.list(filters, identity.user_id)
     authors = owner_summaries(app, page["items"])
-    return {**page, "items":[{**dto(row, app.occupancy, authors), "id_arriendo": row.get("id_arriendo")}
+    return {**page, "items":[{**dto(row, app.occupancy, authors), "id_arriendo": row.get("id_arriendo"), "oculta_por_moderacion": bool(row.get("oculta_por_moderacion"))}
                             for row in page["items"]]}
 
 
@@ -133,6 +177,7 @@ def my_count(identity=Depends(confirmed_actor),app=Depends(service)):
 def detail(id: int, credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)] = None,
            app=Depends(service)):
     row = app.get(id)
+    check_public_visibility(row,credentials)
     publication = {**saved_dto(app, row), "reglas_arrendador": row.get("reglas", [])}
     if credentials is None:
         return publication
@@ -161,6 +206,7 @@ def detail_alias(
     app=Depends(service),
 ):
     row = app.get(id)
+    check_public_visibility(row,credentials)
     publication = {**saved_dto(app, row), "reglas_arrendador": row.get("reglas", [])}
     if credentials is not None:
         try:
@@ -185,8 +231,9 @@ def publication_for_report(
 
 
 @router.get("/api/publicaciones/{id}/cupos")
-def slots(id:int,app=Depends(service)):
+def slots(id:int,app=Depends(service),credentials:HTTPAuthorizationCredentials|None=Depends(bearer)):
     row=app.get(id)
+    check_public_visibility(row,credentials)
     return {"id":id,"estado":row["estado"],"cupos_totales":row["cupos_totales"],"cupos_disponibles":available(row,app.occupancy)}
 
 
@@ -362,7 +409,7 @@ def summary(_=Depends(admin_actor),app=Depends(service)):
 @router.get("/api/admin/publicaciones")
 def admin_publications(limite:int=Query(20,ge=1,le=100),pagina:int=Query(1,ge=1,le=100000),_=Depends(admin_actor),app=Depends(service)):
     rows=app.repository.admin_list(limite,pagina)
-    return {"items":[{k:v for k,v in dto(row,app.occupancy).items() if k in {"id","titulo","precio","ubicacion","estado","cupos_totales"}} for row in rows[:limite]],"pagina":pagina,"hay_mas":len(rows)>limite}
+    return {"items":[{**{k:v for k,v in dto(row,app.occupancy).items() if k in {"id","titulo","precio","ubicacion","estado","cupos_totales"}}, "oculta_por_moderacion": bool(row.get("oculta_por_moderacion"))} for row in rows[:limite]],"pagina":pagina,"hay_mas":len(rows)>limite}
 
 
 @router.get("/internal/publicaciones/{id}/propietario",dependencies=[Depends(internal_service)])

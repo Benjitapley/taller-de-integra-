@@ -118,15 +118,12 @@ test("SCRUM-113 en navegador: envío confidencial, reintento estable y contexto 
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.reload(); await page.getByRole("heading", { name: "Enviar reporte", exact: true }).waitFor();
   assert.equal(await page.getByRole("heading", { name: "Mis reportes", exact: true }).count(), 0);
-  await page.goto(base + "/mi-arriendo");
-  await page.getByRole("button", { name: "Consultar integrantes", exact: true }).waitFor();
-  if (await insight.isVisible()) await insight.click();
-  await page.getByRole("button", { name: "Consultar integrantes", exact: true }).click();
-  await page.getByRole("link", { name: "Reportar a Integrante ficticio", exact: true }).click();
-  await page.getByText("Usuario #2", { exact: true }).waitFor();
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   }
+  const disabledAccountReport = await page.goto(base + "/mis-reportes?usuario=2");
+  assert.equal(disabledAccountReport.status(), 404);
+  assert.equal(await page.getByRole("heading", { name: "Enviar reporte", exact: true }).count(), 0);
   assert.deepEqual(errors, []);
 });

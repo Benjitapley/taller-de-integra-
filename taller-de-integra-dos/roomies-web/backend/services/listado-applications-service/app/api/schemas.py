@@ -56,6 +56,7 @@ class Publication(BaseModel):
 
 class OwnedPublication(Publication):
     id_arriendo: int | None
+    oculta_por_moderacion: bool
 
 
 class PublicationDetail(Publication):

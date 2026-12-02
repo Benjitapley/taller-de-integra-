@@ -65,7 +65,7 @@ class ReportRepository:
                 (actor_id, *(before or ()), limit),
             ).fetchall()
 
-    def moderation_queue(self, status, kind, limit, before):
+    def moderation_queue(self, status, kind, limit, before, category=None, search=None, targets=None, order="recientes"):
         conditions, args = [], []
         if status is not None:
             conditions.append("estado=%s")
@@ -73,16 +73,28 @@ class ReportRepository:
         if kind is not None:
             conditions.append("tipo=%s")
             args.append(kind)
+        if category is not None:
+            conditions.append("categoria=%s"); args.append(category)
+        if search:
+            targets=targets or {"users":[],"publications":[]}
+            text="%"+search.replace("\\","\\\\").replace("%","\\%").replace("_","\\_")+"%"
+            conditions.append("(id_reporte::text=%s OR descripcion ILIKE %s OR categoria ILIKE %s OR id_denunciante=ANY(%s) OR id_usuario_reportado=ANY(%s) OR id_publicacion_reportada=ANY(%s))")
+            args.extend([search,text,text,targets['users'],targets['users'],targets['publications']])
         if before is not None:
-            conditions.append("(fecha,id_reporte)<(%s,%s)")
+            conditions.append("(fecha,id_reporte)"+(">" if order=="antiguos" else "<")+"(%s,%s)")
             args.extend(before)
         where = " WHERE " + " AND ".join(conditions) if conditions else ""
         with self.connect() as connection:
             return connection.execute(
                 f"""SELECT {FIELDS},id_denunciante FROM reportes.reporte{where}
-                    ORDER BY fecha DESC,id_reporte DESC LIMIT %s""",
+                    ORDER BY fecha {"ASC" if order=="antiguos" else "DESC"},id_reporte {"ASC" if order=="antiguos" else "DESC"} LIMIT %s""",
                 (*args, limit),
             ).fetchall()
+
+    def summary(self):
+        with self.connect() as connection:
+            rows=connection.execute("SELECT estado,count(*) AS total FROM reportes.reporte GROUP BY estado").fetchall()
+            return {state:next((row['total'] for row in rows if row['estado']==state),0) for state in ['Pendiente','En_Revision','Resuelto','Descartado']}
 
     def detail(self, report_id):
         with self.connect() as connection:

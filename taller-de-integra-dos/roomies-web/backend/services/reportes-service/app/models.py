@@ -26,8 +26,8 @@ class ReportInput(BaseModel):
 
     @model_validator(mode="after")
     def require_one_target(self):
-        if (self.id_usuario_reportado is None) == (self.id_publicacion_reportada is None):
-            raise ValueError("Indica exactamente un usuario o una publicación.")
+        if self.id_usuario_reportado is not None or self.id_publicacion_reportada is None:
+            raise ValueError("Solo se pueden reportar publicaciones.")
         return self
 
 
@@ -59,9 +59,17 @@ class ReviewInput(BaseModel):
             raise ValueError("Nota inválida.")
         return value
 
+    @model_validator(mode="after")
+    def final_decision_requires_reason(self):
+        if self.estado in {"Resuelto","Descartado"} and not self.nota_interna:
+            raise ValueError("Explica la medida tomada o el motivo de descarte.")
+        return self
+
 
 class AdminReport(Report):
     id_denunciante: int
+    nombre_denunciante: str | None = None
+    nombre_objetivo: str | None = None
 
 
 class AdminReportPage(BaseModel):
@@ -76,7 +84,9 @@ class ReviewEntry(BaseModel):
     estado_nuevo: ReportStatus
     nota_interna: str | None
     fecha: datetime
+    nombre_administrador: str | None = None
 
 
 class AdminReportDetail(AdminReport):
     historial: list[ReviewEntry]
+    contexto: dict | None = None

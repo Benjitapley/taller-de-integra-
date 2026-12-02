@@ -23,6 +23,7 @@ def admin_connection(database):
     with psycopg.connect(os.environ["PUBLICATIONS_TEST_ADMIN_DSN"],autocommit=True,row_factory=dict_row) as connection:
         connection.execute("TRUNCATE listado_applications.publicacion RESTART IDENTITY CASCADE")
         connection.execute("TRUNCATE listado_applications.publication_image_operation,listado_applications.publication_image_cleanup,listado_applications.outbox")
+        connection.execute("TRUNCATE listado_applications.moderacion_historial,listado_applications.publicacion_moderacion RESTART IDENTITY")
         yield connection
 
 

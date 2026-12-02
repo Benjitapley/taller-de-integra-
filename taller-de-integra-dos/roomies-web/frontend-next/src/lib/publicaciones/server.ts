@@ -104,6 +104,7 @@ function publication(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || !("id_publicacion" in value) || !Number.isSafeInteger(value.id_publicacion) || Number(value.id_publicacion) < 1) throw new Error("Invalid response");
   const source = value as Record<string, unknown>;
   const result = Object.fromEntries(fields.filter((key) => key in source).map((key) => [key, source[key]]));
+  if (typeof source.oculta_por_moderacion === "boolean") result.oculta_por_moderacion = source.oculta_por_moderacion;
   if ("id_arriendo" in result && result.id_arriendo !== null && (!Number.isSafeInteger(result.id_arriendo) || Number(result.id_arriendo) < 1)) delete result.id_arriendo;
   for (const key of ["region", "comuna"] as const) {
     const place = source[key];

@@ -183,7 +183,7 @@ def test_migration_files_delegate_atomicity_to_single_transaction_runner():
     migration_files = tuple(migration_directory.glob("*.sql"))
     documentation = (migration_directory.parent / "DATABASE.md").read_text()
 
-    assert len(migration_files) == 4
+    assert {path.name.removesuffix(".up.sql") for path in migration_files if path.name.endswith(".up.sql")} == {path.name.removesuffix(".down.sql") for path in migration_files if path.name.endswith(".down.sql")}
     for migration_file in migration_files:
         top_level = {
             line.strip().upper()

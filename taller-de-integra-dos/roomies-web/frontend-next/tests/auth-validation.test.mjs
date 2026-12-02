@@ -67,9 +67,9 @@ const navigationSource = await readFile(new URL("../src/config/navigation.ts", i
 const { outputText: navigationJs } = ts.transpileModule(navigationSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
 const { routes, authFlowLinks } = await import(`data:text/javascript;base64,${Buffer.from(navigationJs).toString("base64")}`);
 
-test("login y registro permiten ir explícitamente a verificar", () => {
+test("login y registro no muestran un paso de verificación fuera del flujo", () => {
   assert.equal(routes.verify, "/verificar");
-  for (const screen of ["login", "register"]) assert.ok(authFlowLinks[screen].some(({ href }) => href === routes.verify));
+  for (const screen of ["login", "register"]) assert.equal(authFlowLinks[screen].length, 0);
 });
 test("verificación permite volver a login o registro sin destino de sesión", () => {
   assert.deepEqual(authFlowLinks.verify.map(({ href }) => href), [routes.access, routes.register]);

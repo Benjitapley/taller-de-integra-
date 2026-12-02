@@ -123,3 +123,34 @@ test("rutas, filtros, métodos y origen inválidos se rechazan antes del transpo
     assert.equal((await handleAdminReports(new Request(url + "/12", { method: "PATCH", headers, body: JSON.stringify(body) }), "12", config, prevent)).status, 422);
   }
 });
+
+
+test("decisiones finales exigen motivo y los filtros nuevos quedan acotados", async () => {
+  process.env.WEB_REPORTES_ENABLED = "true";
+  for (const estado of ["Resuelto", "Descartado"]) {
+    assert.equal((await handleAdminReports(new Request(url + "/12", { method:"PATCH", headers, body:JSON.stringify({estado}) }), "12", config, async () => assert.fail())).status,422);
+  }
+  const query="?consulta=Camila&categoria=Otro&orden=antiguos";
+  const response=await handleAdminReports(new Request(url+query,{headers}),undefined,config,async destination=>{
+    assert.equal(destination,config.backend+"/api/admin/reportes"+query);
+    return Response.json({items:[{...report,nombre_denunciante:"Camila",nombre_objetivo:"Tomás",correo:"privado"}],siguiente_cursor:null});
+  });
+  assert.equal(response.status,200);
+  const body=await response.json();
+  assert.equal(body.items[0].nombre_denunciante,"Camila");
+  assert.equal(body.items[0].correo,undefined);
+  assert.equal((await handleAdminReports(new Request(url+"?orden=desconocido",{headers}),undefined,config,async()=>assert.fail())).status,422);
+});
+
+test("resumen valida métricas y contexto solo entrega los campos administrativos permitidos",async()=>{
+  process.env.WEB_REPORTES_ENABLED="true";
+  const summary=await handleAdminReports(new Request(url+"/resumen",{headers}),"resumen",config,async destination=>{
+    assert.equal(destination,config.backend+"/api/admin/reportes/resumen");
+    return Response.json({estados:{Pendiente:1,En_Revision:0,Resuelto:0,Descartado:0},pendientes_antiguos:[report],secret:"omitido"});
+  });
+  assert.equal(summary.status,200);
+  assert.equal((await summary.json()).secret,undefined);
+  const detail=await handleAdminReports(new Request(url+"/12",{headers}),"12",config,async()=>Response.json({...report,historial:[],contexto:{disponible:true,persona:{id_usuario_PK:5,nombre:"Persona",correo:"privado",rol:"admin"}}}));
+  assert.equal(detail.status,200);
+  assert.deepEqual((await detail.json()).contexto,{disponible:true,persona:{id_usuario_PK:5,nombre:"Persona"}});
+});
