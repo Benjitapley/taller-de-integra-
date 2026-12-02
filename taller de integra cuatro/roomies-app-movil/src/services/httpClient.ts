@@ -109,6 +109,12 @@ async function solicitar(
   }
 
   const headers: Record<string, string> = { Accept: "application/json" };
+  if (opciones.claveIdempotencia !== undefined) {
+    if (metodo !== "POST" || !/^[A-Za-z0-9_-]{1,80}$/.test(opciones.claveIdempotencia)) {
+      return fallo("peticion_invalida", "La clave de la solicitud no es válida.");
+    }
+    headers["Idempotency-Key"] = opciones.claveIdempotencia;
+  }
   if (formato === "json" && cuerpo !== undefined) headers["Content-Type"] = "application/json";
   if (opciones.autenticada !== false) {
     if (!estaSupabaseConfigurado()) {

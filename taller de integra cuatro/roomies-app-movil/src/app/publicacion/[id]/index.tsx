@@ -256,6 +256,10 @@ function DetallePublicacion({ id }: { id: string }) {
 
                     <Text style={styles.seccionTitulo}>Descripción</Text>
                     <Text style={styles.descripcion}>{publicacion.descripcion}</Text>
+                    {estaAutenticado && (
+                        <CustomButton titulo="Reportar publicación" variante="contorno"
+                            onPress={() => router.push({ pathname: "/reportes/crear", params: { idPublicacion: String(publicacion.idPublicacion), demostracion: "1" } })} />
+                    )}
 
                     {autor ? (
                         <>

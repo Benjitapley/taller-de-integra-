@@ -49,6 +49,8 @@ function NavegacionPrincipal() {
       </Stack.Protected>
       <Stack.Screen name="auth/callback" />
       <Stack.Protected guard={estaAutenticado}>
+        <Stack.Screen name="reportes/index" />
+        <Stack.Screen name="reportes/crear" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
           name="convivencia/tareas"

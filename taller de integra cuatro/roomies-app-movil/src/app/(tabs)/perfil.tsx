@@ -47,6 +47,8 @@ export default function Perfil() {
       <BarraBusqueda valor={busqueda} onCambiarValor={setBusqueda} />
       <Text style={styles.titulo}>Mi perfil</Text>
       <ContenidoPerfil estado={estado} onReintentar={reintentar} />
+      <CustomButton titulo="Mis reportes" variante="contorno" iconoIzquierdo="flag-outline"
+        onPress={() => router.push("/reportes")} />
       {errorCierre ? (
         <Text accessibilityRole="alert" style={styles.errorCierre}>{errorCierre}</Text>
       ) : null}

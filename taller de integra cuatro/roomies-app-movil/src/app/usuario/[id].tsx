@@ -79,9 +79,7 @@ function DetallePerfil({ usuario }: { usuario: Usuario }) {
               <Text style={styles.evaluaciones}>({usuario.cantidadEvaluaciones} evaluaciones)</Text>
             ) : null}
           </View>
-        ) : (
-          <Text style={styles.evaluaciones}>Sin evaluaciones aún</Text>
-        )}
+        ) : null}
       </View>
 
       <View style={styles.bloque}>
