@@ -100,3 +100,48 @@ Para revisar el recorrido principal, consultar la
 [guía de QA](../docs/endpoint/manual-testing-auth-publicaciones.md).
 Las [pruebas históricas](../tests/e2e/README.md) documentan el entorno aislado
 de FastAPI y PostgreSQL usado en Sprint 2.
+
+## Producción en Kubero TEST
+
+Construir desde `frontend-next` con Docker y fijar el Gateway público en el
+build. Los rewrites quedan en el artefacto. Un cambio de destino requiere un
+build nuevo.
+
+```powershell
+$Gateway = 'https://roomies-gateway-test.inf.uct.cl'
+docker build --platform linux/amd64 --build-arg "FASTAPI_ORIGIN=$Gateway" -t roomies-web-test:local .
+if ($LASTEXITCODE -ne 0) { throw 'Falló el build' }
+docker run --rm -d --name roomies-web-smoke -p 127.0.0.1:13000:3000 roomies-web-test:local
+if ($LASTEXITCODE -ne 0) { throw 'Falló el arranque' }
+Invoke-RestMethod http://127.0.0.1:13000/health
+docker stop roomies-web-smoke
+```
+
+En la aplicación `roomies-web-test`, usar el puerto 3000 y la sonda
+`GET /health`. La sonda comprueba que Next responde. Validar aparte DNS,
+TLS y salida al Gateway y al proyecto Supabase. Servir por HTTPS y fijar
+`WEB_AUTH_ORIGIN` al origen público exacto cuando esté confirmado.
+Configurar las variables de ejecución indicadas en `.env.example` desde
+Kubero. No pasar la clave de recuperación ni las credenciales por argumentos
+de build. Si hay varias réplicas, compartir el secreto de recuperación.
+
+Con el custodio de Supabase, agregar las dos URLs HTTPS exactas del host
+confirmado a la lista permitida, preservando las de Expo.
+
+- `https://<host-confirmado>/web-api/auth/confirmar`
+- `https://<host-confirmado>/web-api/auth/recuperacion-callback`
+
+Comprobar las plantillas de correo, la preservación de cookies y cabeceras
+de origen, y que los logs del ingress omitan las queries sensibles de
+los callbacks. Probar registro, confirmación, login, renovación, logout y
+recuperación con cuentas de prueba. Confirmación y recuperación deben volver
+al mismo navegador que inició el flujo. Mantener el acceso controlado hasta
+que esos recorridos pasen.
+
+Después de la autorización de publicación, ejecutar el workflow manual
+**Roomies Web TEST image** en la referencia que contiene la revisión aprobada.
+El workflow construye solo este contexto y publica
+`ghcr.io/<owner>/roomies-web-test:sha-<sha-completo>`. Verificar el SHA OCI,
+confirmar que Kubero tiene acceso de descarga y seleccionar el digest del
+resumen del workflow. Verificar que la plataforma de los nodos admite
+`linux/amd64`. Conservar el digest anterior para rollback.
