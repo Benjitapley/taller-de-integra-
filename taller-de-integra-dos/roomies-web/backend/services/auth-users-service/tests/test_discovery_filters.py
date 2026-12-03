@@ -25,3 +25,19 @@ def test_discovery_uses_saved_interest_and_literal_name_with_combined_filters(pr
     assert "LOWER(BTRIM(u.ocupacion))=LOWER(%s)" in sql
     assert "Camila" not in sql and "Temuco" not in sql
     assert values == [9101, "%Camila\\%%", "%Camila\\%%", "%Camila\\%%", "%Camila\\%%", 20, 30, "ESTUDIANTE", 1]
+
+
+def test_commune_only_upsert_includes_existing_region_before_conflict():
+    repository=object.__new__(PostgresUsers)
+    repository.progressive=False;repository.table='auth_users.usuario'
+    current={'genero':'Mujer','id_region_interes':9,'id_comuna_interes':9101}
+    connection=Mock();connection.execute.return_value.fetchone.side_effect=[{'id_usuario':7},current]
+    @contextmanager
+    def connect():
+        yield connection
+    repository.connect=connect
+    repository.patch_canonical('synthetic',{'id_comuna_interes':9201},current)
+    sql,values=connection.execute.call_args.args
+    columns=sql.split('supabase_user_id,',1)[1].split(')',1)[0].split(',')
+    inserted=dict(zip(columns,values[1:]))
+    assert inserted=={'genero':'Mujer','id_region_interes':9,'id_comuna_interes':9201}

@@ -63,6 +63,6 @@ export function ProfileInterests({ profile }: { profile: Pick<Profile, "id_regio
     })();
     return () => abort.abort();
   }, [profile.id_region_interes, profile.id_comuna_interes]);
-  return <><div><dt>Región de interés</dt><dd>{profile.id_region_interes ? names?.region ?? "Cargando…" : "Sin indicar"}</dd></div>
+  return <><div><dt>Región de interés</dt><dd>{!profile.id_region_interes || profile.id_region_interes === 9 ? "La Araucanía" : names?.region ?? "Cargando…"}</dd></div>
     <div><dt>Comuna de interés</dt><dd>{profile.id_comuna_interes ? names?.commune ?? "Cargando…" : "Sin indicar"}</dd></div></>;
 }

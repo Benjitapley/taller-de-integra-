@@ -176,6 +176,9 @@ class PostgresUsers:
                 assignments = ",".join(f"{key}=%s" for key in basic)
                 connection.execute(f"UPDATE {self.table} SET {assignments} WHERE {condition}", (*basic.values(),subject))
             if extra:
+                # PostgreSQL checks INSERT constraints before resolving ON CONFLICT.
+                # Include the complete location even when only the commune changed.
+                extra = {**current, **extra}
                 columns=",".join(extra); values=",".join(["%s"]*len(extra))
                 assignments=",".join(f"{key}=EXCLUDED.{key}" for key in extra)
                 connection.execute(f"INSERT INTO auth_users.perfil_comun(supabase_user_id,{columns}) VALUES(%s,{values}) ON CONFLICT(supabase_user_id) DO UPDATE SET {assignments}", (subject,*extra.values()))

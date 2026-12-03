@@ -23,6 +23,10 @@ from app.infrastructure.persistence.local_users import PostgresUsers
 from app.application.notifications import notification_page
 from backend.service_runtime.contracts import RuleViolation
 
+# The Auth repository reads the common profile extension, also in this disposable fixture.
+with psycopg.connect(dsn) as connection:
+    connection.execute("CREATE TABLE IF NOT EXISTS auth_users.perfil_comun(supabase_user_id uuid PRIMARY KEY,genero text,id_region_interes integer,id_comuna_interes integer)")
+    connection.execute("GRANT SELECT,INSERT,UPDATE ON auth_users.perfil_comun TO sql_auth_users")
 repository = PostgresUsers()
 first = repository.ensure(uuid4(), "E06 ficticio", "2000-01-01").id_usuario
 other = repository.ensure(uuid4(), "E06 otra cuenta", "2000-01-01").id_usuario

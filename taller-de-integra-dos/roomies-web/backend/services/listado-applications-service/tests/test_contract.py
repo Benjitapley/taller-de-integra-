@@ -451,3 +451,17 @@ def test_edit_origin_openapi_contract():
     assert "tipo" in create["requestBody"]["content"]["multipart/form-data"]["schema"]["required"]
     assert "tipo" not in edit["requestBody"]["content"]["multipart/form-data"]["schema"]["required"]
     assert "409" in edit["responses"]
+
+
+def test_create_and_change_publication_through_all_araucania_communes(repository):
+    web, _ = client(repository)
+    communes = web.get('/api/regiones/9/comunas').json()
+    assert len(communes) == 32
+    publication = add(repository)
+    for commune in communes:
+        data = validate_publication({**DATA,'id_comuna':str(commune['id_comuna'])})
+        repository.validate_location(9,commune['id_comuna'])
+        created = repository.create(1,data)
+        assert repository.publication(created)['id_comuna'] == commune['id_comuna']
+        repository.update(publication,data)
+        assert repository.publication(publication)['id_comuna'] == commune['id_comuna']

@@ -15,7 +15,7 @@ test("perfil: guardado único, recuperación parcial, ubicación visible y filtr
  const project=fileURLToPath(new URL('../',import.meta.url));
  const isolated=await mkdtemp(join(project,'.proxy-test-profile-design-'));
  let next,browser,linked=false,failPhoto=true;const errors=[],patches=[],searches=[];let connection=null;
- const profile={id_usuario:1,nombre:'Camila Demo',edad:25,ocupacion:'Estudiante',genero:'Mujer',ciudad:'Temuco',breve_descripcion:'Busco compartir un hogar',sobre_mi:'Me gusta una convivencia tranquila.',id_region_interes:9,id_comuna_interes:9101,foto_perfil:null,correo_verificado:true};
+ const profile={id_usuario:1,nombre:'Camila Demo',edad:25,ocupacion:'Estudiante',genero:'Mujer',ciudad:'Temuco',breve_descripcion:'Busco compartir un hogar',sobre_mi:'Me gusta una convivencia tranquila.',id_region_interes:null,id_comuna_interes:null,foto_perfil:null,correo_verificado:true};
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1sAAAAASUVORK5CYII=','base64');
  const upstream=createServer(async(request,response)=>{
   const url=new URL(request.url,'http://fixture.invalid');response.setHeader('Content-Type','application/json');
@@ -62,7 +62,13 @@ test("perfil: guardado único, recuperación parcial, ubicación visible y filtr
   const token=`owner.${Buffer.from(JSON.stringify({exp:Math.floor(Date.now()/1000)+3600})).toString('base64url')}.signed`;
   await context.addCookies([{name:'roomies_sb_dev_access',value:token,url:base,httpOnly:true,sameSite:'Strict'}]);
   const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));
+  let menuStatus=200;await page.route('**/web-api/admin/reportes',route=>route.fulfill({status:menuStatus,contentType:'application/json',body:'{}'}));
   await page.goto(base+'/perfil');await page.getByText('La Araucanía',{exact:true}).waitFor();
+  await page.getByRole('link',{name:'Panel administrativo',exact:true}).waitFor();
+  menuStatus=503;const temporary=page.waitForResponse(response=>response.url().endsWith('/web-api/admin/reportes')&&response.status()===503);await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await temporary;await page.waitForTimeout(100);
+  assert.equal(await page.getByRole('link',{name:'Panel administrativo',exact:true}).isVisible(),true);
+  menuStatus=403;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.getByRole('link',{name:'Panel administrativo',exact:true}).waitFor({state:'hidden'});
+  menuStatus=200;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));await page.getByRole('link',{name:'Panel administrativo',exact:true}).waitFor();
   await page.getByRole('button',{name:'Editar perfil',exact:true}).click();
   const output=join(project,'.local-review');await mkdir(output,{recursive:true});
   const dialog=page.getByRole('dialog');await dialog.getByLabel('Comuna de interés',{exact:true}).selectOption('9102');

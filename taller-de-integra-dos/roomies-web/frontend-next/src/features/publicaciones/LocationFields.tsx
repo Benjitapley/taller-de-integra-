@@ -66,12 +66,9 @@ export function CatalogLocationFilters({ regionId, communeId, onChange, communeL
     if (region && regionId !== String(region.id_region)) onChange(String(region.id_region), "");
   }, [region, regionId, onChange]);
   return <>
-    <label>Región para buscar
-      <select value={region?.id_region ?? ""} disabled={!region} onChange={event => onChange(event.target.value, "")}>
-        {!region && <option value="">Cargando La Araucanía…</option>}
-        {region && <option value={region.id_region}>{region.nombre}</option>}
-      </select>
-    </label>
+    <div style={{ display: "grid", gap: 5, alignContent: "center", padding: "9px 12px", border: "1px solid var(--line)", borderRadius: 10, background: "white" }}>
+      <small>Región para buscar</small><strong>La Araucanía</strong>
+    </div>
     <label>{communeLabel}
       <select value={communeId} disabled={!regionId || !region} onChange={event => onChange(regionId, event.target.value)}>
         <option value="">Todas las comunas de la región</option>
