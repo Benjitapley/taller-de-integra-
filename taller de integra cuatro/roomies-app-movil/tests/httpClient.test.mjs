@@ -331,3 +331,11 @@ test("multipart distingue errores HTTP, red, JSON inválido y timeout sin repeti
     assert.equal(cliente.registros.length, 0);
   }
 });
+
+test("PATCH admite la clave solo para moderación", async () => {
+  const cliente = preparar();
+  const opciones = { metodo: "PATCH", cuerpo: { oculta: true }, claveIdempotencia: "medida-1" };
+  await cliente.solicitar("/api/admin/publicaciones/9/moderacion", opciones);
+  assert.equal(cliente.llamadas[0].opciones.headers["Idempotency-Key"], "medida-1");
+  assert.equal((await cliente.solicitar("/api/admin/reportes/9", opciones)).codigo, "peticion_invalida");
+});

@@ -8,6 +8,7 @@ import { ContenidoPerfil } from "@/components/perfil/ContenidoPerfil";
 import { EditorFotoPerfil } from "@/components/perfil/EditorFotoPerfil";
 import { FormularioEditarPerfil } from "@/components/perfil/FormularioEditarPerfil";
 import { useAuth } from "@/hooks/useAuth";
+import { esAdministrador } from "@/utils/esAdministrador";
 import { usePerfilPropio } from "@/hooks/usePerfilPropio";
 
 export default function Perfil() {
@@ -147,6 +148,10 @@ export default function Perfil() {
               iconoIzquierdo="flag-outline"
               onPress={() => router.push("/reportes")}
             />
+            {esAdministrador(usuarioActual?.identidad) && (
+              <CustomButton titulo="Panel administrativo" iconoIzquierdo="shield-checkmark-outline"
+                onPress={() => router.push("/admin" as import("expo-router").Href)} />
+            )}
           </View>
         </>
       )}

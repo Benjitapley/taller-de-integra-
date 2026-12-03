@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { CustomButton } from "@/components/CustomButton";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
+import { esAdministrador } from "@/utils/esAdministrador";
 import { iniciarCicloSesionSupabase } from "@/lib/supabase";
 
 export default function RootLayout() {
@@ -16,7 +17,7 @@ export default function RootLayout() {
 }
 
 function NavegacionPrincipal() {
-  const { estaAutenticado, restaurandoSesion, errorRestauracion, reintentarRestauracion } = useAuth();
+  const { usuarioActual, estaAutenticado, restaurandoSesion, errorRestauracion, reintentarRestauracion } = useAuth();
 
   // No montar pantallas ni ejecutar redirecciones hasta resolver la sesión inicial.
   // También mantiene el enlace original de /auth/callback disponible para A04.
@@ -46,6 +47,9 @@ function NavegacionPrincipal() {
       </Stack.Protected>
       <Stack.Screen name="auth/callback" />
       <Stack.Protected guard={estaAutenticado}>
+        <Stack.Protected guard={esAdministrador(usuarioActual?.identidad)}>
+          <Stack.Screen name="admin" />
+        </Stack.Protected>
         <Stack.Screen name="reportes/index" />
         <Stack.Screen name="reportes/crear" />
         <Stack.Screen name="(tabs)" />
