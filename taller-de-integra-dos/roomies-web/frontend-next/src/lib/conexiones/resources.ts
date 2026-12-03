@@ -31,7 +31,7 @@ export async function contactResource(request: Request, id: string, kind: "mensa
     const data = await response.json();
     if (kind === "perfil") {
       if (data.id_usuario_PK !== Number(id) || typeof data.nombre !== "string") throw new Error();
-      return authReply(200, { ...Object.fromEntries(["id_usuario_PK","nombre","edad","ocupacion","sobre_mi","breve_descripcion","genero","id_region_interes","id_comuna_interes"].map(key => [key,data[key] ?? null])),
+      return authReply(200, { ...Object.fromEntries(["id_usuario_PK","nombre","edad","ocupacion","sobre_mi","breve_descripcion","id_region_interes","id_comuna_interes"].map(key => [key,data[key] ?? null])),
         foto_perfil: storedPhoto(data.foto_perfil, config) ?? profilePhoto(data.foto_perfil) });
     }
     const message = (row: Record<string, unknown>) => {
