@@ -22,9 +22,14 @@ function ResumenPersonal({ perfil }: { perfil: PerfilPropioVista }) {
         </View>
       </View>
       <View style={styles.filaDatos}>
-        {perfil.ubicacion && <Dato icono="location-outline" valor={perfil.ubicacion} />}
         {perfil.edad !== null && <Dato icono="calendar-outline" valor={`${perfil.edad} años`} />}
         {perfil.ocupacion && <Dato icono="briefcase-outline" valor={perfil.ocupacion} />}
+      </View>
+      <View style={styles.subBloque}>
+        <Text style={styles.etiqueta}>Comuna de interés</Text>
+        <Text style={styles.texto}>
+          {perfil.id_comuna_interes ? perfil.comunaInteres ?? "No disponible" : "Sin seleccionar"}
+        </Text>
       </View>
       {perfil.breveDescripcion && <Text style={styles.texto}>{perfil.breveDescripcion}</Text>}
     </View>

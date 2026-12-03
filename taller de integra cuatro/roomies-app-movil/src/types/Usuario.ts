@@ -98,6 +98,7 @@ export interface CambiosPerfilPropio {
  * El adaptador confirmado deberá producir este modelo desde una respuesta validada.
  */
 export interface PerfilPropioVista {
+  comunaInteres?: string | null;
   genero?: string | null;
   id_region_interes?: number | null;
   id_comuna_interes?: number | null;

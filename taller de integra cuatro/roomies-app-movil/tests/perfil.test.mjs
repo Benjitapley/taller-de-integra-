@@ -19,6 +19,7 @@ const host = (tag) => function Host({ children, accessibilityLabel }) {
 runInNewContext(compilado, {
   exports: modulo.exports,
   require(nombre) {
+    if (nombre === "expo-router") return { useRouter: () => ({ push() {} }) };
     if (nombre === "react/jsx-runtime") return jsx;
     if (nombre === "react-native") return {
       View: host("div"), Text: host("span"), Image: host("img"),
@@ -35,6 +36,17 @@ runInNewContext(compilado, {
 function render(estado) {
   return renderToStaticMarkup(React.createElement(modulo.exports.ContenidoPerfil, { estado, onReintentar: () => {} }));
 }
+
+test("el resumen muestra Comuna de interés y oculta la ciudad guardada", () => {
+  const html = render({ tipo: "resultado", resultado: { exito: true, perfil: {
+    nombre: "Persona controlada", email: null, fotoPerfilUrl: null, edad: 24,
+    ocupacion: null, ubicacion: "Ciudad antigua", id_comuna_interes: 9101, comunaInteres: "Temuco",
+    breveDescripcion: null, bio: null, presupuesto: null, preferencias: null, buscaEn: null,
+  } } });
+  assert.match(html, /Comuna de interés/);
+  assert.match(html, /Temuco/);
+  assert.doesNotMatch(html, /Ciudad antigua/);
+});
 
 test("carga no expone información personal de demostración ni habilita edición", () => {
   const html = render({ tipo: "cargando" });

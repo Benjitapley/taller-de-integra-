@@ -1,4 +1,5 @@
 import { solicitarJson } from "@/services/httpClient";
+import { obtenerComunas } from "@/services/regionesService";
 import { errorConfiguracionPerfil, rutasPerfilPropio } from "@/services/provisionPerfilService";
 import type { ErrorHttp, ResultadoHttp } from "@/types/Http";
 import type { CambiosPerfilPropio, PerfilPropioTi2, PerfilPropioVista } from "@/types/Usuario";
@@ -127,7 +128,21 @@ export async function consultarPerfilPropio(
   const resultado = identidadEsperada
     ? await solicitarJson(rutas.consulta, { identidadEsperada })
     : await solicitarJson(rutas.consulta);
-  return interpretarPerfil(resultado, adaptar);
+  const consulta = interpretarPerfil(resultado, adaptar);
+  if (!consulta.exito || !consulta.perfil.id_region_interes || !consulta.perfil.id_comuna_interes) {
+    return consulta;
+  }
+
+  let comunaInteres: string | null = null;
+  try {
+    const comunas = await obtenerComunas(consulta.perfil.id_region_interes);
+    if (comunas.exito) {
+      comunaInteres = comunas.datos.find(comuna => comuna.idComuna === consulta.perfil.id_comuna_interes)?.nombre ?? null;
+    }
+  } catch {
+    // El perfil sigue disponible si el catálogo de comunas falla.
+  }
+  return { exito: true, perfil: { ...consulta.perfil, comunaInteres } };
 }
 
 export async function actualizarPerfilPropio(cambios: CambiosPerfilPropio, identidadEsperada: string): Promise<ResultadoGuardarPerfil> {

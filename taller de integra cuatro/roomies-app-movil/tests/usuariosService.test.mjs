@@ -9,14 +9,21 @@ const compilado = ts.transpileModule(fuente, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 
-function preparar(respuesta = { exito: true, estadoHttp: 200, datos: { ejemplo: "contrato ficticio" } }, ruta = "/usuarios/me") {
+function preparar(respuesta = { exito: true, estadoHttp: 200, datos: { ejemplo: "contrato ficticio" } }, ruta = "/usuarios/me", respuestaComunas = { exito: true, datos: [] }) {
   const llamadas = [];
+  const regionesConsultadas = [];
   const modulo = { exports: {} };
   runInNewContext(compilado, {
     exports: modulo.exports,
     URL,
     process: { env: { EXPO_PUBLIC_API_URL: "https://api.example.invalid" } },
     require(nombre) {
+      if (nombre === "@/services/regionesService") {
+        return { obtenerComunas: async (idRegion) => {
+          regionesConsultadas.push(idRegion);
+          return typeof respuestaComunas === "function" ? respuestaComunas(idRegion) : respuestaComunas;
+        } };
+      }
       if (nombre === "@/services/provisionPerfilService") {
         return { rutasPerfilPropio: () => ({ consulta: ruta, alta: null }) };
       }
@@ -35,6 +42,7 @@ function preparar(respuesta = { exito: true, estadoHttp: 200, datos: { ejemplo: 
     crearBorrador: modulo.exports.crearBorradorPerfilPropio,
     obtenerCambios: modulo.exports.obtenerCambiosPerfilPropio,
     llamadas,
+    regionesConsultadas,
   };
 }
 
@@ -51,6 +59,28 @@ const dto = {
   breve_descripcion: "Presentación breve", sobre_mi: "Descripción personal extensa",
   foto_perfil: null,
 };
+
+test("el perfil muestra el nombre de la comuna seleccionada y conserva la ciudad almacenada", async () => {
+  const servicio = preparar({ exito: true, estadoHttp: 200, datos: {
+    ...dto, id_region_interes: 9, id_comuna_interes: 9101,
+  } }, "/api/usuarios/me", { exito: true, datos: [{ idComuna: 9101, nombre: "Temuco" }] });
+  const resultado = await servicio.consultar();
+  assert.equal(resultado.exito, true);
+  assert.equal(resultado.perfil.comunaInteres, "Temuco");
+  assert.equal(resultado.perfil.ubicacion, dto.ciudad);
+  assert.deepEqual(servicio.regionesConsultadas, [9]);
+});
+
+test("un catálogo fallido o sin la comuna no impide consultar el perfil", async () => {
+  for (const comunas of [{ exito: false }, { exito: true, datos: [] }, () => { throw new Error("Sin conexión"); }]) {
+    const servicio = preparar({ exito: true, estadoHttp: 200, datos: {
+      ...dto, id_region_interes: 9, id_comuna_interes: 9101,
+    } }, "/api/usuarios/me", comunas);
+    const resultado = await servicio.consultar();
+    assert.equal(resultado.exito, true);
+    assert.equal(resultado.perfil.comunaInteres, null);
+  }
+});
 
 test("un adaptador deshabilitado explícitamente devuelve pendiente y no realiza peticiones", async () => {
   const servicio = preparar();

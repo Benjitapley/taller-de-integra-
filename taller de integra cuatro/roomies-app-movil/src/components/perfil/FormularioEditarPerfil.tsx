@@ -11,7 +11,6 @@ import type { PerfilPropioVista } from "@/types/Usuario";
 
 const campos = [
   { campo: "ocupacion", etiqueta: "Ocupación" },
-  { campo: "ciudad", etiqueta: "Ciudad" },
   { campo: "breve_descripcion", etiqueta: "Descripción breve" },
   { campo: "sobre_mi", etiqueta: "Sobre mí" },
 ] as const satisfies readonly { campo: keyof BorradorPerfilPropio; etiqueta: string }[];
