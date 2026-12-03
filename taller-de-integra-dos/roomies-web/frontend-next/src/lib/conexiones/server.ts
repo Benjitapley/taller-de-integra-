@@ -1,6 +1,8 @@
 import "server-only";
 import { authConfig, authReply, readToken, sessionCookie, type Transport, type WebAuthConfig } from "../auth/gateway";
 
+import { profilePhoto, storedPhoto } from "../perfil/server";
+
 const views = new Set(["recibidas", "enviadas", "aceptadas"]);
 const unavailable = () => authReply(503, { detail: "No se pudo confirmar la operación. Actualiza tus conexiones antes de volver a intentarlo." });
 
@@ -43,8 +45,11 @@ export async function handlePeopleSearch(request: Request, config: WebAuthConfig
     if (!response.ok) throw new Error("búsqueda no disponible");
     const people: unknown = await response.json();
     if (!Array.isArray(people)) throw new Error("respuesta inválida");
-    const fields = ["id_usuario_PK", "nombre", "edad", "presupuesto", "zona_interes", "ocupacion", "ciudad", "foto_perfil"];
-    return authReply(200, people.map(person => Object.fromEntries(fields.map(key => [key, person[key]]))));
+    const fields = ["id_usuario_PK", "nombre", "edad", "presupuesto", "zona_interes", "ocupacion", "ciudad"];
+    return authReply(200, people.map(person => ({
+      ...Object.fromEntries(fields.map(key => [key, person[key]])),
+      foto_perfil: storedPhoto(person.foto_perfil, config) ?? profilePhoto(person.foto_perfil),
+    })));
   } catch {
     return authReply(503, { detail: "No se pudo cargar la búsqueda de personas." });
   }

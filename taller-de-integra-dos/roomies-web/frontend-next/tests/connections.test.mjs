@@ -4,9 +4,11 @@ import test from "node:test";
 import ts from "typescript";
 const url=(source)=>`data:text/javascript;base64,${Buffer.from(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText).toString("base64")}`;
 const gateway=url((await readFile(new URL("../src/lib/auth/gateway.ts",import.meta.url),"utf8")).replace('import "server-only";',""));
-const source=(await readFile(new URL("../src/lib/conexiones/server.ts",import.meta.url),"utf8")).replace('import "server-only";',"").replace('"../auth/gateway"',JSON.stringify(gateway));
+const validation=url(await readFile(new URL("../src/features/perfil/validation.ts",import.meta.url),"utf8"));
+const profile=url((await readFile(new URL("../src/lib/perfil/server.ts",import.meta.url),"utf8")).replace('import "server-only";',"").replace('"../auth/gateway"',JSON.stringify(gateway)).replace('"../../features/perfil/validation"',JSON.stringify(validation)));
+const source=(await readFile(new URL("../src/lib/conexiones/server.ts",import.meta.url),"utf8")).replace('import "server-only";',"").replace('"../auth/gateway"',JSON.stringify(gateway)).replace('"../perfil/server"',JSON.stringify(profile));
 const {handleConnections,handlePeopleSearch}=await import(url(source));
-const config={origin:"https://web.example.com",backend:"https://api.example.com",secure:true};
+const config={origin:"https://web.example.com",backend:"https://api.example.com",secure:true,supabase:{origin:"https://storage.example.org",key:"fixture"}};
 const cookie="__Host-haycupo_session=header.payload.signature";
 const item={id_conexion:7,id_solicitante_FK:2,id_receptor_FK:3,estado:"Pendiente",fecha_solicitud:"2026-11-04T00:00:00"};
 const request=(method="GET",body,headers={})=>new Request(config.origin+"/web-api/conexiones",{method,headers:{cookie,Origin:config.origin,"X-Haycupo-CSRF":"1","Content-Type":"application/json",...headers},...(body?{body:JSON.stringify(body)}:{})});
@@ -18,9 +20,9 @@ test("la búsqueda deriva la identidad de la cookie y solo reenvía filtros púb
   const response=await handlePeopleSearch(search("?zona=Centro"),config,async(target,options)=>{
     assert.equal(target,config.backend+"/conexiones/usuarios/otros?zona=Centro");
     assert.equal(options.headers.Authorization,"Bearer header.payload.signature");
-    return Response.json([{id_usuario_PK:3,nombre:"Persona",foto_perfil:"https://storage.example.org/avatar.png",correo:"privado@example.com"}]);
+    return Response.json([{id_usuario_PK:3,nombre:"Persona",foto_perfil:"https://storage.example.org/storage/v1/object/public/perfiles/demo/avatar.png",correo:"privado@example.com"},{id_usuario_PK:4,nombre:"Otra",foto_perfil:"https://other.example/avatar.png"}]);
   });
-  assert.deepEqual(await response.json(),[{id_usuario_PK:3,nombre:"Persona",foto_perfil:"https://storage.example.org/avatar.png"}]);
+  assert.deepEqual(await response.json(),[{id_usuario_PK:3,nombre:"Persona",foto_perfil:"https://storage.example.org/storage/v1/object/public/perfiles/demo/avatar.png"},{id_usuario_PK:4,nombre:"Otra",foto_perfil:null}]);
   assert.equal(response.headers.get("cache-control"),"no-store");
 });
 test("conexiones usan cookie HttpOnly y destinos fijos sin mezclar postulaciones",async()=>{
