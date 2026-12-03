@@ -13,6 +13,7 @@ import {
   TIPO_VIVIENDA_API,
   TIPO_VIVIENDA_API_LISTADO,
 } from "@/constants/contratoPublicacion";
+import { File as ArchivoExpo } from "expo-file-system";
 import { solicitarFormulario, solicitarJson } from "@/services/httpClient";
 import { publicacionesMock } from "@/mocks/publicaciones";
 import type { ErrorHttp } from "@/types/Http";
@@ -208,26 +209,12 @@ export function cuerpoAFormulario(cuerpo: object): FormData {
   return formulario;
 }
 
-const TIPOS_IMAGEN: Record<string, string> = {
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  png: "image/png",
-  webp: "image/webp",
-};
-
 // El contrato acepta varias imágenes repitiendo el campo `imagenes` (JPG, PNG o WEBP,
-// máx. 5 MB c/u, hasta 5 en Arrendador); el servidor las valida. React Native acepta
-// { uri, name, type } como archivo en FormData nativo. La primera es la portada.
+// máx. 5 MB c/u, hasta 5 en Arrendador); el servidor las valida. La primera es la portada.
 function adjuntarImagenes(formulario: FormData, uris: string[]): void {
-  uris.forEach((uri, i) => {
-    const extension = uri.split("?")[0].split(".").pop()?.toLowerCase() ?? "";
-    const conocida = extension in TIPOS_IMAGEN;
-    formulario.append(CAMPOS_API_PUBLICACION.imagenes, {
-      uri,
-      name: `foto-${i + 1}.${conocida ? extension : "jpg"}`,
-      type: conocida ? TIPOS_IMAGEN[extension] : "image/jpeg",
-    } as unknown as Blob);
-  });
+  for (const uri of uris) {
+    formulario.append(CAMPOS_API_PUBLICACION.imagenes, new ArchivoExpo(uri) as unknown as Blob);
+  }
 }
 
 // `datos` llega como unknown: JSON válido no es una respuesta válida. El contrato
