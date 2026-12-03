@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import AppHeader from "@/components/AppHeader";
 import { TipoPublicacionCard } from "@/components/publicaciones/TipoPublicacionCard";
 import { paletaPublicacion } from "@/constants/origenPublicacion";
+import { OFRECER_COMPARTIDA } from "@/constants/camposPublicacion";
 import { colors } from "@/theme/colors";
 
 export default function Publicar() {
@@ -23,9 +24,16 @@ export default function Publicar() {
         </Text>
       </View>
 
-      <Text style={styles.avisoFueraAlcance}>
-        Las publicaciones compartidas están fuera del alcance de este candidato.
-      </Text>
+      {/* Compartida queda fuera del release (alcance TI2 v1.4): el código se conserva
+          y se reactiva con OFRECER_COMPARTIDA = true. */}
+      {OFRECER_COMPARTIDA && (
+        <TipoPublicacionCard
+          tipo="Compartida"
+          titulo="Compartir oportunidad"
+          descripcion="Encontré un lugar y busco con quién compartirlo."
+          onPress={() => router.push("/publicacion/crear/compartida")} // formulario compartida
+        />
+      )}
 
       <TipoPublicacionCard
         tipo="Arrendador"

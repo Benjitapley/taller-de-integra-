@@ -2,96 +2,71 @@ import { useCallback, useRef, useState } from "react";
 import { useFocusEffect } from "expo-router";
 import {
   obtenerMisPostulaciones,
+  retirarPostulacion,
+  type OpcionesMisPostulaciones,
   type ResultadoMisPostulaciones,
+  type ResultadoRetiro,
 } from "@/services/postulacionesService";
 import type { ErrorHttp } from "@/types/Http";
 import type { Postulacion } from "@/types/Postulacion";
-import { unirPorId } from "@/utils/paginacionCursor";
 
 export type EstadoCargaPostulaciones = "cargando" | "listo" | "error";
 
-const obtenerPaginaPostulaciones = (cursor?: string | null) =>
-  obtenerMisPostulaciones(undefined, cursor);
+type Obtener = (opciones?: OpcionesMisPostulaciones) => Promise<ResultadoMisPostulaciones>;
+type Retirar = (idPostulacion: number) => Promise<ResultadoRetiro>;
 
-// Carga las postulaciones de la persona (GET /api/postulaciones/mias) cada vez
-// que la pantalla vuelve a estar a la vista, para que el estado que decidió el
-// arrendador se actualice sin reiniciar la app.
+// Con `limite`, Listado responde { items, siguiente_cursor }; sin él devuelve todo como arreglo.
+const LIMITE_PAGINA = 20;
+
+// Carga las postulaciones de la persona (GET /api/postulaciones/mias, con cursor)
+// cada vez que la pantalla vuelve a estar a la vista, para que el estado que decidió
+// el arrendador se actualice sin reiniciar la app.
 //
 // La primera carga y "Reintentar" muestran el indicador de carga. Una recarga al
 // volver a la pantalla conserva lo que ya se veía: si falla, no reemplaza una
 // lista buena por un error.
+//
+// `cargarMas` pide la página siguiente con `siguiente_cursor`. `retirar` deja que el
+// servidor decida el resultado y vuelve a leer la lista: la fila no se cambia a mano.
 export function useMisPostulaciones(
-  obtener: (cursor?: string | null) => Promise<ResultadoMisPostulaciones> =
-    obtenerPaginaPostulaciones,
+  obtener: Obtener = obtenerMisPostulaciones,
+  retirarEnServidor: Retirar = retirarPostulacion,
 ) {
   const [estado, setEstado] = useState<EstadoCargaPostulaciones>("cargando");
   const [postulaciones, setPostulaciones] = useState<Postulacion[]>([]);
   const [error, setError] = useState<ErrorHttp | null>(null);
   const [siguienteCursor, setSiguienteCursor] = useState<string | null>(null);
   const [cargandoMas, setCargandoMas] = useState(false);
-  const [errorCargandoMas, setErrorCargandoMas] = useState(false);
+  const [errorMas, setErrorMas] = useState<ErrorHttp | null>(null);
+  const [idRetirando, setIdRetirando] = useState<number | null>(null);
 
   const tieneDatos = useRef(false);
+  const retirandoRef = useRef(false); // evita el doble toque antes del re-render
+  const masEnCurso = useRef(false);
   // Número de la última solicitud: una respuesta atrasada no pisa a una más nueva
   // ni actualiza la pantalla después de salir de ella.
   const solicitud = useRef(0);
-  const cursoresVisitados = useRef(new Set<string>());
-  const idsVistos = useRef(new Set<number>());
 
   const cargar = useCallback(
-    async (mostrarCarga: boolean, cursor: string | null = null) => {
+    async (mostrarCarga: boolean) => {
       const numero = ++solicitud.current;
-      const cargarInicial = cursor === null;
-      if (cargarInicial) {
-        cursoresVisitados.current.clear();
-        idsVistos.current.clear();
-      }
-      else if (cursor && cursoresVisitados.current.has(cursor)) {
-        setSiguienteCursor(null);
-        setCargandoMas(false);
-        return;
-      }
-      if (cursor) cursoresVisitados.current.add(cursor);
-      if (mostrarCarga && cargarInicial) {
-        setEstado("cargando");
-        setCargandoMas(false);
-        setErrorCargandoMas(false);
-      }
-      if (!cargarInicial) {
-        setCargandoMas(true);
-        setErrorCargandoMas(false);
-      }
+      if (mostrarCarga) setEstado("cargando");
 
-      const resultado = await obtener(cursor);
+      const resultado = await obtener({ limite: LIMITE_PAGINA });
       if (numero !== solicitud.current) return;
 
       if (resultado.exito) {
         tieneDatos.current = true;
-        const idsNuevos = resultado.datos.filter((item) => !idsVistos.current.has(item.idPostulacion));
-        resultado.datos.forEach((item) => idsVistos.current.add(item.idPostulacion));
-        setPostulaciones((actuales) => cargarInicial
-          ? resultado.datos
-          : unirPorId(actuales, resultado.datos, (item) => item.idPostulacion));
-        setSiguienteCursor(idsNuevos.length === 0 || resultado.siguienteCursor === cursor ||
-          (resultado.siguienteCursor !== null && cursoresVisitados.current.has(resultado.siguienteCursor))
-          ? null
-          : resultado.siguienteCursor);
+        setPostulaciones(resultado.datos.items);
+        setSiguienteCursor(resultado.datos.siguienteCursor);
         setError(null);
+        setErrorMas(null);
         setEstado("listo");
-        setCargandoMas(false);
-        setErrorCargandoMas(false);
-        return;
-      }
-      if (!cargarInicial && tieneDatos.current) {
-        setCargandoMas(false);
-        setErrorCargandoMas(true);
-        setError(resultado);
         return;
       }
       if (tieneDatos.current) return;
       setError(resultado);
       setEstado("error");
-      setCargandoMas(false);
     },
     [obtener],
   );
@@ -109,9 +84,60 @@ export function useMisPostulaciones(
     void cargar(true);
   }, [cargar]);
 
-  const cargarMas = useCallback(() => {
-    if (siguienteCursor && !cargandoMas) void cargar(false, siguienteCursor);
-  }, [cargar, siguienteCursor, cargandoMas]);
+  const cargarMas = useCallback(async () => {
+    if (!siguienteCursor || masEnCurso.current) return;
+    masEnCurso.current = true;
+    setCargandoMas(true);
+    setErrorMas(null);
+    const numero = solicitud.current;
 
-  return { estado, postulaciones, error, reintentar, cargarMas, siguienteCursor, cargandoMas, errorCargandoMas };
+    const resultado = await obtener({ cursor: siguienteCursor });
+
+    masEnCurso.current = false;
+    setCargandoMas(false);
+    // Si mientras tanto se recargó la lista, el cursor ya no corresponde.
+    if (numero !== solicitud.current) return;
+
+    if (!resultado.exito) {
+      setErrorMas(resultado);
+      return;
+    }
+    setPostulaciones((actuales) => {
+      const conocidas = new Set(actuales.map((p) => p.idPostulacion));
+      return [...actuales, ...resultado.datos.items.filter((p) => !conocidas.has(p.idPostulacion))];
+    });
+    setSiguienteCursor(resultado.datos.siguienteCursor);
+  }, [obtener, siguienteCursor]);
+
+  /** Retira una postulación. Devuelve el resultado para que la pantalla lo explique. */
+  const retirar = useCallback(
+    async (idPostulacion: number): Promise<ResultadoRetiro | null> => {
+      if (retirandoRef.current) return null;
+      retirandoRef.current = true;
+      setIdRetirando(idPostulacion);
+
+      const resultado = await retirarEnServidor(idPostulacion);
+
+      retirandoRef.current = false;
+      setIdRetirando(null);
+      // Éxito o no, se relee la lista: lo que se ve es lo que dice el servidor
+      // (un 409 puede significar que el estado cambió desde otra parte).
+      void cargar(false);
+      return resultado;
+    },
+    [cargar, retirarEnServidor],
+  );
+
+  return {
+    estado,
+    postulaciones,
+    error,
+    reintentar,
+    hayMas: siguienteCursor !== null,
+    cargandoMas,
+    errorMas,
+    cargarMas,
+    idRetirando,
+    retirar,
+  };
 }

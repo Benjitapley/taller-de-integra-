@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { ActivityIndicator, Image, StyleSheet, Text, View } from "react-native";
 import { CustomButton } from "@/components/CustomButton";
 import type { EstadoPerfilPropio } from "@/hooks/usePerfilPropio";
@@ -33,6 +34,22 @@ function ResumenPersonal({ perfil }: { perfil: PerfilPropioVista }) {
   );
 }
 
+function AccesoMisPublicaciones() {
+  const router = useRouter();
+  return (
+    <View style={styles.tarjeta}>
+      <Text style={styles.titulo}>Mis publicaciones</Text>
+      <Text style={styles.textoSecundario}>Revisa, edita o cierra los avisos que publicaste.</Text>
+      <CustomButton
+        titulo="Ver mis publicaciones"
+        variante="contorno"
+        iconoIzquierdo="home-outline"
+        onPress={() => router.push("/publicaciones")}
+      />
+    </View>
+  );
+}
+
 function Dato({ icono, valor }: { icono: keyof typeof Ionicons.glyphMap; valor: string }) {
   return (
     <View style={styles.dato}>
@@ -63,6 +80,22 @@ function SobreMi({ perfil }: { perfil: PerfilPropioVista }) {
           {perfil.presupuesto === null ? NO_DISPONIBLE : `Máx. $${perfil.presupuesto.toLocaleString("es-CL")} CLP`}
         </Text>
       </View>
+    </View>
+  );
+}
+
+function AccesoMisPostulaciones() {
+  const router = useRouter();
+  return (
+    <View style={styles.tarjeta}>
+      <Text style={styles.titulo}>Mis postulaciones</Text>
+      <Text style={styles.textoSecundario}>Sigue el estado de tus postulaciones o retira las que sigan abiertas.</Text>
+      <CustomButton
+        titulo="Ver mis postulaciones"
+        variante="contorno"
+        iconoIzquierdo="document-text-outline"
+        onPress={() => router.push("/postulaciones")}
+      />
     </View>
   );
 }
@@ -112,10 +145,8 @@ export function ContenidoPerfil({ estado, onReintentar }: {
         ))}
       </View>
       <Text style={styles.textoSecundario}>Estadísticas no disponibles.</Text>
-      <View style={styles.tarjeta}>
-        <Text style={styles.titulo}>Publicaciones activas</Text>
-        <Text style={styles.textoSecundario}>No disponibles por el momento.</Text>
-      </View>
+      <AccesoMisPublicaciones />
+      <AccesoMisPostulaciones />
       <View style={styles.tarjeta}>
         <Text style={styles.titulo}>Evaluaciones recibidas</Text>
         <Text style={styles.textoSecundario}>Reputación y evaluaciones no disponibles por el momento.</Text>

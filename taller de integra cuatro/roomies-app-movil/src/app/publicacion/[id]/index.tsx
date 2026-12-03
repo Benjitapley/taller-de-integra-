@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, View, Text, Image, Pressable, StyleSheet } from 'react-native';
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, View, Text, Image, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { colors } from '@/theme/colors';
 import { CustomButton } from '@/components/CustomButton';
+import { CustomInput } from '@/components/CustomInput';
 import {
     consultarMembresiaPublicacion,
     consultarPropiedadPublicacion,
@@ -12,8 +13,13 @@ import {
 } from '@/services/publicacionesService';
 import type { Publicacion } from '@/types/Publicacion';
 import { useAuth } from '@/hooks/useAuth';
-import { obtenerMisPostulaciones, postularAPublicacion } from '@/services/postulacionesService';
+import {
+    MAX_LARGO_MOTIVO_POSTULACION,
+    obtenerMisPostulaciones,
+    postularConVerificacion,
+} from '@/services/postulacionesService';
 import type { EstadoPostulacion } from '@/types/Postulacion';
+import { mensajeDePostulacion } from '@/types/erroresServidor';
 import { TITULO_PUBLICACION, configPorEstado, configPorOrigen, ctaPorOrigen, estiloPorTipo, paletaPublicacion } from '@/constants/origenPublicacion';
 
 const MI_POSTULACION_LISTA = true;
@@ -44,6 +50,7 @@ function DetallePublicacion({ id }: { id: string }) {
     } | null>(null);
     const [esMiembro, setEsMiembro] = useState<{ identidad: string; valor: boolean } | null>(null);
     const [cupos, setCupos] = useState<{ clave: string; totales: number; disponibles: number } | null>(null);
+    const [motivo, setMotivo] = useState('');
     const postulandoRef = useRef(false); // evita el doble toque antes del re-render
     const [publicacion, setPublicacion] = useState<Publicacion | null>(null);
     const [cargando, setCargando] = useState(true);
@@ -83,7 +90,7 @@ function DetallePublicacion({ id }: { id: string }) {
         });
         void obtenerMisPostulaciones().then((resultado) => {
             if (!activo || !resultado.exito) return;
-            const propia = resultado.datos.find((postulacion) => postulacion.idPublicacion === Number(id));
+            const propia = resultado.datos.items.find((postulacion) => postulacion.idPublicacion === Number(id));
             if (propia) setEstadoPostulacion({ identidad, estado: propia.estado });
         });
         void consultarMembresiaPublicacion(id).then((resultado) => {
@@ -159,7 +166,9 @@ function DetallePublicacion({ id }: { id: string }) {
         postulandoRef.current = true;
         setPostulando(true);
 
-        const resultado = await postularAPublicacion(Number(id));
+        // Ante un corte o tiempo agotado consulta "mis postulaciones" antes de dar error:
+        // si el intento anterior sí llegó, no se pide una segunda postulación.
+        const resultado = await postularConVerificacion(Number(id), motivo);
 
         postulandoRef.current = false;
         setPostulando(false);
@@ -231,25 +240,18 @@ function DetallePublicacion({ id }: { id: string }) {
             return;
         }
 
-        // El backend usa 409 (ya postulaste, sin cupos o publicación cerrada) y 403
-        // (publicación propia o correo sin confirmar). El cliente HTTP los reduce a un
-        // mensaje genérico, así que aquí se explican con las reglas conocidas.
-        if (resultado.estadoHttp === 409) {
+        // Los 409 y el 403 del contrato (4.2) traen un `codigo` distinto cada uno
+        // (postulacion_duplicada, sin_cupos, publicacion_cerrada, reingreso_no_permitido,
+        // estado_invalido, ya_pertenece_a_arriendo, sin_permiso, correo_no_verificado):
+        // el mensaje sale de ese código, no de adivinar por el estado HTTP.
+        if (resultado.codigo === 'red' || resultado.codigo === 'tiempo_agotado') {
             Alert.alert(
-                'No se pudo postular',
-                'Ya tienes una postulación vigente a esta publicación, o ya no tiene cupos disponibles.',
+                'Revisa tu postulación',
+                'No pudimos confirmar el resultado y es posible que tu postulación se haya enviado. Revisa Mis postulaciones antes de intentarlo otra vez.',
             );
             return;
         }
-        if (resultado.estadoHttp === 403) {
-            Alert.alert(
-                'No se pudo postular',
-                'Para postular debes tener el correo confirmado y la publicación no puede ser tuya.',
-            );
-            return;
-        }
-
-        Alert.alert('No se pudo postular', resultado.error);
+        Alert.alert('No se pudo postular', mensajeDePostulacion(resultado));
     };
 
     const accionPrincipal = () => {
@@ -286,11 +288,22 @@ function DetallePublicacion({ id }: { id: string }) {
             ? `${cuposActuales.disponibles} de ${cuposActuales.totales} cupos disponibles`
             : 'Sin cupos disponibles'
         : 'No se pudieron verificar los cupos';
+    // El campo del motivo (opcional) solo aparece si todavía se puede postular a este aviso.
+    const pedirMotivo =
+        publicacion.tipo === 'Arrendador' && !cerrada && !postulada && !esPropietario &&
+        !postulacionActiva && !esMiembroActual && !sinCupos && !postulacionNoDisponible;
 
     return (
-        <>
+        <KeyboardAvoidingView
+            style={styles.raiz}
+            behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        >
             <Stack.Screen options={opcionesHeader} />
-            <ScrollView style={styles.container} contentContainerStyle={styles.contenido}>
+            <ScrollView
+                style={styles.container}
+                contentContainerStyle={styles.contenido}
+                keyboardShouldPersistTaps="handled"
+            >
                 {publicacion.imagenPrincipalUrl ? (
                     <Image
                         source={{ uri: publicacion.imagenPrincipalUrl }}
@@ -354,6 +367,23 @@ function DetallePublicacion({ id }: { id: string }) {
                         </>
                     ) : null}
 
+                    {pedirMotivo ? (
+                        <View style={styles.motivo}>
+                            <CustomInput
+                                etiqueta="Tu motivo para postular (opcional)"
+                                icono="chatbubble-ellipses-outline"
+                                mostrarIconoInterior={false}
+                                multilinea
+                                value={motivo}
+                                onChangeText={setMotivo}
+                                maxLength={MAX_LARGO_MOTIVO_POSTULACION}
+                                editable={!postulando}
+                                placeholder="Cuéntale al arrendador por qué quieres este cupo"
+                                ayuda={`${motivo.length}/${MAX_LARGO_MOTIVO_POSTULACION} caracteres.`}
+                            />
+                        </View>
+                    ) : null}
+
                 </View>
             </ScrollView>
 
@@ -384,11 +414,17 @@ function DetallePublicacion({ id }: { id: string }) {
                 />
                 {!cerrada ? <Text style={styles.pieNota}>{cta.nota}</Text> : null}
             </View>
-        </>
+        </KeyboardAvoidingView>
     );
 }
 
 const styles = StyleSheet.create({
+    raiz: {
+        flex: 1,
+    },
+    motivo: {
+        marginTop: 16,
+    },
     container: {
         flex: 1,
         backgroundColor: colors.background,
