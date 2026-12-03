@@ -83,7 +83,13 @@ const MENSAJES_DECISION: Record<string, string> = {
 
 // Listado todavía responde {"detail": ...} sin `codigo` en estas decisiones: sin código,
 // el estado HTTP es lo único que distingue el caso.
-export const mensajeDeDecision = (error: ErrorHttp): string => {
+export const mensajeDeDecision = (
+  error: ErrorHttp,
+  decision?: "Preseleccionada" | "Aceptada" | "Rechazada",
+): string => {
+  if (decision !== "Rechazada" && (error.codigoServidor === "validacion" || error.estadoHttp === 422)) {
+    return "No se pudo aplicar la decisión. Verifica el estado del postulante y vuelve a intentarlo.";
+  }
   if (!error.codigoServidor) {
     if (error.estadoHttp === 409) {
       return "No se pudo aplicar la decisión: la postulación cambió, no quedan cupos, la publicación está cerrada o hay una aceptación en curso. Actualiza la lista.";

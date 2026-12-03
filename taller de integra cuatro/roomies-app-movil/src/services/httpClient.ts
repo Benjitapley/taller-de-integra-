@@ -139,6 +139,20 @@ async function solicitar(
   }
 
   const headers: Record<string, string> = { Accept: "application/json" };
+  if (opciones.headers !== undefined) {
+    if (!opciones.headers || typeof opciones.headers !== "object" || Array.isArray(opciones.headers)) {
+      return fallo("peticion_invalida", "Las cabeceras adicionales no son válidas.");
+    }
+    for (const [nombre, valor] of Object.entries(opciones.headers)) {
+      if (!nombre.trim() || !/^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/.test(nombre)) {
+        return fallo("peticion_invalida", "Las cabeceras adicionales no son válidas.");
+      }
+      if (RESERVADAS.includes(nombre.toLowerCase()) || typeof valor !== "string" || /[\r\n]/.test(valor)) {
+        return fallo("peticion_invalida", "Las cabeceras adicionales no son válidas.");
+      }
+      headers[nombre] = valor;
+    }
+  }
   if (opciones.claveIdempotencia !== undefined) {
     if (metodo !== "POST" || !/^[A-Za-z0-9_-]{1,80}$/.test(opciones.claveIdempotencia)) {
       return fallo("peticion_invalida", "La clave de la solicitud no es válida.");

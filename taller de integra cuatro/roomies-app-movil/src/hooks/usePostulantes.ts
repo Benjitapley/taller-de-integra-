@@ -235,7 +235,9 @@ export function usePostulantes(
         if (!esResultadoAmbiguo(resultado)) claves.current.delete(postulante.idPostulacion);
         accion = {
           exito: false,
-          mensaje: resultado.codigo === "peticion_invalida" ? resultado.error : mensajeDeDecision(resultado),
+          mensaje: resultado.codigo === "peticion_invalida"
+            ? resultado.error
+            : mensajeDeDecision(resultado, decision),
         };
       } else if (resultado.pendiente) {
         procesandoRef.current = false;
