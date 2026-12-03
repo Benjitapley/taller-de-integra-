@@ -5,7 +5,7 @@ Requisitos: FR-03, FR-04, NFR-11. Dependencia: cliente HTTP de A07.
 
 ## Entorno TEST · 2 de diciembre de 2026
 
-Para usar el contrato de TI2 en TEST, configura `EXPO_PUBLIC_CONTRATO_PERFIL=canonico` y reinicia Expo. El móvil usa GET y PATCH en `/api/usuarios/me` y POST en la misma ruta para inicializar un perfil. El formulario permite elegir ocupación, género, región y comuna. Al cambiar de región se limpia la comuna del borrador. Guardar envía los campos modificados y vuelve a consultar el perfil.
+Para usar el contrato de TI2 en TEST, configura `EXPO_PUBLIC_CONTRATO_PERFIL=canonico` y reinicia Expo. El móvil usa GET y PATCH en `/api/usuarios/me` y POST en la misma ruta para inicializar un perfil. El formulario permite editar ocupación y género. En ubicación ofrece «Sin región» o La Araucanía y las comunas de esa región, según el contrato Sprint 3 v2 (págs. 5 y 12). Al cambiar de región se limpia la comuna del borrador. Guardar envía los campos modificados y vuelve a consultar el perfil.
 
 En TEST se verificaron las consultas públicas de regiones y comunas. La preconsulta OPTIONS de PATCH respondió 200 y autorizó el origen `http://localhost:8081`, el método PATCH y la cabecera Authorization. Falta comprobar el guardado con sesión y la persistencia al reabrir Expo Go.
 

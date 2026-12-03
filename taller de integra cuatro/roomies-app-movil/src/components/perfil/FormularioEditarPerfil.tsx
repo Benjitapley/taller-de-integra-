@@ -5,7 +5,7 @@ import { CustomButton } from "@/components/CustomButton";
 import { SelectorPerfil, SelectorUbicacion } from "./SelectorPerfil";
 import {
   actualizarPerfilPropio, consultarPerfilPropio, crearBorradorPerfilPropio,
-  GENEROS, OCUPACIONES, LIMITES_PERFIL_ANTERIOR, LIMITES_EDICION_PERFIL, obtenerCambiosPerfilPropio, type BorradorPerfilPropio,
+  ID_LA_ARAUCANIA, GENEROS, OCUPACIONES, LIMITES_PERFIL_ANTERIOR, LIMITES_EDICION_PERFIL, obtenerCambiosPerfilPropio, type BorradorPerfilPropio,
 } from "@/services/usuariosService";
 import type { PerfilPropioVista } from "@/types/Usuario";
 
@@ -87,7 +87,7 @@ export function FormularioEditarPerfil({ perfil, identidadId, onGuardado, onCanc
           elegir={region => setBorrador(actual => region === actual.id_region_interes ? actual :
             { ...actual, id_region_interes: region, id_comuna_interes: null })} />
       )}
-      {perfil.id_comuna_interes !== undefined && borrador.id_region_interes !== null && (
+      {perfil.id_comuna_interes !== undefined && borrador.id_region_interes === ID_LA_ARAUCANIA && (
         <SelectorUbicacion key={borrador.id_region_interes} region={borrador.id_region_interes}
           valor={borrador.id_comuna_interes} deshabilitado={guardando || requiereConsulta}
           elegir={comuna => setBorrador(actual => ({ ...actual, id_comuna_interes: comuna }))} />

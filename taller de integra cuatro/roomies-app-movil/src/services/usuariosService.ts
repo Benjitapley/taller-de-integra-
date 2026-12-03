@@ -20,6 +20,7 @@ export const LIMITES_EDICION_PERFIL = {
 
 export const LIMITES_PERFIL_ANTERIOR = { ...LIMITES_EDICION_PERFIL, breve_descripcion: 255, sobre_mi: 5000 };
 
+export const ID_LA_ARAUCANIA = 9;
 export const OCUPACIONES = ["Estudiante", "Trabajador", "Ambos"];
 export const GENEROS = ["Hombre", "Mujer", "Otro", "Prefiero_no_indicarlo"];
 
@@ -134,7 +135,7 @@ export async function actualizarPerfilPropio(cambios: CambiosPerfilPropio, ident
   if (!rutas) return { ...errorConfiguracionPerfil(), guardado: false };
   const canonico = rutas.consulta === "/api/usuarios/me";
   const campos = Object.entries(cambios);
-  if (!identidadEsperada || !campos.length || campos.some(([campo, valor]) => !esCambioValido(campo, valor, canonico))) {
+  if (!identidadEsperada || !campos.length || campos.some(([campo, valor]) => (campo === "id_region_interes" && valor !== null && valor !== ID_LA_ARAUCANIA) || !esCambioValido(campo, valor, canonico))) {
     return { exito: false, guardado: false, error: "Revisa los campos editados antes de guardar tu perfil." };
   }
 
