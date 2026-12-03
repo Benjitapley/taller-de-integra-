@@ -18,9 +18,9 @@ test("la búsqueda deriva la identidad de la cookie y solo reenvía filtros púb
   const response=await handlePeopleSearch(search("?zona=Centro"),config,async(target,options)=>{
     assert.equal(target,config.backend+"/conexiones/usuarios/otros?zona=Centro");
     assert.equal(options.headers.Authorization,"Bearer header.payload.signature");
-    return Response.json([{id_usuario_PK:3,nombre:"Persona",correo:"privado@example.com"}]);
+    return Response.json([{id_usuario_PK:3,nombre:"Persona",foto_perfil:"https://storage.example.org/avatar.png",correo:"privado@example.com"}]);
   });
-  assert.deepEqual(await response.json(),[{id_usuario_PK:3,nombre:"Persona"}]);
+  assert.deepEqual(await response.json(),[{id_usuario_PK:3,nombre:"Persona",foto_perfil:"https://storage.example.org/avatar.png"}]);
   assert.equal(response.headers.get("cache-control"),"no-store");
 });
 test("conexiones usan cookie HttpOnly y destinos fijos sin mezclar postulaciones",async()=>{

@@ -33,6 +33,7 @@ type SearchFilters = {
 type Person = {
   id_usuario_PK: number;
   nombre: string;
+  foto_perfil: string | null;
   presupuesto: number | null;
   edad: number | null;
   ciudad: string | null;
@@ -69,6 +70,7 @@ function people(value: unknown): Person[] {
     }
     return {
       id_usuario_PK: item.id_usuario_PK as number, nombre: item.nombre,
+      foto_perfil: typeof item.foto_perfil === "string" && /^https?:\/\//i.test(item.foto_perfil) ? item.foto_perfil : null,
       edad: typeof item.edad === "number" ? item.edad : null, ciudad: typeof item.ciudad === "string" ? item.ciudad : null,
       presupuesto: typeof item.presupuesto === "number" ? item.presupuesto : null,
       zona_interes: typeof item.zona_interes === "string" ? item.zona_interes : null,
@@ -79,6 +81,13 @@ function people(value: unknown): Person[] {
 
 function price(value: number | string) {
   return new Intl.NumberFormat("es-CL", { style: "currency", currency: "CLP", maximumFractionDigits: 2 }).format(Number(value));
+}
+
+function PersonAvatar({ person }: { person: Person }) {
+  const [failed, setFailed] = useState(false);
+  return <span className={styles.avatar}>{person.foto_perfil && !failed
+    ? <Image src={person.foto_perfil} alt={`Fotografía de ${person.nombre}`} width={64} height={64} unoptimized referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+    : person.nombre.trim().slice(0, 1).toUpperCase() || "?"}</span>;
 }
 
 export default function HomeContent() {
@@ -251,7 +260,7 @@ export default function HomeContent() {
     {connectionMessage && <p role="status">{connectionMessage} <Link href="/mis-conexiones">Ver conexiones</Link></p>}
     {!loading && !error && isPeople && (profiles.length
       ? <div className={styles.personGrid}>{profiles.map((person) => <article className={styles.personCard} key={person.id_usuario_PK}>
-        <span className={styles.avatar}>{person.nombre.trim().slice(0, 1).toUpperCase() || "?"}</span>
+        <PersonAvatar key={person.foto_perfil} person={person} />
         <div><h3><Link href={`/personas/${person.id_usuario_PK}`}>{person.nombre}</Link></h3><p>{person.edad !== null ? `${person.edad} años · ` : ""}{person.ciudad || person.zona_interes || "Comuna no informada"}</p><p>{person.ocupacion || "Ocupación no informada"}</p>
           </div>
         <div className={styles.personActions}>

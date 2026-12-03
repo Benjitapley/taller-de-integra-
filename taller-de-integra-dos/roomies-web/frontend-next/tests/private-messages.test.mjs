@@ -30,3 +30,10 @@ test("cambio de responsable conserva la autorización del servidor",async()=>{
  assert.equal((await changeResponsible(req,"1",config,async()=>Response.json({}, {status:403}))).status,403);
  const saved=await changeResponsible(request("PATCH",{id_usuario:3}),"1",config,async()=>Response.json({id_arriendo:1,id_responsable:3,secret:"private"}));assert.deepEqual(await saved.json(),{id_arriendo:1,id_responsable:3});
 });
+
+test("una ruta de chat ausente es indisponibilidad, no rechazo de contacto",async()=>{
+ const response=await contactResource(request(),"7","mensajes",config,async()=>Response.json({detail:"Not Found"},{status:404}));
+ assert.equal(response.status,503);assert.match((await response.json()).detail,/temporalmente/);
+ const expired=await contactResource(request(),"7","mensajes",config,async()=>Response.json({}, {status:401}));
+ assert.equal(expired.status,401);assert.equal(expired.headers.has("set-cookie"),true);
+});

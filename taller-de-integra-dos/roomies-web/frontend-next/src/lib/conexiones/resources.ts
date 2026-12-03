@@ -23,6 +23,8 @@ export async function contactResource(request: Request, id: string, kind: "mensa
     const path = kind === "perfil" ? `/conexiones/usuarios/${id}` : `/conexiones/${id}/mensajes${query.size ? `?${query}` : ""}`;
     const response = await transport(config.backend + path, { method: request.method, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(10_000), headers: { Authorization: `Bearer ${token}`, ...(body ? { "Content-Type": "application/json" } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) });
     if (response.status === 401) return authReply(401, { detail: "Inicia sesión nuevamente." }, { "Set-Cookie": sessionCookie(config) });
+    if (kind === "mensajes" && response.status === 404) return authReply(503, { detail: "El servicio de chat no está disponible temporalmente. Inténtalo nuevamente." });
+    if (kind === "mensajes" && response.status === 403) return authReply(403, { detail: "Esta conversación requiere contactos aceptados." });
     if ([403,404,409,422].includes(response.status)) return authReply(response.status, { detail: "La conversación o el perfil no está disponible para esta operación." });
     if (!response.ok) throw new Error();
     const data = await response.json();

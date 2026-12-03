@@ -43,7 +43,7 @@ export async function handlePeopleSearch(request: Request, config: WebAuthConfig
     if (!response.ok) throw new Error("búsqueda no disponible");
     const people: unknown = await response.json();
     if (!Array.isArray(people)) throw new Error("respuesta inválida");
-    const fields = ["id_usuario_PK", "nombre", "edad", "presupuesto", "zona_interes", "ocupacion", "ciudad"];
+    const fields = ["id_usuario_PK", "nombre", "edad", "presupuesto", "zona_interes", "ocupacion", "ciudad", "foto_perfil"];
     return authReply(200, people.map(person => Object.fromEntries(fields.map(key => [key, person[key]]))));
   } catch {
     return authReply(503, { detail: "No se pudo cargar la búsqueda de personas." });

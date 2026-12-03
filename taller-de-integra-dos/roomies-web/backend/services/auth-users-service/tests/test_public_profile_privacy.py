@@ -70,6 +70,7 @@ def test_private_search_checks_session_and_confirmed_email(profiles):
     item, = result.json()
     assert item["ciudad"] == "Temuco"
     assert item["sobre_mi"] == "Biografía sintética"
+    assert item["foto_perfil"] == "foto-sintetica"
     assert checks == [{"consulta": "Temuco", "comuna": "Temuco"}]
 
 

@@ -53,3 +53,25 @@ def test_match_no_finge_vacio_ante_envelope_invalido(publications_client):
     client,response,_=publications_client
     response["items"]="incorrecto"
     with pytest.raises(DependencyUnavailable): client.search({})
+
+
+@pytest.mark.parametrize("token", [None, "synthetic-token"])
+def test_profile_photo_only_passes_authenticated_search(monkeypatch, token):
+    import httpx
+    from app.infrastructure.clients import HttpProfiles
+    monkeypatch.setenv("ROOMIES_LOCAL_MODE", "1")
+    monkeypatch.setenv("ROOMIES_RUNTIME_MODE", "disposable")
+    monkeypatch.setenv("AUTH_USERS_UPSTREAM_URL", "http://127.0.0.1:8001")
+    requests = []
+    def handler(request):
+        requests.append(request)
+        return httpx.Response(200, json=[{"id_usuario_PK": 7, "nombre": "Camila", "foto_perfil": "https://storage.example.org/photo.png", "correo": "private", "password_hash": "private"}])
+    original = httpx.Client
+    monkeypatch.setattr(httpx, "Client", lambda **options: original(**options, transport=httpx.MockTransport(handler)))
+    item, = HttpProfiles().search({}, token=token)
+    assert ("foto_perfil" in item) == bool(token)
+    assert {"correo", "password_hash"}.isdisjoint(item)
+    assert requests[0].url.path == ("/internal/v1/usuarios/perfiles" if token else "/local/v1/usuarios/publicos")
+    if token:
+        assert item["foto_perfil"] == "https://storage.example.org/photo.png"
+        assert requests[0].headers["Authorization"] == "Bearer " + token
