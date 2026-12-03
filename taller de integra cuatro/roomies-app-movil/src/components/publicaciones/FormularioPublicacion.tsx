@@ -1,12 +1,14 @@
 import React, { useRef } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { CustomButton } from "@/components/CustomButton";
 import { CustomInput } from "@/components/CustomInput";
 import { InterruptorFormulario } from "@/components/publicaciones/InterruptorFormulario";
 import { PasoPublicacion } from "@/components/publicaciones/PasoPublicacion";
 import { SelectorChips } from "@/components/publicaciones/SelectorChips";
 import { SelectorTipoVivienda } from "@/components/publicaciones/SelectorTipoVivienda";
-import { ENVIAR_DETALLE_MASCOTAS, ENVIAR_ENLACE_REFERENCIA } from "@/constants/camposPublicacion";
+import { SelectorDesplegable } from "@/components/publicaciones/SelectorDesplegable";
+import { ENVIAR_DETALLE_MASCOTAS, ENVIAR_ENLACE_REFERENCIA, ENVIAR_PERMITIR_COMENTARIOS } from "@/constants/camposPublicacion";
+import { useUbicacionPublicacion } from "@/hooks/useUbicacionPublicacion";
 import { MAX_CARACTERES_CONDICIONES_MASCOTAS, OPCIONES_MASCOTAS } from "@/constants/mascotas";
 import { paletaPublicacion, textosFormularioPorOrigen } from "@/constants/origenPublicacion";
 import { colors } from "@/theme/colors";
@@ -23,6 +25,7 @@ interface FormularioPublicacionProps {
     campo: K,
     valor: FormularioPublicacionValores[K],
   ) => void;
+  onCambiarVarios: (cambios: Partial<FormularioPublicacionValores>) => void;
   onContinuar: () => void;
 }
 
@@ -33,9 +36,15 @@ const formatearMiles = (digitos: string) =>
 
 export const FormularioPublicacion: React.FC<
   FormularioPublicacionProps
-> = ({ valores, errores = {}, onCambiar, onContinuar }) => {
+> = ({ valores, errores = {}, onCambiar, onCambiarVarios, onContinuar }) => {
   const textos = textosFormularioPorOrigen[valores.tipo];
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
+  const ubicacion = useUbicacionPublicacion({
+    idRegion: valores.idRegion,
+    idComuna: valores.idComuna,
+    activo: true,
+    onFijar: onCambiarVarios,
+  });
 
   const bajarAlFinal = () => {
     setTimeout(() => {
@@ -101,15 +110,29 @@ export const FormularioPublicacion: React.FC<
             error={errores.precio}
           />
 
-          <CustomInput
-            etiqueta="Comuna o sector"
+          <SelectorDesplegable
+            etiqueta="Región"
+            icono="map-outline"
+            placeholder="Elige la región"
+            opciones={ubicacion.regiones.map((r) => ({ id: r.idRegion, nombre: r.nombre }))}
+            valor={valores.idRegion}
+            onCambiar={(o) => ubicacion.elegirRegion(o.id, o.nombre)}
+            cargando={ubicacion.cargandoRegiones}
+            error={errores.idRegion ?? ubicacion.errorRegiones}
+            onReintentar={ubicacion.errorRegiones ? ubicacion.reintentarRegiones : undefined}
+          />
+
+          <SelectorDesplegable
+            etiqueta="Comuna"
             icono="location-outline"
-            mostrarIconoInterior={false}
-            value={valores.ubicacion}
-            onChangeText={(t) => onCambiar("ubicacion", t)}
-            placeholder="Temuco Centro"
-            autoCapitalize="words"
-            error={errores.ubicacion}
+            placeholder={valores.idRegion ? "Elige la comuna" : "Primero elige la región"}
+            opciones={ubicacion.comunas.map((c) => ({ id: c.idComuna, nombre: c.nombre }))}
+            valor={valores.idComuna}
+            onCambiar={(o) => ubicacion.elegirComuna(o.id, o.nombre)}
+            cargando={ubicacion.cargandoComunas}
+            deshabilitado={!valores.idRegion}
+            error={errores.idComuna ?? ubicacion.errorComunas}
+            onReintentar={ubicacion.errorComunas ? ubicacion.reintentarComunas : undefined}
           />
 
           <CustomInput
@@ -137,12 +160,12 @@ export const FormularioPublicacion: React.FC<
             onFocus={bajarAlFinal}
           />
 
-          <InterruptorFormulario
+          {ENVIAR_PERMITIR_COMENTARIOS && <InterruptorFormulario
             etiqueta="¿Se aceptan mascotas?"
             icono="paw-outline"
             valor={valores.aceptaMascotas}
             onCambiar={(v) => onCambiar("aceptaMascotas", v)}
-          />
+          />}
 
           {valores.aceptaMascotas && ENVIAR_DETALLE_MASCOTAS && (
             <>

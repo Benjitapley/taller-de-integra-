@@ -1,5 +1,4 @@
 export const LIMITE_PAGINA = 20;
-const PREFIJO_CURSOR_OFFSET = "roomies-offset:";
 
 export interface PaginaCursorDto {
   items: unknown[];
@@ -8,23 +7,15 @@ export interface PaginaCursorDto {
 
 /** Valida la envoltura de página compartida por las listas del Gateway. */
 export function parametrosCursor(cursor: string | null): Record<string, string> {
-  if (cursor?.startsWith(PREFIJO_CURSOR_OFFSET)) {
-    const offset = Number(cursor.slice(PREFIJO_CURSOR_OFFSET.length));
-    return Number.isSafeInteger(offset) && offset >= 0 ? { offset: String(offset) } : {};
-  }
-  return cursor ? { cursor } : { offset: "0" };
+  // La primera página se solicita sin cursor. Las siguientes usan el valor opaco
+  // que entrega el Gateway; esta API no admite paginación por offset.
+  return cursor ? { cursor } : {};
 }
 
 export function leerPaginaCursor(datos: unknown, cursor: string | null = null): PaginaCursorDto | null {
   if (Array.isArray(datos)) {
-    const esOffset = cursor === null || cursor.startsWith(PREFIJO_CURSOR_OFFSET);
-    const offset = cursor?.startsWith(PREFIJO_CURSOR_OFFSET)
-      ? Number(cursor.slice(PREFIJO_CURSOR_OFFSET.length))
-      : 0;
-    const siguienteCursor = esOffset && datos.length === LIMITE_PAGINA
-      ? `${PREFIJO_CURSOR_OFFSET}${offset + datos.length}`
-      : null;
-    return { items: datos, siguienteCursor };
+    // Una lista sin metadatos no entrega el cursor de la página siguiente.
+    return { items: datos, siguienteCursor: null };
   }
   if (typeof datos !== "object" || datos === null) return null;
   const pagina = datos as Record<string, unknown>;

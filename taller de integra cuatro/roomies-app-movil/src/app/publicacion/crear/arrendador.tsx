@@ -11,7 +11,7 @@ export default function Arrendador() {
 
   // Se usa el mismo formulario que Compartida, solo cambia el origen, y los
   // textos y campos que muestra.
-  const { valores, errores, cambiarCampo, validarFormulario } =
+  const { valores, errores, cambiarCampo, cambiarCampos, validarFormulario } =
     useFormularioPublicacion("Arrendador");
 
   function continuar() {
@@ -48,6 +48,7 @@ export default function Arrendador() {
         valores={valores}
         errores={errores}
         onCambiar={cambiarCampo}
+        onCambiarVarios={cambiarCampos}
         onContinuar={continuar}
       />
     </>

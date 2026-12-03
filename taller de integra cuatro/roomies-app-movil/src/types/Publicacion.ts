@@ -39,6 +39,10 @@ export interface FormularioPublicacionValores {
   tipo: TipoPublicacion;
   titulo: string;
   precio: string; // solo dígitos, ejemplo. "11000"
+  idRegion: string;
+  idComuna: string;
+  nombreRegion: string;
+  nombreComuna: string;
   ubicacion: string;
   tipoVivienda: TipoVivienda | ''; 
   cupos: string; // solo dígitos (1 cupo, 2 cupos, etc.)
@@ -48,6 +52,7 @@ export interface FormularioPublicacionValores {
   tiposMascotas: TipoMascota[]; // solo se usa si aceptaMascotas es true
   condicionesMascotas: string; // opcional; obligatoria si se elige "otro"
   permitirComentarios: boolean;
+  reglas: string[];
 }
 
 export const formularioPublicacionInicialConOrigen = (
@@ -56,6 +61,10 @@ export const formularioPublicacionInicialConOrigen = (
   tipo,
   titulo: '',
   precio: '',
+  idRegion: '',
+  idComuna: '',
+  nombreRegion: '',
+  nombreComuna: '',
   ubicacion: '',
   tipoVivienda: '',
   cupos: '',
@@ -65,6 +74,7 @@ export const formularioPublicacionInicialConOrigen = (
   tiposMascotas: [],
   condicionesMascotas: '',
   permitirComentarios: false,
+  reglas: [],
 });
 
 export type ErroresFormularioPublicacion = Partial<
