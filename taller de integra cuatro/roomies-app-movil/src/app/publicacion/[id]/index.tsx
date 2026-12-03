@@ -412,7 +412,7 @@ function DetallePublicacion({ id }: { id: string }) {
                     cargando={postulando}
                     deshabilitado={cerrada || postulacionNoDisponible || (sinCupos && !esMiembroActual) || esPropietario || postulacionEnCurso || postulacionEnviadaLocal}
                 />
-                {!cerrada ? <Text style={styles.pieNota}>{cta.nota}</Text> : null}
+                {!cerrada && cta.nota ? <Text style={styles.pieNota}>{cta.nota}</Text> : null}
                 {estaAutenticado && !esPropietario && (
                     <CustomButton
                         titulo="Reportar publicación"

@@ -13,6 +13,7 @@ import {
   TIPO_VIVIENDA_API,
   TIPO_VIVIENDA_API_LISTADO,
 } from "@/constants/contratoPublicacion";
+import { File as ArchivoExpo } from "expo-file-system";
 import { solicitarFormulario, solicitarJson } from "@/services/httpClient";
 import { LIMITE_PAGINA, leerPaginaCursor, parametrosCursor } from "@/utils/paginacionCursor";
 import { publicacionesMock } from "@/mocks/publicaciones";
@@ -209,24 +210,11 @@ export function cuerpoAFormulario(cuerpo: object): FormData {
   return formulario;
 }
 
-const TIPOS_IMAGEN: Record<string, string> = {
-  jpg: "image/jpeg",
-  jpeg: "image/jpeg",
-  png: "image/png",
-  webp: "image/webp",
-};
-
-// Listado espera una imagen por campo `imagenes`; el contrato admite hasta cinco.
+// Expo Go requiere archivos File del sistema local para serializar multipart.
 function adjuntarImagenes(formulario: FormData, uris: string[]): void {
-  uris.forEach((uri, indice) => {
-    const extension = uri.split("?")[0].split(".").pop()?.toLowerCase() ?? "";
-    const conocida = extension in TIPOS_IMAGEN;
-    formulario.append(CAMPOS_API_PUBLICACION.imagenes, {
-      uri,
-      name: `foto-${indice + 1}.${conocida ? extension : "jpg"}`,
-      type: conocida ? TIPOS_IMAGEN[extension] : "image/jpeg",
-    } as unknown as Blob);
-  });
+  for (const uri of uris) {
+    formulario.append(CAMPOS_API_PUBLICACION.imagenes, new ArchivoExpo(uri));
+  }
 }
 
 // `datos` llega como unknown: JSON válido no es una respuesta válida. El contrato
