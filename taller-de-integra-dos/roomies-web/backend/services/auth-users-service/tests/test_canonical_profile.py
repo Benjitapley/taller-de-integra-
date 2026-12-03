@@ -117,3 +117,10 @@ def test_initialization_is_idempotent_and_rejects_minor(setup):
     assert first.json()['calificacion_promedio'] is None
     assert first.json()['total_evaluaciones']==0
     assert client.post('/api/usuarios/me',json={'nombre':'Menor','fecha_nacimiento':'2020-01-01'}).status_code==422
+
+
+def test_interest_is_limited_to_araucania_even_with_a_real_foreign_region(setup):
+    client, repo, _, _, _ = setup
+    response = client.patch('/api/usuarios/me',json={'id_region_interes':8,'id_comuna_interes':8101})
+    assert response.status_code == 422
+    repo.patch_canonical.assert_not_called()

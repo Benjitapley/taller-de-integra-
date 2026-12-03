@@ -84,5 +84,17 @@ def test_discovery_forwards_interest_filters_and_server_identity():
     from app.api.routes import discover_people
     profiles = Mock()
     profiles.search.return_value = []
-    assert discover_people(Response(), token="synthetic", id_comuna=9101, consulta="Camila", comuna="Temuco", edad_min=20, edad_max=30, presupuesto_max=None, zona=None, ocupacion="Estudiante", identity=SimpleNamespace(user_id=7), app=SimpleNamespace(profiles=profiles)) == []
-    profiles.search.assert_called_once_with({"id_comuna":9101,"consulta":"Camila","comuna":"Temuco","edad_min":20,"edad_max":30,"ocupacion":"Estudiante","excluir_id":7}, token="synthetic")
+    assert discover_people(Response(), token="synthetic", id_region=9, id_comuna=9101, consulta="Camila", comuna="Temuco", edad_min=20, edad_max=30, presupuesto_max=None, zona=None, ocupacion="Estudiante", identity=SimpleNamespace(user_id=7), app=SimpleNamespace(profiles=profiles)) == []
+    profiles.search.assert_called_once_with({"id_region":9,"id_comuna":9101,"consulta":"Camila","comuna":"Temuco","edad_min":20,"edad_max":30,"ocupacion":"Estudiante","excluir_id":7}, token="synthetic")
+
+
+def test_discovery_rejects_foreign_region_without_searching():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from fastapi import HTTPException, Response
+    from app.api.routes import discover_people
+    profiles = Mock()
+    with pytest.raises(HTTPException) as denied:
+        discover_people(Response(), id_region=8, app=SimpleNamespace(profiles=profiles))
+    assert denied.value.status_code == 422
+    profiles.search.assert_not_called()

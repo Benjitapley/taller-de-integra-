@@ -42,6 +42,7 @@ export default function ProfileEditor({ profile, onClose, onSaved, onPhotoSaved,
     event.preventDefault();
     if (busy.current) return;
     const data = new FormData(event.currentTarget);
+    if (!canonical) data.set("ciudad", profile.ciudad ?? "");
     const file = photoInput.current?.files?.[0];
     const changes: Record<string, unknown> = {};
     if (canonical) {
@@ -106,7 +107,7 @@ export default function ProfileEditor({ profile, onClose, onSaved, onPhotoSaved,
           </select>
         </div>)}
         {([["ocupacion", "Ocupación"], ["ciudad", "Ciudad"], ["breve_descripcion", "Descripción breve"], ["sobre_mi", "Sobre mí (biografía)"]] as const)
-          .filter(([name]) => !canonical || name !== "ocupacion").map(([name, label]) => {
+          .filter(([name]) => name !== "ciudad" && (!canonical || name !== "ocupacion")).map(([name, label]) => {
           const limit = canonical && name !== "ocupacion" ? contractTextLimits[name] : profileLimits[name];
           return <div key={name} className={`${styles.editField} ${name === "sobre_mi" || name === "breve_descripcion" ? styles.fullWidth : ""}`}>
           <label htmlFor={`profile-${name}`}>{label}</label>

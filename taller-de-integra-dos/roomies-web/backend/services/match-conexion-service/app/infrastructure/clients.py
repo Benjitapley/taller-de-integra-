@@ -21,7 +21,7 @@ class HttpProfiles:
                 raise ValueError()
             fields = {"id_usuario_PK", "nombre", "edad", "presupuesto", "zona_interes", "ocupacion"}
             if token:
-                fields.update(("ciudad", "sobre_mi", "foto_perfil"))
+                fields.update(("ciudad", "sobre_mi", "foto_perfil", "breve_descripcion", "genero", "id_region_interes", "id_comuna_interes"))
             return [{k:v for k,v in row.items() if k in fields} for row in result]
         except HTTPException:
             raise

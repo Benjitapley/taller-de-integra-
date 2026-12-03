@@ -46,6 +46,8 @@ def images():
 
 
 def check_location(region, commune):
+    if region is not None and region != 9:
+        raise RuleViolation("Selecciona la región de La Araucanía.", 422)
     if region is None and commune is None:
         return
     if region is None:

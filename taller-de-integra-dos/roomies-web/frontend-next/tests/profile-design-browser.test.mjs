@@ -14,13 +14,14 @@ test("perfil: guardado único, recuperación parcial, ubicación visible y filtr
  const {chromium}=createRequire(import.meta.url)(process.env.REPORTS_PLAYWRIGHT_PATH);
  const project=fileURLToPath(new URL('../',import.meta.url));
  const isolated=await mkdtemp(join(project,'.proxy-test-profile-design-'));
- let next,browser,linked=false,failPhoto=true;const errors=[],patches=[],searches=[];
+ let next,browser,linked=false,failPhoto=true;const errors=[],patches=[],searches=[];let connection=null;
  const profile={id_usuario:1,nombre:'Camila Demo',edad:25,ocupacion:'Estudiante',genero:'Mujer',ciudad:'Temuco',breve_descripcion:'Busco compartir un hogar',sobre_mi:'Me gusta una convivencia tranquila.',id_region_interes:9,id_comuna_interes:9101,foto_perfil:null,correo_verificado:true};
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aZ1sAAAAASUVORK5CYII=','base64');
  const upstream=createServer(async(request,response)=>{
   const url=new URL(request.url,'http://fixture.invalid');response.setHeader('Content-Type','application/json');
   const reply=(status,data)=>{response.statusCode=status;response.end(JSON.stringify(data));};
   if(url.pathname==='/api/usuarios/me'){
+   if(request.headers.authorization?.startsWith('Bearer other.'))return reply(200,{...profile,id_usuario:2,nombre:'Tomás Demo'});
    if(request.method==='PATCH'){const chunks=[];for await(const chunk of request)chunks.push(chunk);const data=JSON.parse(Buffer.concat(chunks));patches.push(data);Object.assign(profile,data);}
    return reply(200,profile);
   }
@@ -32,10 +33,18 @@ test("perfil: guardado único, recuperación parcial, ubicación visible y filtr
   if(url.pathname.startsWith('/storage/')){response.setHeader('Content-Type','image/png');return response.end(png);}
   if(url.pathname==='/api/regiones')return reply(200,[{id_region:9,nombre:'La Araucanía'}]);
   if(url.pathname==='/api/regiones/9/comunas')return reply(200,[{id_region:9,id_comuna:9101,nombre:'Temuco'},{id_region:9,id_comuna:9102,nombre:'Lumaco'}]);
+  if(url.pathname==='/conexiones/usuarios/1')return reply(200,{...profile,id_usuario_PK:1});
   if(url.pathname==='/conexiones/usuarios/otros'){
    searches.push(Object.fromEntries(url.searchParams));
-   return reply(200,url.searchParams.get('consulta')==='Camila'?[{id_usuario_PK:2,nombre:'Camila',edad:25,ocupacion:'Estudiante'}]:[{id_usuario_PK:2,nombre:'Camila',edad:25},{id_usuario_PK:3,nombre:'Tomás',edad:27}]);
+   const candidates=[{...profile,id_usuario_PK:1},{id_usuario_PK:3,nombre:'Tomás',edad:27,ocupacion:'Trabajador',id_region_interes:9,id_comuna_interes:9101}];
+   return reply(200,candidates.filter(person=>(!url.searchParams.get('consulta')||person.nombre.toLowerCase().includes(url.searchParams.get('consulta').toLowerCase()))&&(!url.searchParams.get('id_comuna')||String(person.id_comuna_interes)===url.searchParams.get('id_comuna'))&&(!url.searchParams.get('ocupacion')||person.ocupacion===url.searchParams.get('ocupacion'))&&(!url.searchParams.get('edad_min')||person.edad>=Number(url.searchParams.get('edad_min')))&&(!url.searchParams.get('edad_max')||person.edad<=Number(url.searchParams.get('edad_max')))));
   }
+  if(url.pathname==='/conexiones/'&&request.method==='POST'){
+   const chunks=[];for await(const chunk of request)chunks.push(chunk);const body=JSON.parse(Buffer.concat(chunks));assert.equal(body.id_receptor_FK,1);
+   connection={id_conexion:7,id_solicitante_FK:2,id_receptor_FK:1,estado:'Pendiente',fecha_solicitud:'2026-12-03T12:00:00Z'};return reply(201,connection);
+  }
+  if(url.pathname==='/conexiones/aceptadas')return reply(200,connection?.estado==='Aceptada'?[connection]:[]);
+  if(url.pathname==='/conexiones/enviadas')return reply(200,connection?.estado==='Pendiente'?[connection]:[]);
   if(url.pathname.startsWith('/conexiones/'))return reply(200,[]);
   return reply(403,{});
  });
@@ -58,7 +67,8 @@ test("perfil: guardado único, recuperación parcial, ubicación visible y filtr
   const output=join(project,'.local-review');await mkdir(output,{recursive:true});
   const dialog=page.getByRole('dialog');await dialog.getByLabel('Comuna de interés',{exact:true}).selectOption('9102');
   await dialog.getByLabel('Ocupación',{exact:true}).selectOption('Ambos');
-  await dialog.getByLabel('Ciudad',{exact:true}).fill('Padre Las Casas');
+  assert.equal(await dialog.getByLabel('Ciudad',{exact:true}).count(),0);
+  assert.equal(await dialog.getByRole('combobox',{name:'Región de interés',exact:true}).count(),0);
   const age=dialog.getByLabel('Edad',{exact:true});assert.equal(await age.getAttribute('readonly')!==null,true);
   await dialog.getByLabel('Fotografía',{exact:true}).setInputFiles({name:'avatar.png',mimeType:'image/png',buffer:png});
   assert.equal(await dialog.getByRole('button',{name:'Guardar foto',exact:true}).count(),0);
@@ -70,17 +80,39 @@ test("perfil: guardado único, recuperación parcial, ubicación visible y filtr
   await dialog.getByLabel('Fotografía',{exact:true}).setInputFiles({name:'photo-only.png',mimeType:'image/png',buffer:png});
   await dialog.screenshot({path:join(output,'editar-perfil.png')});
   await dialog.getByRole('button',{name:'Guardar cambios',exact:true}).click();await dialog.waitFor({state:'hidden'});assert.equal(patches.length,1);
-  await page.getByText('Lumaco',{exact:true}).waitFor();await page.getByText('Padre Las Casas',{exact:true}).waitFor();await page.getByText('Ambos',{exact:true}).waitFor();
+  await page.getByText('Lumaco',{exact:true}).waitFor();assert.equal(patches.some(patch=>'ciudad' in patch),false);await page.getByText('Ambos',{exact:true}).waitFor();
   await page.waitForFunction(()=>document.querySelector('img[alt="Fotografía de Camila Demo"]')?.naturalWidth>0);
   await page.screenshot({path:join(output,'perfil-actualizado.png'),fullPage:true});
   await page.setViewportSize({width:390,height:900});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.screenshot({path:join(output,'perfil-movil.png'),fullPage:true});
-  await page.goto(base+'/inicio?vista=personas');await page.getByRole('link',{name:'Tomás',exact:true}).waitFor();
-  await page.getByRole('textbox',{name:'Buscar personas por nombre o palabra clave'}).fill('Camila');
-  await page.getByRole('combobox',{name:/^Comuna de interés/}).selectOption('9102');await page.getByLabel('Edad mínima',{exact:true}).fill('20');await page.getByLabel('Edad máxima',{exact:true}).fill('30');await page.getByRole('combobox',{name:/^Ocupación/}).selectOption('Estudiante');
-  await page.getByRole('button',{name:'Buscar',exact:true}).click();await page.getByRole('link',{name:'Tomás',exact:true}).waitFor({state:'hidden'});
-  await page.getByRole('link',{name:'Camila',exact:true}).waitFor();
-  assert.deepEqual(searches.at(-1),{consulta:'Camila',edad_min:'20',edad_max:'30',id_comuna:'9102',ocupacion:'Estudiante',comuna:'Lumaco'});
+  const other=await browser.newContext({viewport:{width:1360,height:980},serviceWorkers:'block'});
+  await other.addCookies([{name:'roomies_sb_dev_access',value:token.replace('owner.','other.'),url:base,httpOnly:true,sameSite:'Strict'}]);
+  const discovery=await other.newPage();discovery.on('pageerror',error=>errors.push(error.message));
+  await discovery.goto(base+'/inicio?vista=personas');await discovery.getByRole('link',{name:'Tomás',exact:true}).waitFor();
+  await discovery.getByRole('textbox',{name:'Buscar personas por nombre o palabra clave'}).fill('Camila');
+  const auto=discovery.waitForResponse(response=>response.url().includes('/web-api/conexiones/personas?')&&new URL(response.url()).searchParams.get('id_comuna')==='9102');
+  await discovery.getByRole('combobox',{name:/^Comuna de interés/}).selectOption('9102');await auto;
+  assert.equal(searches.at(-1).consulta,undefined);assert.equal(searches.at(-1).id_region,'9');
+  await discovery.getByLabel('Edad mínima',{exact:true}).fill('20');await discovery.getByLabel('Edad máxima',{exact:true}).fill('30');
+  await discovery.getByRole('combobox',{name:/^Ocupación/}).selectOption('Ambos');
+  const submitted=discovery.waitForResponse(response=>response.url().includes('/web-api/conexiones/personas?')&&new URL(response.url()).searchParams.get('consulta')==='Camila');
+  await discovery.getByRole('button',{name:'Buscar',exact:true}).click();await submitted;
+  await discovery.getByRole('link',{name:'Tomás',exact:true}).waitFor({state:'hidden',timeout:12000}).catch(async error=>{console.error(searches,await discovery.locator('body').innerText());throw error;});
+  await discovery.getByRole('link',{name:'Camila Demo',exact:true}).waitFor();
+  assert.deepEqual(searches.findLast(query=>query.consulta==='Camila'),{consulta:'Camila',edad_min:'20',edad_max:'30',id_region:'9',id_comuna:'9102',ocupacion:'Ambos',comuna:'Lumaco'});
+  assert.equal(await discovery.getByRole('link',{name:'Camila Demo',exact:true}).getAttribute('href'),'/personas/1');const viewer=await other.newPage();await viewer.goto(base+'/personas/1');
+  await viewer.getByText('Lumaco',{exact:true}).waitFor({timeout:15000}).catch(async error=>{console.error(viewer.url(),await viewer.locator('body').innerText(),errors);throw error;});await viewer.getByRole('button',{name:'Enviar solicitud',exact:true}).click();
+  await viewer.getByRole('button',{name:'Solicitud enviada',exact:true}).waitFor();
+  await viewer.reload();await viewer.getByRole('button',{name:'Solicitud enviada',exact:true}).waitFor();
+  connection.estado='Aceptada';await viewer.reload();await viewer.getByRole('link',{name:'Conversar',exact:true}).waitFor();
+  await viewer.screenshot({path:join(output,'perfil-publico.png'),fullPage:true});
+  await viewer.setViewportSize({width:390,height:900});assert.equal(await viewer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await viewer.screenshot({path:join(output,'perfil-publico-movil.png'),fullPage:true});
+  await discovery.goto(base+'/inicio?vista=personas');await discovery.getByRole('link',{name:'Tomás',exact:true}).waitFor();
+  await discovery.getByRole('textbox',{name:'Buscar personas por nombre o palabra clave'}).fill('No existe');await discovery.getByRole('button',{name:'Buscar',exact:true}).click();
+  await discovery.getByRole('heading',{name:'No hay personas para estos filtros',exact:true}).waitFor();
+  await discovery.getByRole('button',{name:'Limpiar filtros',exact:true}).click();await discovery.getByRole('link',{name:'Tomás',exact:true}).waitFor();
+  assert.equal(searches.at(-1).id_region,'9');assert.equal(searches.at(-1).consulta,undefined);assert.equal(searches.at(-1).id_comuna,undefined);
   assert.deepEqual(errors,[]);
  }finally{
   await browser?.close();if(next?.exitCode===null){if(process.platform==='win32')spawnSync('taskkill',['/PID',String(next.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});else next.kill();await new Promise(resolve=>next.once('exit',resolve));}

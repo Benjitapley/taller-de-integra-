@@ -36,14 +36,15 @@ type Person = {
   foto_perfil: string | null;
   presupuesto: number | null;
   edad: number | null;
-  ciudad: string | null;
+  id_region_interes: number | null;
+  id_comuna_interes: number | null;
   zona_interes: string | null;
   ocupacion: string | null;
 };
 
 const emptyFilters: SearchFilters = {
   consulta: "", precio_min: "", precio_max: "", cupos_disponibles: "", categoria: "",
-  tipo_vivienda: "", mascota: "", presupuesto_max: "", ocupacion: "", id_region: "", id_comuna: "", edad_min: "", edad_max: "",
+  tipo_vivienda: "", mascota: "", presupuesto_max: "", ocupacion: "", id_region: "9", id_comuna: "", edad_min: "", edad_max: "",
 };
 
 function publicationFilters(filters: SearchFilters, cursor?: string) {
@@ -71,7 +72,9 @@ function people(value: unknown): Person[] {
     return {
       id_usuario_PK: item.id_usuario_PK as number, nombre: item.nombre,
       foto_perfil: typeof item.foto_perfil === "string" && /^(?:https?:\/\/|\/imagenes\/)/i.test(item.foto_perfil) ? item.foto_perfil : null,
-      edad: typeof item.edad === "number" ? item.edad : null, ciudad: typeof item.ciudad === "string" ? item.ciudad : null,
+      edad: typeof item.edad === "number" ? item.edad : null,
+      id_region_interes: typeof item.id_region_interes === "number" ? item.id_region_interes : null,
+      id_comuna_interes: typeof item.id_comuna_interes === "number" ? item.id_comuna_interes : null,
       presupuesto: typeof item.presupuesto === "number" ? item.presupuesto : null,
       zona_interes: typeof item.zona_interes === "string" ? item.zona_interes : null,
       ocupacion: typeof item.ocupacion === "string" ? item.ocupacion : null,
@@ -101,6 +104,27 @@ export default function HomeContent() {
   const [filters, setFilters] = useState(emptyFilters);
   const [applied, setApplied] = useState(emptyFilters);
   const [filtersOpen, setFiltersOpen] = useState(true);
+  const [communes, setCommunes] = useState<{ id_comuna: number; nombre: string }[]>([]);
+  const [catalogFailed, setCatalogFailed] = useState(false);
+  const [catalogAttempt, retryCatalog] = useState(0);
+  useEffect(() => {
+    if (!isPeople) return;
+    const controller = new AbortController();
+    void fetch("/api/regiones/9/comunas", { cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]) })
+      .then(async response => {
+        if (!response.ok) throw new Error();
+        const rows = await response.json();
+        if (!Array.isArray(rows) || !rows.length || rows.some(row => !Number.isSafeInteger(row.id_comuna) || typeof row.nombre !== "string" || (row.id_region !== undefined && row.id_region !== 9))) throw new Error();
+        if (!controller.signal.aborted) { setCommunes(rows); setCatalogFailed(false); }
+      }).catch(() => { if (!controller.signal.aborted) setCatalogFailed(true); });
+    return () => controller.abort();
+  }, [isPeople, catalogAttempt]);
+  function updatePeople(changes: Partial<SearchFilters>) {
+    const next = { ...filters, ...changes, id_region: "9" };
+    setFilters(next);
+    if ([next.edad_min, next.edad_max].some(value => value && (!/^\d+$/.test(value) || Number(value) < 18 || Number(value) > 120)) || (next.edad_min && next.edad_max && Number(next.edad_min) > Number(next.edad_max))) return;
+    setApplied(previous => ({ ...next, consulta: previous.consulta }));
+  }
   const [sending, setSending] = useState<number | null>(null);
   const [connectionMessage, setConnectionMessage] = useState("");
   const [connections, setConnections] = useState<Record<number,{id:number;estado:string}>>({});
@@ -220,16 +244,20 @@ export default function HomeContent() {
         <Icon name="search" size={22} />
         <input aria-label={isPeople ? "Buscar personas por nombre o palabra clave" : "Buscar por título, comuna o descripción"} value={filters.consulta}
           onChange={(event) => setFilters({ ...filters, consulta: event.target.value })} maxLength={250}
-          placeholder={isPeople ? "Nombre, comuna o palabra clave..." : "Comuna, sector o palabra clave..."} />
+          placeholder={isPeople ? "Nombre o palabra clave..." : "Comuna, sector o palabra clave..."} />
       </label>
       <Button type="submit">{loading ? "Buscando…" : "Buscar"}</Button></div>
       <div className={styles.filterBar}><span>{isPeople ? "Edad · Comuna · Ocupación" : "Precio · Comuna · Cupos"}</span><Button type="button" variant="secondary" aria-expanded={filtersOpen} aria-controls="publication-filters" onClick={() => setFiltersOpen(open => !open)}>Filtros</Button></div>
       <div id="publication-filters" className={styles.filterGrid} hidden={!filtersOpen}>
         {isPeople ? <>
-          <CatalogLocationFilters communeLabel="Comuna de interés" regionId={filters.id_region} communeId={filters.id_comuna} onChange={(id_region,id_comuna)=>setFilters(current=>({...current,id_region,id_comuna}))} />
-          <label>Edad mínima<input type="number" min="18" max="120" value={filters.edad_min} onChange={event=>setFilters({...filters,edad_min:event.target.value})} /></label>
-          <label>Edad máxima<input type="number" min="18" max="120" value={filters.edad_max} onChange={event=>setFilters({...filters,edad_max:event.target.value})} /></label>
-          <label>Ocupación<select value={filters.ocupacion} onChange={(event) => setFilters({ ...filters, ocupacion: event.target.value })}>
+          <div className={styles.fixedRegion}><small>Región</small><strong>La Araucanía</strong></div>
+          <label>Comuna de interés<select value={filters.id_comuna} disabled={!communes.length} onChange={event => updatePeople({ id_comuna: event.target.value })}>
+            <option value="">Todas las comunas</option>{communes.map(commune => <option key={commune.id_comuna} value={commune.id_comuna}>{commune.nombre}</option>)}
+          </select></label>
+          {catalogFailed && <p role="alert">No pudimos cargar las comunas. <button type="button" onClick={() => retryCatalog(value => value + 1)}>Reintentar comunas</button></p>}
+          <label>Edad mínima<input type="number" min="18" max="120" value={filters.edad_min} onChange={event=>updatePeople({edad_min:event.target.value})} /></label>
+          <label>Edad máxima<input type="number" min="18" max="120" value={filters.edad_max} onChange={event=>updatePeople({edad_max:event.target.value})} /></label>
+          <label>Ocupación<select value={filters.ocupacion} onChange={(event) => updatePeople({ ocupacion: event.target.value })}>
             <option value="">Todas</option><option>Estudiante</option><option>Trabajador</option><option>Ambos</option>
           </select></label>
         </> : <>
@@ -253,15 +281,21 @@ export default function HomeContent() {
         <Button type="button" variant="secondary" onClick={clearFilters}>Limpiar filtros</Button></div>
     </form>
 
+    {isPeople && <div className={styles.activeFilters} aria-label="Filtros activos"><span>La Araucanía</span>
+      {applied.consulta && <span>Texto: {applied.consulta}</span>}
+      {applied.id_comuna && <span>Comuna: {communes.find(item => String(item.id_comuna) === applied.id_comuna)?.nombre || "Cargando…"}</span>}
+      {applied.edad_min && <span>Desde {applied.edad_min} años</span>}{applied.edad_max && <span>Hasta {applied.edad_max} años</span>}
+      {applied.ocupacion && <span>{applied.ocupacion}</span>}
+    </div>}
     <div className={styles.sectionHeading}><h2>{isPeople ? "Encuentra roomies" : "Publicaciones recientes"}</h2>
-      {!loading && !error && <small>{isPeople ? profiles.length : listings.length} resultados</small>}</div>
+      {!loading && !error && <small role="status" aria-live="polite">{isPeople ? profiles.length : listings.length} resultados</small>}</div>
     {loading && <p role="status">Cargando resultados…</p>}
     {error && <p className={styles.error} role="alert">{error} <Button onClick={() => currentResults?.cursor ? void loadMore() : setRetry(value => value + 1)}>Reintentar</Button></p>}
     {connectionMessage && <p role="status">{connectionMessage} <Link href="/mis-conexiones">Ver conexiones</Link></p>}
     {!loading && !error && isPeople && (profiles.length
       ? <div className={styles.personGrid}>{profiles.map((person) => <article className={styles.personCard} key={person.id_usuario_PK}>
         <PersonAvatar key={person.foto_perfil} person={person} />
-        <div><h3><Link href={`/personas/${person.id_usuario_PK}`}>{person.nombre}</Link></h3><p>{person.edad !== null ? `${person.edad} años · ` : ""}{person.ciudad || person.zona_interes || "Comuna no informada"}</p><p>{person.ocupacion || "Ocupación no informada"}</p>
+        <div><h3><Link href={`/personas/${person.id_usuario_PK}`}>{person.nombre}</Link></h3><p>{person.edad !== null ? `${person.edad} años · ` : ""}{(person.id_region_interes === 9 ? communes.find(item => item.id_comuna === person.id_comuna_interes)?.nombre : null) || "Comuna de interés sin seleccionar"}</p><p>{person.ocupacion || "Ocupación no informada"}</p>
           </div>
         <div className={styles.personActions}>
           {connections[person.id_usuario_PK]?.estado==='Aceptada' ? <Link className={styles.profileDisclosure} href={`/mis-conexiones?chat=${connections[person.id_usuario_PK].id}`}>Conversar</Link> : <Button disabled={sending !== null || connections[person.id_usuario_PK]?.estado==='Pendiente'} onClick={() => void connect(person.id_usuario_PK)}>{connections[person.id_usuario_PK]?.estado==='Pendiente' ? "Solicitud pendiente" : sending === person.id_usuario_PK ? "Enviando…" : "Enviar solicitud"}</Button>}

@@ -32,7 +32,7 @@ export async function handlePeopleSearch(request: Request, config: WebAuthConfig
       if (!commune || typeof commune.nombre !== "string") return authReply(422,{detail:"Comuna no disponible."});
       query.set("comuna",commune.nombre);
     }
-    query.delete("id_region");
+    query.set("id_region", "9");
     const url = new URL("/conexiones/usuarios/otros", config.backend);
     url.search = query.toString();
     const response = await transport(url.toString(), {
@@ -45,7 +45,7 @@ export async function handlePeopleSearch(request: Request, config: WebAuthConfig
     if (!response.ok) throw new Error("búsqueda no disponible");
     const people: unknown = await response.json();
     if (!Array.isArray(people)) throw new Error("respuesta inválida");
-    const fields = ["id_usuario_PK", "nombre", "edad", "presupuesto", "zona_interes", "ocupacion", "ciudad"];
+    const fields = ["id_usuario_PK", "nombre", "edad", "presupuesto", "zona_interes", "ocupacion", "ciudad", "id_region_interes", "id_comuna_interes"];
     return authReply(200, people.map(person => ({
       ...Object.fromEntries(fields.map(key => [key, person[key]])),
       foto_perfil: storedPhoto(person.foto_perfil, config) ?? profilePhoto(person.foto_perfil),

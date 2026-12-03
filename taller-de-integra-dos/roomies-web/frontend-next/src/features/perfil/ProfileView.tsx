@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
+import ProfileAvatar from "./ProfileAvatar";
 import Link from "next/link";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
@@ -14,12 +14,6 @@ import { ProfileInterests } from "./ProfileLocation";
 import styles from "./perfil.module.css";
 
 type State = { kind: "loading" } | { kind: "empty" } | { kind: "error" } | { kind: "expired" } | { kind: "ready"; profile: Profile };
-function Avatar({ src, name }: { src: string | null; name: string }) {
-  const [failed, setFailed] = useState(false);
-  return <div className={styles.avatar}>{src && !failed
-    ? <Image src={src} alt={`Fotografía de ${name || "perfil"}`} width={112} height={112} unoptimized referrerPolicy="no-referrer" onError={() => setFailed(true)} />
-    : <span role="img" aria-label="Sin fotografía de perfil"><Icon name="user" size={44} /></span>}</div>;
-}
 export default function ProfileView() {
   const [state, setState] = useState<State>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -51,7 +45,7 @@ export default function ProfileView() {
   const profile = state.profile;
   return <div className={styles.grid}>
     <Card className={styles.summary}>
-      <Avatar key={profile.foto_perfil} src={profile.foto_perfil} name={profile.nombre} />
+      <ProfileAvatar key={profile.foto_perfil} src={profile.foto_perfil} name={profile.nombre} />
       <h2>{profile.nombre || "Nombre sin indicar"}</h2>
       <p className={styles.description}>{profile.breve_descripcion || "Aún no hay una descripción breve."}</p>
       <Button id="edit-profile" onClick={() => { setNotice(""); setEditing(true); }}>Editar perfil</Button>
@@ -62,7 +56,6 @@ export default function ProfileView() {
       <Card className={styles.infoCard}><h2>Información personal</h2><dl className={styles.facts}>
         <div><dt>Edad</dt><dd>{profile.edad === null ? "Sin indicar" : `${profile.edad} años`}</dd></div>
         <div><dt>Ocupación</dt><dd>{profile.ocupacion || "Sin indicar"}</dd></div>
-        <div><dt>Ciudad</dt><dd>{profile.ciudad || "Sin indicar"}</dd></div>
       {profile.contrato_perfil === "v1" && <><div><dt>Género</dt><dd>{profile.genero?.replaceAll("_", " ") || "Sin indicar"}</dd></div>
         <ProfileInterests key={`${profile.id_region_interes}-${profile.id_comuna_interes}`} profile={profile} /></>}
       </dl></Card>

@@ -41,3 +41,5 @@
   .grid .infoCard, .grid .summary { padding: 22px; }
   .facts, .editFields { grid-template-columns: minmax(0, 1fr); }
 }
+
+.fixedRegion { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); }

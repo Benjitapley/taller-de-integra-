@@ -14,9 +14,11 @@ class PostgresUsers:
         self.table = "haycupo.usuario" if self.progressive else "auth_users.usuario"
         self.identity_column = "i.supabase_user_id" if self.progressive else "u.supabase_user_id"
         fields = ",".join(self.identity_column if key == "supabase_user_id" else "u." + key for key in FIELDS.split(","))
-        self.select = f"SELECT {fields} FROM {self.table} u"
+        self.select = f"SELECT {fields},p.genero,p.id_region_interes,p.id_comuna_interes FROM {self.table} u"
         if self.progressive:
             self.select += " LEFT JOIN auth_users.identidad i ON i.id_usuario=u.id_usuario"
+
+        self.select += f" LEFT JOIN auth_users.perfil_comun p ON p.supabase_user_id={self.identity_column}"
 
     def connect(self):
         return psycopg.connect(database_url("AUTH_USERS_DATABASE_URL", "sql_auth_users"), row_factory=dict_row, connect_timeout=3, prepare_threshold=None)
@@ -67,6 +69,9 @@ class PostgresUsers:
                 where.append("u.presupuesto<=%s"); params.append(value)
             elif key == "zona":
                 where.append("u.zona_interes ILIKE %s"); params.append("%"+value.replace("\\","\\\\").replace("%","\\%").replace("_","\\_")+"%")
+            elif key == "id_region":
+                where.append(f"EXISTS (SELECT 1 FROM auth_users.perfil_comun p WHERE p.supabase_user_id={self.identity_column} AND p.id_region_interes=%s)")
+                params.append(value)
             elif key == "id_comuna":
                 where.append(f"EXISTS (SELECT 1 FROM auth_users.perfil_comun p WHERE p.supabase_user_id={self.identity_column} AND p.id_comuna_interes=%s)")
                 params.append(value)

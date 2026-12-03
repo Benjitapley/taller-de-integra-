@@ -36,37 +36,15 @@ function Communes({ region, original }: { region: number; original: number | nul
 }
 
 export default function ProfileLocation({ profile }: { profile: Profile }) {
-  const original = profile.id_region_interes ?? null;
-  const [region, setRegion] = useState(original);
-  const [araucania, setAraucania] = useState<Region | null>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    const abort = new AbortController();
-    void apiRequest<Region[]>("/api/regiones", { signal: abort.signal })
-      .then((regions) => {
-        const match = regions?.find(({ nombre }) => /\baraucan[ií]a\b/i.test(nombre));
-        if (!match) throw new Error("Región no disponible");
-        if (!abort.signal.aborted) setAraucania(match);
-      })
-      .catch(() => { if (!abort.signal.aborted) setFailed(true); });
-    return () => abort.abort();
-  }, []);
   return <>
-    <div className={styles.editField}><label htmlFor="profile-region">Región de interés</label>
-    <select id="profile-region" name="id_region_interes" value={region ?? ""} disabled={!araucania}
-      onChange={(event) => setRegion(event.target.value ? Number(event.target.value) : null)}>
-      <option value="">Sin región</option>
-      {original !== null && original !== araucania?.id_region && <option value={original}>Región actual</option>}
-      {araucania && <option value={araucania.id_region}>{araucania.nombre}</option>}
-    </select>
-    {!araucania && <small role="status">{failed ? "El catálogo de regiones no está disponible." : "Cargando regiones…"}</small>}</div>
-    {araucania && region === araucania.id_region && <Communes key={region} region={region}
-      original={region === original ? profile.id_comuna_interes ?? null : null} />}
+    <div className={styles.editField}><span>Región de interés</span>
+      <div className={styles.fixedRegion}>La Araucanía</div><input type="hidden" name="id_region_interes" value="9" />
+    </div>
+    <Communes region={9} original={profile.id_region_interes === 9 ? profile.id_comuna_interes ?? null : null} />
   </>;
 }
 
-
-export function ProfileInterests({ profile }: { profile: Profile }) {
+export function ProfileInterests({ profile }: { profile: Pick<Profile, "id_region_interes" | "id_comuna_interes"> }) {
   const [names, setNames] = useState<{ region: string; commune: string } | null>(null);
   useEffect(() => {
     const abort = new AbortController();

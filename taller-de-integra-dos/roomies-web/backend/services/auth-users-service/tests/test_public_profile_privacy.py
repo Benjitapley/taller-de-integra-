@@ -101,3 +101,10 @@ def test_private_filters_preserve_interest_id_name_age_and_occupation(profiles):
     assert response.status_code == 200
     assert checks == [{"consulta":"Camila","id_comuna":9101,"edad_min":20,"edad_max":30,"ocupacion":"Estudiante"}]
     assert client.get("/internal/v1/usuarios/perfiles", params={"id_comuna":0}).status_code == 422
+
+
+def test_private_search_rejects_another_region(profiles):
+    app, client, checks, subject = profiles
+    app.dependency_overrides[local_users.identity] = lambda: (subject, True)
+    assert client.get("/internal/v1/usuarios/perfiles", params={"id_region":8}).status_code == 422
+    assert checks == []

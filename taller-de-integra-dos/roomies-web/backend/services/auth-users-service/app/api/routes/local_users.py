@@ -202,8 +202,8 @@ async def update_profile(request: Request, who=Depends(identity), service=Depend
     return {"success": True}
 
 
-def profile_filters(id_comuna: int | None=Query(None,ge=1,le=2147483647), consulta: str | None=Query(None,max_length=250), comuna: str | None=Query(None,max_length=250), edad_min: int | None=Query(None,ge=18,le=120), edad_max: int | None=Query(None,ge=18,le=120), ids: str | None=None, presupuesto_max: int | None=Query(None,ge=0,le=2147483647), zona: str | None=Query(None,max_length=250), ocupacion: str | None=Query(None,max_length=100), excluir_id: int | None=Query(None,ge=1,le=2147483647)):
-    filters={k:v for k,v in {"id_comuna":id_comuna,"consulta":consulta,"comuna":comuna,"edad_min":edad_min,"edad_max":edad_max,"presupuesto_max":presupuesto_max,"zona":zona,"ocupacion":ocupacion,"excluir_id":excluir_id}.items() if v is not None}
+def profile_filters(id_region: int | None=Query(None,ge=1,le=2147483647), id_comuna: int | None=Query(None,ge=1,le=2147483647), consulta: str | None=Query(None,max_length=250), comuna: str | None=Query(None,max_length=250), edad_min: int | None=Query(None,ge=18,le=120), edad_max: int | None=Query(None,ge=18,le=120), ids: str | None=None, presupuesto_max: int | None=Query(None,ge=0,le=2147483647), zona: str | None=Query(None,max_length=250), ocupacion: str | None=Query(None,max_length=100), excluir_id: int | None=Query(None,ge=1,le=2147483647)):
+    filters={k:v for k,v in {"id_region":id_region,"id_comuna":id_comuna,"consulta":consulta,"comuna":comuna,"edad_min":edad_min,"edad_max":edad_max,"presupuesto_max":presupuesto_max,"zona":zona,"ocupacion":ocupacion,"excluir_id":excluir_id}.items() if v is not None}
     if ids is not None:
         try:
             parsed=[int(v) for v in ids.split(",")]
@@ -217,7 +217,7 @@ def profile_filters(id_comuna: int | None=Query(None,ge=1,le=2147483647), consul
 @router.get("/local/v1/usuarios/publicos")
 @router.get("/api/v1/usuarios/publicos")
 def public_profiles(incluir_foto: bool = False, filters: dict = Depends(profile_filters), service=Depends(users)):
-    if "consulta" in filters or "comuna" in filters or "id_comuna" in filters:
+    if "consulta" in filters or "comuna" in filters or "id_comuna" in filters or "id_region" in filters:
         raise HTTPException(422, "Estos filtros requieren una sesión confirmada.")
     return [
         {**user.public(), "foto_perfil": user.foto_perfil} if incluir_foto and "ids" in filters else user.public()
@@ -228,10 +228,13 @@ def public_profiles(incluir_foto: bool = False, filters: dict = Depends(profile_
 @router.get("/internal/v1/usuarios/perfiles")
 def authenticated_profiles(response: Response, filters: dict = Depends(profile_filters), who=Depends(identity), service=Depends(users)):
     require_confirmed_email(who[1])
+    if filters.get("id_region", 9) != 9:
+        raise HTTPException(422, "Selecciona la región de La Araucanía.")
     service.own(who[0])
     response.headers["Cache-Control"] = "no-store"
     return [
-        {**user.public(), "ciudad": user.ciudad, "sobre_mi": user.sobre_mi, "foto_perfil": user.foto_perfil}
+        {**user.public(), "ciudad": user.ciudad, "sobre_mi": user.sobre_mi, "foto_perfil": user.foto_perfil, "breve_descripcion": user.breve_descripcion,
+         "genero": user.genero, "id_region_interes": user.id_region_interes, "id_comuna_interes": user.id_comuna_interes}
         for user in service.repository.public_search(filters)
     ]
 

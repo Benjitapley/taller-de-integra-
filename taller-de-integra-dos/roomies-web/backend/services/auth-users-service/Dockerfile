@@ -17,6 +17,7 @@ RUN python -m pip install --no-cache-dir --requirement /tmp/requirements.txt \
     && mkdir /images && chown 10001:10001 /images
 
 COPY --chown=10001:10001 backend/services/auth-users-service/app/ ./app/
+COPY --chown=10001:10001 backend/services/auth-users-service/scripts/ ./scripts/
 COPY backend/__init__.py ./backend/__init__.py
 COPY backend/service_runtime/ ./backend/service_runtime/
 

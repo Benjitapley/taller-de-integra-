@@ -18,7 +18,7 @@ test("la búsqueda deriva la identidad de la cookie y solo reenvía filtros púb
   assert.equal((await handlePeopleSearch(search("",{}),config,deny)).status,401);
   assert.equal((await handlePeopleSearch(search("?excluir_id=7"),config,deny)).status,422);
   const response=await handlePeopleSearch(search("?zona=Centro"),config,async(target,options)=>{
-    assert.equal(target,config.backend+"/conexiones/usuarios/otros?zona=Centro");
+    assert.equal(target,config.backend+"/conexiones/usuarios/otros?zona=Centro&id_region=9");
     assert.equal(options.headers.Authorization,"Bearer header.payload.signature");
     return Response.json([{id_usuario_PK:3,nombre:"Persona",foto_perfil:"https://storage.example.org/storage/v1/object/public/perfiles/demo/avatar.png",correo:"privado@example.com"},{id_usuario_PK:4,nombre:"Otra",foto_perfil:"https://other.example/avatar.png"}]);
   });
@@ -66,7 +66,7 @@ test("filtro de comuna traduce el catálogo y conserva nombre, edad y ocupación
  const response=await handlePeopleSearch(new Request(config.origin+"/web-api/conexiones/personas?id_region=9&id_comuna=9101&consulta=Camila&edad_min=20&edad_max=30&ocupacion=Estudiante",{headers:{cookie}}),config,async(target)=>{
   if(target.endsWith('/api/regiones/9/comunas'))return Response.json([{id_comuna:9101,nombre:'Temuco'}]);
   const query=new URL(target).searchParams;
-  assert.equal(query.get('comuna'),'Temuco');assert.equal(query.get('id_comuna'),'9101');assert.equal(query.get('consulta'),'Camila');assert.equal(query.get('edad_min'),'20');assert.equal(query.get('edad_max'),'30');assert.equal(query.get('ocupacion'),'Estudiante');
+  assert.equal(query.get('comuna'),'Temuco');assert.equal(query.get('id_comuna'),'9101');assert.equal(query.get('id_region'),'9');assert.equal(query.get('consulta'),'Camila');assert.equal(query.get('edad_min'),'20');assert.equal(query.get('edad_max'),'30');assert.equal(query.get('ocupacion'),'Estudiante');
   return Response.json([{id_usuario_PK:16,nombre:'Camila'}]);
  });assert.equal(response.status,200);
  for(const query of ['id_region=8','edad_min=40&edad_max=20','edad_min=17','edad_max=121']){

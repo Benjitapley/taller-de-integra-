@@ -20,6 +20,10 @@ class User:
     presupuesto: int | None = None
     zona_interes: str | None = None
 
+    genero: str | None = None
+    id_region_interes: int | None = None
+    id_comuna_interes: int | None = None
+
     def age(self, today: date | None = None) -> int | None:
         if self.fecha_nacimiento is None:
             return None
