@@ -20,6 +20,8 @@ export interface ErrorHttp {
    * Permite distinguir un 404 del servicio («sin arriendo») del 404 genérico del Gateway.
    */
   codigoServicio?: string;
+  /** Código estable de error de los contratos de publicaciones, postulaciones y reportes. */
+  codigoServidor?: string;
 }
 
 export type ResultadoHttp =
@@ -33,8 +35,15 @@ export interface OpcionesPeticionHttp {
   autenticada?: boolean;
   /** Si se indica, solo usar el token de esta identidad. */
   identidadEsperada?: string;
+  /** Clave estable para reintentar un POST sin duplicar la operación. */
+  claveIdempotencia?: string;
   /** Tiempo máximo de fetch y lectura del cuerpo; por defecto, 15 segundos. */
   tiempoLimiteMs?: number;
+  /**
+   * Cabeceras adicionales. No pueden reemplazar Authorization, Content-Type, Accept,
+   * Host ni Content-Length: si lo intentan, la petición se rechaza.
+   */
+  headers?: Record<string, string>;
 }
 
 /** Formulario multipart; fetch genera Content-Type con su boundary. */

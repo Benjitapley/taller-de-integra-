@@ -5,7 +5,7 @@ function fallo(codigo: CodigoErrorHttp, error: string, estadoHttp?: number): Err
   return { exito: false, codigo, error, ...(estadoHttp === undefined ? {} : { estadoHttp }) };
 }
 
-function falloRespuesta(estadoHttp: number): ErrorHttp {
+function fallosPorEstado(estadoHttp: number): ErrorHttp {
   if (estadoHttp === 401) {
     return fallo("no_autorizado", "El servicio no aceptó tu sesión.", estadoHttp);
   }
@@ -23,22 +23,46 @@ function falloRespuesta(estadoHttp: number): ErrorHttp {
   return fallo("http", mensaje, estadoHttp);
 }
 
+type CodigosErrorServidor = Partial<Pick<ErrorHttp, "codigoServicio" | "codigoServidor">>;
+
 /**
  * Código corto del cuerpo de un error de TI2 (`code` de convivencia, `codigo` de reportes/contrato 1.4).
- * Solo se copia un identificador simple (nunca el mensaje del servidor); undefined si no hay.
+ * Solo se copian identificadores simples (nunca el mensaje del servidor).
  */
-async function leerCodigoServicio(respuesta: Response): Promise<string | undefined> {
+async function leerCodigosError(respuesta: Response): Promise<CodigosErrorServidor> {
   try {
     const cuerpo: unknown = await (typeof respuesta.clone === "function" ? respuesta.clone() : respuesta).json();
-    if (typeof cuerpo !== "object" || cuerpo === null) return undefined;
+    if (typeof cuerpo !== "object" || cuerpo === null) return {};
     const bruto = cuerpo as Record<string, unknown>;
-    for (const valor of [bruto.code, bruto.codigo]) {
-      if (typeof valor === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(valor)) return valor;
-    }
+    const codigoServicio = [bruto.code, bruto.codigo].find(
+      (valor): valor is string => typeof valor === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(valor),
+    );
+    const codigoServidor = typeof bruto.codigo === "string" && /^[a-z0-9_]{1,64}$/.test(bruto.codigo)
+      ? bruto.codigo
+      : undefined;
+    return {
+      ...(codigoServicio === undefined ? {} : { codigoServicio }),
+      ...(codigoServidor === undefined ? {} : { codigoServidor }),
+    };
   } catch {
-    // Cuerpo ausente o no JSON: el estado HTTP basta.
+    return {};
   }
+}
+
+function codigoPorEstado(estadoHttp: number): string | undefined {
+  if (estadoHttp === 413) return "archivo_muy_grande";
+  if (estadoHttp === 415) return "tipo_archivo_no_permitido";
   return undefined;
+}
+
+async function falloRespuesta(respuesta: Response): Promise<ErrorHttp> {
+  const codigos = await leerCodigosError(respuesta);
+  const codigoServidor = codigos.codigoServidor ?? codigoPorEstado(respuesta.status);
+  return {
+    ...fallosPorEstado(respuesta.status),
+    ...codigos,
+    ...(codigoServidor === undefined ? {} : { codigoServidor }),
+  };
 }
 
 /**
@@ -59,6 +83,34 @@ export async function solicitarFormulario(
   opciones: OpcionesFormularioHttp,
 ): Promise<ResultadoHttp> {
   return solicitar(ruta, { ...opciones, metodo: opciones.metodo ?? "POST" }, "formulario");
+}
+
+const RESERVADAS = ["authorization", "content-type", "accept", "host", "content-length"];
+const NOMBRE_CABECERA_VALIDO = /^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/;
+
+function agregarCabeceras(
+  cabeceras: Record<string, string>,
+  adicionales: Record<string, string> | undefined,
+): boolean {
+  if (adicionales === undefined) return true;
+  if (typeof adicionales !== "object" || adicionales === null || Array.isArray(adicionales)) return false;
+
+  const nombresUsados = new Set(Object.keys(cabeceras).map((nombre) => nombre.toLowerCase()));
+  for (const [nombre, valor] of Object.entries(adicionales)) {
+    const nombreNormalizado = nombre.toLowerCase();
+    if (
+      !NOMBRE_CABECERA_VALIDO.test(nombre)
+      || RESERVADAS.includes(nombreNormalizado)
+      || nombresUsados.has(nombreNormalizado)
+      || typeof valor !== "string"
+      || /[\r\n]/.test(valor)
+    ) {
+      return false;
+    }
+    nombresUsados.add(nombreNormalizado);
+    Object.defineProperty(cabeceras, nombre, { value: valor, enumerable: true, configurable: true, writable: true });
+  }
+  return true;
 }
 
 function esFormulario(cuerpo: unknown): cuerpo is FormData {
@@ -127,7 +179,20 @@ async function solicitar(
   }
 
   const headers: Record<string, string> = { Accept: "application/json" };
+  if (opciones.claveIdempotencia !== undefined) {
+    if (
+      metodo !== "POST"
+      || typeof opciones.claveIdempotencia !== "string"
+      || !/^[A-Za-z0-9_-]{1,80}$/.test(opciones.claveIdempotencia)
+    ) {
+      return fallo("peticion_invalida", "La clave de la solicitud no es válida.");
+    }
+    headers["Idempotency-Key"] = opciones.claveIdempotencia;
+  }
   if (formato === "json" && cuerpo !== undefined) headers["Content-Type"] = "application/json";
+  if (!agregarCabeceras(headers, opciones.headers)) {
+    return fallo("peticion_invalida", "Las cabeceras de la solicitud no tienen un formato válido.");
+  }
   if (opciones.autenticada !== false) {
     if (!estaSupabaseConfigurado()) {
       return fallo("configuracion", "La autenticación todavía no está configurada correctamente.");
@@ -157,9 +222,7 @@ async function solicitar(
       credentials: "omit",
     });
     if (!respuesta.ok) {
-      const resultado = falloRespuesta(respuesta.status);
-      const codigoServicio = await leerCodigoServicio(respuesta);
-      return codigoServicio === undefined ? resultado : { ...resultado, codigoServicio };
+      return await falloRespuesta(respuesta);
     }
     if (respuesta.status === 204) return { exito: true, datos: null, estadoHttp: 204 };
     try {

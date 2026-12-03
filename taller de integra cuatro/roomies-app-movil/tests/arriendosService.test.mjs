@@ -4,11 +4,15 @@ import { crearCargador, plano } from "./helpers/cargarModulos.mjs";
 
 
 const BASE_API = "https://api.example.invalid";
+let enviarGestion;
 const cargar = crearCargador({
   entorno: { EXPO_PUBLIC_API_URL: BASE_API },
   externos: {
     "@/services/httpClient": {
-      solicitarJson: () => { throw new Error("El transporte real no está permitido en estas pruebas"); },
+      solicitarJson: (...args) => {
+        if (!enviarGestion) throw new Error("El transporte real no está permitido en estas pruebas");
+        return enviarGestion(...args);
+      },
     },
   },
 });
@@ -546,4 +550,70 @@ test("las rutas arman filtro, límite y cursor de forma segura", () => {
   assert.equal(servicio.rutaIntegrantes(7), "/api/arriendos/7/integrantes?activos=true&limite=50");
   assert.equal(servicio.rutaIntegrantes(7, 20, "a&b=c"), "/api/arriendos/7/integrantes?activos=true&limite=20&cursor=a%26b%3Dc");
   assert.equal(servicio.rutaPublicacion(3), "/api/publicaciones/3");
+});
+
+test("obtiene el arriendo asociado a una publicación y valida su identificador", async () => {
+  const t = transporte({ [RUTA_PUBLICACION]: ok({ id_arriendo: 7 }) });
+  enviarGestion = t.enviar;
+  assert.deepEqual(plano(await servicio.obtenerIdArriendoDePublicacion(3)), { exito: true, idArriendo: 7 });
+  assert.deepEqual(t.rutas(), [RUTA_PUBLICACION]);
+
+  const sinArriendo = transporte({ [RUTA_PUBLICACION]: ok({ id_arriendo: null }) });
+  enviarGestion = sinArriendo.enviar;
+  assert.deepEqual(plano(await servicio.obtenerIdArriendoDePublicacion(3)), { exito: true, idArriendo: null });
+
+  const invalida = transporte({});
+  enviarGestion = invalida.enviar;
+  assert.equal((await servicio.obtenerIdArriendoDePublicacion(0)).codigo, "peticion_invalida");
+  assert.equal(invalida.llamadas.length, 0);
+});
+
+test("obtiene integrantes y postulantes, excluyendo aceptados y personas ya activas", async () => {
+  const t = transporte({
+    "/api/arriendos/7/integrantes?limite=100": ok({
+      puede_retirar: true,
+      items: [{ id_usuario: 1, nombre: " Ana " }],
+    }),
+    "/api/publicaciones/3/postulantes": ok({
+      postulantes: [
+        { id_usuario: 1, nombre: "Ana", estado: "Pendiente" },
+        { id_persona: 2, nombre_completo: "Beto", estado: "Pendiente" },
+        { id: 3, display_name: "Caro", estado: "Aceptada" },
+      ],
+    }),
+  });
+  enviarGestion = t.enviar;
+
+  const resultado = await servicio.obtenerGestionArriendo(7, 3);
+
+  assert.deepEqual(plano(resultado), {
+    exito: true,
+    datos: {
+      idArriendo: 7,
+      integrantes: [{ id: 1, nombre: "Ana" }],
+      postulantes: [{ id: 2, nombre: "Beto", estado: "Pendiente" }],
+      puedeRetirar: true,
+    },
+  });
+  assert.deepEqual(t.rutas().sort(), [
+    "/api/arriendos/7/integrantes?limite=100",
+    "/api/publicaciones/3/postulantes",
+  ]);
+});
+
+test("retirar integrante envía el motivo validado y no consulta la API con datos inválidos", async () => {
+  const ruta = "/api/arriendos/7/expulsiones";
+  const t = transporte({ [ruta]: ok(null, 204) });
+  enviarGestion = t.enviar;
+
+  assert.deepEqual(plano(await servicio.retirarIntegranteArriendo(7, 2, "  Motivo  ")), { exito: true });
+  assert.deepEqual(plano(t.llamadas), [[ruta, {
+    metodo: "POST",
+    cuerpo: { id_usuario: 2, motivo: "Motivo", confirmo: true },
+  }]]);
+
+  const invalida = transporte({});
+  enviarGestion = invalida.enviar;
+  assert.equal((await servicio.retirarIntegranteArriendo(7, 2, " ")).codigo, "peticion_invalida");
+  assert.equal(invalida.llamadas.length, 0);
 });

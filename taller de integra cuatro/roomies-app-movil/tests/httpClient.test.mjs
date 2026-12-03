@@ -56,6 +56,48 @@ function preparar({
   };
 }
 
+test("POST reintenta con Idempotency-Key y rechaza claves inválidas", async () => {
+  const cliente = preparar();
+  for (let intento = 0; intento < 2; intento++) {
+    await cliente.solicitar("/reportes", {
+      metodo: "POST",
+      cuerpo: { descripcion: "Caso" },
+      claveIdempotencia: "reporte_123",
+    });
+  }
+  assert.equal(cliente.llamadas[0].opciones.headers["Idempotency-Key"], "reporte_123");
+  assert.equal(cliente.llamadas[1].opciones.headers["Idempotency-Key"], "reporte_123");
+  for (const claveIdempotencia of ["", "a".repeat(81), "clave\r\nAuthorization: otra"]) {
+    assert.equal(
+      (await cliente.solicitar("/reportes", { metodo: "POST", claveIdempotencia })).codigo,
+      "peticion_invalida",
+    );
+  }
+  assert.equal((await cliente.solicitar("/recurso", { claveIdempotencia: "solo-post" })).codigo, "peticion_invalida");
+  assert.equal(cliente.llamadas.length, 2);
+});
+
+test("acepta cabeceras adicionales y rechaza duplicadas, protegidas o con salto de línea", async () => {
+  const cliente = preparar();
+  await cliente.solicitar("/recurso", {
+    metodo: "POST",
+    headers: { "X-Request-ID": "req-123", "Idempotency-Key": "op-123" },
+  });
+  assert.equal(cliente.llamadas[0].opciones.headers["X-Request-ID"], "req-123");
+  assert.equal(cliente.llamadas[0].opciones.headers["Idempotency-Key"], "op-123");
+
+  for (const headers of [
+    { authorization: "Bearer externo" },
+    { "Content-Type": "text/plain" },
+    { accept: "text/html" },
+    { "Idempotency-Key": "duplicada", "idempotency-key": "distinta" },
+    { "X-Request-ID": "valor\r\nAuthorization: externo" },
+  ]) {
+    assert.equal((await cliente.solicitar("/recurso", { metodo: "POST", headers })).codigo, "peticion_invalida");
+  }
+  assert.equal(cliente.llamadas.length, 1);
+});
+
 test("GET protegido obtiene la sesión y envía Bearer al destino configurado", async () => {
   const cliente = preparar();
   const resultado = await cliente.solicitar("/recurso?pagina=1");
@@ -330,6 +372,7 @@ test("copia el código corto del cuerpo de error del servicio (code/codigo) sin 
     assert.equal(r.exito, false);
     assert.equal(r.estadoHttp, estado);
     assert.equal(r.codigoServicio, esperado);
+    assert.equal(r.codigoServidor, estado === 404 ? "no_encontrado" : "sin_permiso");
     assert.equal(JSON.stringify(r).includes("secreto interno"), false);
     assert.equal(JSON.stringify(r).includes("No hay arriendo activo"), false);
   }
@@ -345,5 +388,15 @@ test("sin cuerpo JSON, o con un código que no es un slug simple, no hay codigoS
     const r = await solicitar("/api/arriendos/mio");
     assert.equal(r.estadoHttp, 404);
     assert.equal("codigoServicio" in r, false);
+    assert.equal("codigoServidor" in r, false);
+  }
+});
+
+test("413 y 415 usan códigos de servidor conocidos cuando no hay código en el cuerpo", async () => {
+  for (const [estado, codigoServidor] of [[413, "archivo_muy_grande"], [415, "tipo_archivo_no_permitido"]]) {
+    const { solicitar } = preparar({ responder: async () => new Response(null, { status: estado }) });
+    const r = await solicitar("/publicaciones");
+    assert.equal(r.estadoHttp, estado);
+    assert.equal(r.codigoServidor, codigoServidor);
   }
 });

@@ -421,3 +421,134 @@ export async function consultarMiArriendo(
     integrantesParciales: integrantes.parcial,
   };
 }
+
+export type PersonaArriendo = {
+  id: number;
+  nombre: string;
+  estado?: string;
+};
+
+export type GestionArriendo = {
+  idArriendo: number;
+  integrantes: PersonaArriendo[];
+  postulantes: PersonaArriendo[];
+  puedeRetirar: boolean;
+};
+
+function filasDe(datos: unknown, claves: string[]): unknown[] | null {
+  if (Array.isArray(datos)) return datos;
+  if (!esObjeto(datos)) return null;
+  for (const clave of claves) {
+    if (Array.isArray(datos[clave])) return datos[clave];
+  }
+  return null;
+}
+
+function personaDe(valor: unknown): PersonaArriendo | null {
+  if (!esObjeto(valor)) return null;
+  const id = valor.id_integrante ?? valor.id_usuario ?? valor.id_persona ?? valor.id;
+  if (!esEnteroPositivo(id)) return null;
+
+  const nombre = [valor.nombre, valor.nombre_completo, valor.display_name, valor.email]
+    .find((dato): dato is string => typeof dato === "string" && dato.trim().length > 0);
+  return {
+    id,
+    nombre: nombre?.trim() ?? `Integrante ${id}`,
+    ...(typeof valor.estado === "string" ? { estado: valor.estado } : {}),
+  };
+}
+
+export async function obtenerIdArriendoDePublicacion(idPublicacion: number): Promise<
+  { exito: true; idArriendo: number | null } | ErrorHttp
+> {
+  if (!esEnteroPositivo(idPublicacion)) {
+    return { exito: false, codigo: "peticion_invalida", error: "El ID de la publicación no es válido." };
+  }
+  const resultado = await solicitarJson(rutaPublicacion(idPublicacion));
+  if (!resultado.exito) return resultado;
+  if (!esObjeto(resultado.datos)) {
+    return { exito: false, codigo: "respuesta_invalida", error: "El detalle privado no tiene el formato esperado." };
+  }
+
+  const idArriendo = resultado.datos.id_arriendo;
+  if (idArriendo === null) return { exito: true, idArriendo: null };
+  if (!esEnteroPositivo(idArriendo)) {
+    return { exito: false, codigo: "respuesta_invalida", error: "El detalle privado no devolvió un ID de arriendo válido." };
+  }
+  return { exito: true, idArriendo };
+}
+
+export type ResultadoGestionArriendo =
+  | { exito: true; datos: GestionArriendo }
+  | ErrorHttp;
+
+export async function obtenerGestionArriendo(
+  idArriendo: number,
+  idPublicacion: number,
+): Promise<ResultadoGestionArriendo> {
+  if (!esEnteroPositivo(idArriendo) || !esEnteroPositivo(idPublicacion)) {
+    return { exito: false, codigo: "peticion_invalida", error: "El ID del arriendo o de la publicación no es válido." };
+  }
+
+  const [respuestaIntegrantes, respuestaPostulantes] = await Promise.all([
+    solicitarJson(`${rutaArriendo(idArriendo)}/integrantes?limite=100`),
+    solicitarJson(`${rutaPublicacion(idPublicacion)}/postulantes`),
+  ]);
+  if (!respuestaIntegrantes.exito) return respuestaIntegrantes;
+  if (!respuestaPostulantes.exito) return respuestaPostulantes;
+
+  const filasIntegrantes = filasDe(respuestaIntegrantes.datos, ["items"]);
+  const filasPostulantes = filasDe(respuestaPostulantes.datos, ["postulantes", "items", "resultados"]);
+  if (!filasIntegrantes || !filasPostulantes) {
+    return { exito: false, codigo: "respuesta_invalida", error: "El servicio devolvió integrantes o postulantes en un formato inesperado." };
+  }
+
+  const integrantes = filasIntegrantes.map(personaDe);
+  const postulantes = filasPostulantes.map(personaDe);
+  if (integrantes.some((persona) => persona === null) || postulantes.some((persona) => persona === null)) {
+    return { exito: false, codigo: "respuesta_invalida", error: "El servicio devolvió personas sin un identificador válido." };
+  }
+
+  const miembrosActivos = integrantes.filter((persona): persona is PersonaArriendo => persona !== null);
+  const idsActivos = new Set(miembrosActivos.map((integrante) => integrante.id));
+  const solicitudes = postulantes
+    .filter((persona): persona is PersonaArriendo => persona !== null)
+    .filter((persona) => {
+      const estado = persona.estado?.toLowerCase();
+      const aceptada = estado === "aceptada" || estado === "accepted" || estado === "activa" || estado === "active";
+      return !aceptada && !idsActivos.has(persona.id);
+    });
+  const datosIntegrantes = esObjeto(respuestaIntegrantes.datos) ? respuestaIntegrantes.datos : null;
+  const puedeRetirar = typeof datosIntegrantes?.puede_retirar === "boolean"
+    ? datosIntegrantes.puede_retirar
+    : false;
+
+  return {
+    exito: true,
+    datos: { idArriendo, integrantes: miembrosActivos, postulantes: solicitudes, puedeRetirar },
+  };
+}
+
+export type ResultadoRetiroIntegrante = { exito: true } | ErrorHttp;
+
+export async function retirarIntegranteArriendo(
+  idArriendo: number,
+  idIntegrante: number,
+  motivo: string,
+): Promise<ResultadoRetiroIntegrante> {
+  if (
+    !esEnteroPositivo(idArriendo)
+    || !esEnteroPositivo(idIntegrante)
+    || typeof motivo !== "string"
+    || motivo.trim().length < 1
+    || motivo.trim().length > 500
+  ) {
+    return { exito: false, codigo: "peticion_invalida", error: "Indica un motivo de retiro de 1 a 500 caracteres." };
+  }
+
+  const resultado = await solicitarJson(`${rutaArriendo(idArriendo)}/expulsiones`, {
+    metodo: "POST",
+    cuerpo: { id_usuario: idIntegrante, motivo: motivo.trim(), confirmo: true },
+  });
+  return resultado.exito ? { exito: true } : resultado;
+}
