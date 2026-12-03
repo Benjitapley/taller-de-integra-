@@ -1,73 +1,37 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import BarraBusqueda from "@/components/BarraBusqueda";
-import FiltrosModal, {
-  FILTROS_VACIOS,
-  type FiltrosSeleccionados,
-} from "@/components/FiltrosModal";
+import FiltrosModal, { type FiltrosSeleccionados } from "@/components/FiltrosModal";
 import { PublicacionCard } from "@/components/Publicacion_Card";
-import { publicacionesMock } from "@/mocks";
 import type { Publicacion } from "@/types/Publicacion";
 import EstadoVacio from './EstadoVacio';
 
 
-function coincideBusqueda(publicacion: Publicacion, busqueda: string): boolean {
-  const termino = busqueda.trim().toLocaleLowerCase("es-CL");
-  if (!termino) return true;
 
-  return [
-    publicacion.titulo,
-    publicacion.descripcion,
-    publicacion.ubicacion,
-  ].some((campo) => campo.toLocaleLowerCase("es-CL").includes(termino));
-}
 
-function coincideFiltros(
-  publicacion: Publicacion,
-  filtros: FiltrosSeleccionados,
-): boolean {
-  const coincideZona =
-    filtros.zonas.length === 0 ||
-    filtros.zonas.some((zona) =>
-      publicacion.ubicacion.toLocaleLowerCase("es-CL").includes(zona.toLocaleLowerCase("es-CL")),
-    );
 
-  const coincidePersonas =
-    filtros.personas.length === 0 ||
-    filtros.personas.some((opcion) => {
-      if (opcion === "1 persona") return publicacion.cuposDisponibles === 1;
-      if (opcion === "2 personas") return publicacion.cuposDisponibles === 2;
-      return publicacion.cuposDisponibles >= 3;
-    });
+type Props = {
+  publicaciones: readonly Publicacion[];
+  busqueda: string;
+  onCambiarBusqueda: (texto: string) => void;
+  filtros: FiltrosSeleccionados;
+  onAplicarFiltros: (filtros: FiltrosSeleccionados) => void;
+  onAbrirPublicacion?: (publicacion: Publicacion) => void;
+};
 
-  const precioMaximo = Number(filtros.precioMaximo);
-  const coincidePrecio =
-    !filtros.precioMaximo || Number.isNaN(precioMaximo)
-      ? true
-      : publicacion.precio <= precioMaximo;
 
-  return coincideZona && coincidePersonas && coincidePrecio;
-}
-
-type Props = { publicaciones?: readonly Publicacion[] };
-
-export default function BuscadorPublicaciones({ publicaciones = publicacionesMock }: Props) {
-  const [busqueda, setBusqueda] = useState("");
+export default function BuscadorPublicaciones({
+  publicaciones,
+  busqueda,
+  onCambiarBusqueda,
+  filtros,
+  onAplicarFiltros,
+  onAbrirPublicacion,
+}: Props) {
   const [filtrosVisibles, setFiltrosVisibles] = useState(false);
-  const [filtros, setFiltros] = useState<FiltrosSeleccionados>(FILTROS_VACIOS);
 
-  const publicacionesFiltradas = useMemo(
-    () =>
-      publicaciones.filter(
-        (publicacion) =>
-          coincideBusqueda(publicacion, busqueda) &&
-          coincideFiltros(publicacion, filtros),
-      ),
-    [publicaciones, busqueda, filtros],
-  );
 
   const hayFiltrosActivos =
-    filtros.zonas.length > 0 ||
     filtros.personas.length > 0 ||
     filtros.precioMaximo !== "";
 
@@ -75,17 +39,15 @@ export default function BuscadorPublicaciones({ publicaciones = publicacionesMoc
     <View style={styles.contenedor}>
       <BarraBusqueda
         valor={busqueda}
-        onCambiarValor={setBusqueda}
+        onCambiarValor={onCambiarBusqueda}
         onPresionarFiltros={() => setFiltrosVisibles(true)}
+        placeholder="Buscar arriendos..."
       />
 
       {(busqueda !== "" || hayFiltrosActivos) && (
         <View style={styles.resumenBusqueda}>
           <Text style={styles.resumenTexto}>
-            {publicacionesFiltradas.length}{" "}
-            {publicacionesFiltradas.length === 1
-              ? "publicación encontrada"
-              : "publicaciones encontradas"}
+            {publicaciones.length} publicaciones en esta página
           </Text>
         </View>
       )}
@@ -93,23 +55,24 @@ export default function BuscadorPublicaciones({ publicaciones = publicacionesMoc
       <View style={styles.encabezadoListado}>
         <Text style={styles.tituloListado}>Publicaciones disponibles</Text>
         <Text style={styles.cantidadListado}>
-          {publicacionesFiltradas.length}
+          {publicaciones.length}
         </Text>
       </View>
 
-      {publicacionesFiltradas.length > 0 ? (
+      {publicaciones.length > 0 ? (
         <View style={styles.lista}>
-          {publicacionesFiltradas.map((publicacion) => (
+          {publicaciones.map((publicacion) => (
             <PublicacionCard
               key={publicacion.idPublicacion}
               publicacion={publicacion}
+              onPress={onAbrirPublicacion ? () => onAbrirPublicacion(publicacion) : undefined}
             />
           ))}
         </View>
       ) : (
         <EstadoVacio
             titulo="No encontramos publicaciones"
-            mensaje="Prueba buscando en otras zonas o flexibiliza el precio máximo en los filtros."
+            mensaje="Prueba cambiando la búsqueda o flexibiliza el precio máximo en los filtros."
             icono="home-outline"
         />
       )}
@@ -119,7 +82,7 @@ export default function BuscadorPublicaciones({ publicaciones = publicacionesMoc
         valores={filtros}
         onCerrar={() => setFiltrosVisibles(false)}
         onAplicar={(nuevosFiltros) => {
-          setFiltros(nuevosFiltros);
+          onAplicarFiltros(nuevosFiltros);
           setFiltrosVisibles(false);
         }}
       />

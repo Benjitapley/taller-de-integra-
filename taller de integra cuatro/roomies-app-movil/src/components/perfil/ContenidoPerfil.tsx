@@ -1,10 +1,9 @@
 import { Ionicons } from "@expo/vector-icons";
+import { useRouter } from "expo-router";
 import { ActivityIndicator, Image, StyleSheet, Text, View } from "react-native";
 import { CustomButton } from "@/components/CustomButton";
 import type { EstadoPerfilPropio } from "@/hooks/usePerfilPropio";
 import type { PerfilPropioVista } from "@/types/Usuario";
-
-const NO_DISPONIBLE = "No disponible";
 
 function ResumenPersonal({ perfil }: { perfil: PerfilPropioVista }) {
   return (
@@ -18,17 +17,32 @@ function ResumenPersonal({ perfil }: { perfil: PerfilPropioVista }) {
           </View>
         )}
         <View style={styles.infoPrincipal}>
-          <Text style={styles.nombre}>{perfil.nombre ?? NO_DISPONIBLE}</Text>
-          <Text style={styles.texto}>{perfil.email ?? NO_DISPONIBLE}</Text>
-          <Text style={styles.textoSecundario}>Calificación: {NO_DISPONIBLE.toLowerCase()}</Text>
+          <Text style={styles.nombre}>{perfil.nombre ?? "Mi cuenta"}</Text>
+          {perfil.email && <Text style={styles.texto}>{perfil.email}</Text>}
         </View>
       </View>
       <View style={styles.filaDatos}>
-        <Dato icono="location-outline" valor={perfil.ubicacion ?? NO_DISPONIBLE} />
-        <Dato icono="calendar-outline" valor={perfil.edad === null ? NO_DISPONIBLE : `${perfil.edad} años`} />
-        <Dato icono="briefcase-outline" valor={perfil.ocupacion ?? NO_DISPONIBLE} />
+        {perfil.ubicacion && <Dato icono="location-outline" valor={perfil.ubicacion} />}
+        {perfil.edad !== null && <Dato icono="calendar-outline" valor={`${perfil.edad} años`} />}
+        {perfil.ocupacion && <Dato icono="briefcase-outline" valor={perfil.ocupacion} />}
       </View>
-      <Text style={styles.texto}>{perfil.breveDescripcion ?? "Descripción breve no disponible."}</Text>
+      {perfil.breveDescripcion && <Text style={styles.texto}>{perfil.breveDescripcion}</Text>}
+    </View>
+  );
+}
+
+function AccesoMisPublicaciones() {
+  const router = useRouter();
+  return (
+    <View style={styles.tarjeta}>
+      <Text style={styles.titulo}>Mis publicaciones</Text>
+      <Text style={styles.textoSecundario}>Revisa, edita o cierra los avisos que publicaste.</Text>
+      <CustomButton
+        titulo="Ver mis publicaciones"
+        variante="contorno"
+        iconoIzquierdo="home-outline"
+        onPress={() => router.push("/publicaciones")}
+      />
     </View>
   );
 }
@@ -43,26 +57,32 @@ function Dato({ icono, valor }: { icono: keyof typeof Ionicons.glyphMap; valor: 
 }
 
 function SobreMi({ perfil }: { perfil: PerfilPropioVista }) {
+  const preferencias = perfil.preferencias?.join(", ");
+  const zonas = perfil.buscaEn?.join(", ");
+  if (!perfil.bio && !preferencias && !zonas && perfil.presupuesto === null) return null;
+
   return (
     <View style={styles.tarjeta}>
       <Text style={styles.titulo}>Sobre mí</Text>
-      <Text style={styles.texto}>{perfil.bio ?? "Descripción personal no disponible."}</Text>
-      <Text style={styles.etiqueta}>Preferencias</Text>
-      <Text style={styles.texto}>
-        {perfil.preferencias === null ? NO_DISPONIBLE : perfil.preferencias.join(", ") || "Sin preferencias indicadas."}
-      </Text>
-      <View style={styles.subBloque}>
-        <Text style={styles.etiqueta}>Busco en</Text>
-        <Text style={styles.texto}>
-          {perfil.buscaEn === null ? NO_DISPONIBLE : perfil.buscaEn.join(", ") || "Sin zonas indicadas."}
-        </Text>
-      </View>
-      <View style={styles.subBloque}>
-        <Text style={styles.etiqueta}>Presupuesto</Text>
-        <Text style={styles.texto}>
-          {perfil.presupuesto === null ? NO_DISPONIBLE : `Máx. $${perfil.presupuesto.toLocaleString("es-CL")} CLP`}
-        </Text>
-      </View>
+      {perfil.bio && <Text style={styles.texto}>{perfil.bio}</Text>}
+      {preferencias && (
+        <View style={styles.subBloque}>
+          <Text style={styles.etiqueta}>Preferencias</Text>
+          <Text style={styles.texto}>{preferencias}</Text>
+        </View>
+      )}
+      {zonas && (
+        <View style={styles.subBloque}>
+          <Text style={styles.etiqueta}>Busco en</Text>
+          <Text style={styles.texto}>{zonas}</Text>
+        </View>
+      )}
+      {perfil.presupuesto !== null && (
+        <View style={styles.subBloque}>
+          <Text style={styles.etiqueta}>Presupuesto</Text>
+          <Text style={styles.texto}>Máx. ${perfil.presupuesto.toLocaleString("es-CL")} CLP</Text>
+        </View>
+      )}
     </View>
   );
 }
@@ -97,29 +117,7 @@ export function ContenidoPerfil({ estado, onReintentar }: {
         </View>
       ) : null}
 
-      <View style={styles.filaStats}>
-        {[
-          { icono: "home-outline" as const, etiqueta: "Publicaciones" },
-          { icono: "chatbubble-outline" as const, etiqueta: "Mensajes" },
-          { icono: "heart-outline" as const, etiqueta: "Guardados" },
-          { icono: "ribbon-outline" as const, etiqueta: "Evaluaciones" },
-        ].map(({ icono, etiqueta }) => (
-          <View key={etiqueta} style={styles.stat} accessibilityLabel={`${etiqueta}: no disponible`}>
-            <Ionicons name={icono} size={18} color="#4F46E5" />
-            <Text style={styles.statValor}>—</Text>
-            <Text style={styles.statEtiqueta}>{etiqueta}</Text>
-          </View>
-        ))}
-      </View>
-      <Text style={styles.textoSecundario}>Estadísticas no disponibles.</Text>
-      <View style={styles.tarjeta}>
-        <Text style={styles.titulo}>Publicaciones activas</Text>
-        <Text style={styles.textoSecundario}>No disponibles por el momento.</Text>
-      </View>
-      <View style={styles.tarjeta}>
-        <Text style={styles.titulo}>Evaluaciones recibidas</Text>
-        <Text style={styles.textoSecundario}>Reputación y evaluaciones no disponibles por el momento.</Text>
-      </View>
+      <AccesoMisPublicaciones />
     </>
   );
 }
@@ -140,8 +138,4 @@ const styles = StyleSheet.create({
   dato: { flexDirection: "row", alignItems: "center", gap: 4 },
   etiqueta: { fontSize: 13, fontWeight: "600", color: "#111827" },
   subBloque: { backgroundColor: "#F9FAFB", borderRadius: 10, padding: 10, gap: 4 },
-  filaStats: { flexDirection: "row", backgroundColor: "#fff", borderRadius: 16, borderWidth: 1, borderColor: "#E5E7EB", paddingVertical: 14 },
-  stat: { flex: 1, alignItems: "center", gap: 4 },
-  statValor: { fontSize: 16, color: "#6B7280" },
-  statEtiqueta: { fontSize: 11, color: "#6B7280", textAlign: "center" },
 });
