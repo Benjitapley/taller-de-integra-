@@ -85,3 +85,10 @@ test("sin modo elegido no intenta un alta y una respuesta de alta inválida no d
   const altaInvalida = preparar("render", [noEncontrado, { exito: true, estadoHttp: 200, datos: { id_usuario: 0 } }]);
   assert.equal((await altaInvalida.asegurar(identidad)).codigo, "respuesta_invalida");
 });
+
+test("el contrato canónico consulta y crea en /api/usuarios/me", async () => {
+  const { asegurar, llamadas } = preparar("canonico", [noEncontrado,
+    { exito: true, estadoHttp: 200, datos: { id_usuario: 17, nombre: "Persona" } }]);
+  assert.equal((await asegurar(identidad)).exito, true);
+  assert.deepEqual(llamadas.map(([ruta]) => ruta), ["/api/usuarios/me", "/api/usuarios/me"]);
+});
