@@ -551,3 +551,28 @@ def test_kubero_private_profiles_are_not_cached(kubero, path):
 def test_kubero_does_not_expose_internal_profiles(kubero):
     assert exercise(unexpected, path="/internal/v1/usuarios/perfiles",
                     settings=kubero).status_code == 404
+
+
+@pytest.mark.parametrize("method,path,status", [
+    ("GET", "/api/administracion/avisos", 200),
+    ("PATCH", "/api/administracion/avisos/lectura", 401),
+    ("GET", "/api/admin/reportes/resumen", 200),
+    ("GET", "/api/admin/reportes/7", 200),
+    ("GET", "/api/admin/publicaciones", 200),
+    ("GET", "/api/admin/publicaciones/7/moderacion", 200),
+    ("PATCH", "/api/admin/publicaciones/7/moderacion", 409),
+    ("GET", "/api/publicaciones", 200),
+    ("GET", "/api/publicaciones/buscar", 200),
+    ("GET", "/api/publicaciones/7", 200),
+    ("GET", "/api/publicaciones/7/detalle", 404),
+    ("GET", "/api/publicaciones/7/cupos", 200),
+    ("GET", "/conexiones/publicaciones/buscar", 200),
+])
+def test_kubero_moderated_and_administration_routes_are_not_cached(kubero, method, path, status):
+    def handler(request):
+        return reply(status, content=b"{}", headers={"Cache-Control": "public, max-age=3600"})
+
+    response = exercise(handler, method, path, settings=kubero,
+                        headers={"Authorization": "Bearer synthetic"})
+    assert response.status_code == status
+    assert response.headers.get_list("cache-control") == ["no-store"]

@@ -17,7 +17,7 @@ CREATE TABLE listado_applications.moderacion_historial (
 );
 CREATE INDEX ON listado_applications.moderacion_historial(id_publicacion,id_actuacion DESC);
 REVOKE ALL ON listado_applications.publicacion_moderacion,listado_applications.moderacion_historial FROM PUBLIC;
-GRANT SELECT,INSERT,UPDATE ON listado_applications.publicacion_moderacion TO sql_listado_applications;
-GRANT SELECT,INSERT ON listado_applications.moderacion_historial TO sql_listado_applications;
-GRANT USAGE,SELECT ON SEQUENCE listado_applications.moderacion_historial_id_actuacion_seq TO sql_listado_applications;
+GRANT SELECT,INSERT (id_publicacion,oculta),UPDATE (oculta,actualizada_en) ON listado_applications.publicacion_moderacion TO sql_listado_applications;
+GRANT SELECT,INSERT (id_operacion,id_publicacion,id_administrador,id_reporte,oculta_anterior,oculta_nueva,motivo)
+ ON listado_applications.moderacion_historial TO sql_listado_applications;
 COMMIT;
