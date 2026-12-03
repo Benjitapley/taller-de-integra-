@@ -90,8 +90,8 @@ const styles = StyleSheet.create({
     opacity: 0.75,
   },
   imagen: {
-    width: 96,
-    height: 100,
+    width: 72,
+    height: 72,
     borderRadius: 12,
   },
   imagenVacia: {

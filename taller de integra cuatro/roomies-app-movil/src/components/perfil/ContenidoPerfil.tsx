@@ -1,5 +1,4 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
 import { ActivityIndicator, Image, StyleSheet, Text, View } from "react-native";
 import { CustomButton } from "@/components/CustomButton";
 import type { EstadoPerfilPropio } from "@/hooks/usePerfilPropio";
@@ -27,22 +26,6 @@ function ResumenPersonal({ perfil }: { perfil: PerfilPropioVista }) {
         {perfil.ocupacion && <Dato icono="briefcase-outline" valor={perfil.ocupacion} />}
       </View>
       {perfil.breveDescripcion && <Text style={styles.texto}>{perfil.breveDescripcion}</Text>}
-    </View>
-  );
-}
-
-function AccesoMisPublicaciones() {
-  const router = useRouter();
-  return (
-    <View style={styles.tarjeta}>
-      <Text style={styles.titulo}>Mis publicaciones</Text>
-      <Text style={styles.textoSecundario}>Revisa, edita o cierra los avisos que publicaste.</Text>
-      <CustomButton
-        titulo="Ver mis publicaciones"
-        variante="contorno"
-        iconoIzquierdo="home-outline"
-        onPress={() => router.push("/publicaciones")}
-      />
     </View>
   );
 }
@@ -117,26 +100,6 @@ export function ContenidoPerfil({ estado, onReintentar }: {
         </View>
       ) : null}
 
-      <View style={styles.filaStats}>
-        {[
-          { icono: "home-outline" as const, etiqueta: "Publicaciones" },
-          { icono: "chatbubble-outline" as const, etiqueta: "Mensajes" },
-          { icono: "heart-outline" as const, etiqueta: "Guardados" },
-          { icono: "ribbon-outline" as const, etiqueta: "Evaluaciones" },
-        ].map(({ icono, etiqueta }) => (
-          <View key={etiqueta} style={styles.stat} accessibilityLabel={`${etiqueta}: no disponible`}>
-            <Ionicons name={icono} size={18} color="#4F46E5" />
-            <Text style={styles.statValor}>—</Text>
-            <Text style={styles.statEtiqueta}>{etiqueta}</Text>
-          </View>
-        ))}
-      </View>
-      <Text style={styles.textoSecundario}>Estadísticas no disponibles.</Text>
-      <AccesoMisPublicaciones />
-      <View style={styles.tarjeta}>
-        <Text style={styles.titulo}>Evaluaciones recibidas</Text>
-        <Text style={styles.textoSecundario}>Reputación y evaluaciones no disponibles por el momento.</Text>
-      </View>
     </>
   );
 }
