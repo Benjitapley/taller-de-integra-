@@ -149,10 +149,10 @@ export default function Perfil() {
             />
 
             <CustomButton
-              titulo="Mis reportes · No disponible aún"
+              titulo="Mis reportes"
               variante="contorno"
-              onPress={() => {}}
-              deshabilitado
+              iconoIzquierdo="flag-outline"
+              onPress={() => router.push("/reportes")}
             />
           </View>
         </>

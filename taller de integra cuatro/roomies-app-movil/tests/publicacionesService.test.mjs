@@ -7,6 +7,7 @@ import ts from "typescript";
 // Ejecuta los módulos reales. Ninguna prueba tiene acceso a Supabase, .env o red.
 const cache = new Map();
 const rutas = {
+  "@/utils/paginacionCursor": "../src/utils/paginacionCursor.ts",
   "@/constants/camposPublicacion": "../src/constants/camposPublicacion.ts",
   "@/mocks/publicaciones": "../src/mocks/publicaciones.ts",
 };
@@ -20,8 +21,22 @@ function cargar(ruta) {
   runInNewContext(compilado, {
     exports: modulo.exports,
     FormData,
+    URLSearchParams,
+    process: { env: {} },
     require(nombre) {
       if (nombre === "@/services/httpClient") return {
+        solicitarJson: async (ruta) => {
+          const aviso = {
+            id: 81, titulo: "Aviso de prueba", descripcion: "Detalle", precio: 240000,
+            ubicacion: "Temuco", tipo: "Arrendador", estado: "Activa", cupos_totales: 2, cupos_disponibles: 1,
+          };
+          if (ruta === "/api/publicaciones?limite=20") {
+            return { exito: true, datos: { items: [aviso], siguiente_cursor: null } };
+          }
+          if (ruta === "/api/publicaciones/81/detalle") return { exito: true, datos: aviso };
+          assert.equal(ruta, "/api/publicaciones/999999/detalle");
+          return { exito: false, estadoHttp: 404 };
+        },
         solicitarFormulario: () => { throw new Error("El transporte real no está permitido en estas pruebas"); },
       };
       assert.ok(rutas[nombre], `Dependencia inesperada: ${nombre}`);
@@ -35,13 +50,12 @@ const servicio = cargar("../src/services/publicacionesService.ts");
 const adapter = cargar("../src/adapters/publicacionAdapter.ts");
 const { publicacionesMock } = cargar(rutas["@/mocks/publicaciones"]);
 
-test("listado y detalle comparten IDs, datos y tipos de las publicaciones demostrativas", async () => {
-  const listado = await servicio.obtenerPublicaciones();
-  assert.equal(listado.length, publicacionesMock.length);
-  for (const publicacion of listado) {
-    assert.equal(await servicio.obtenerPublicacionPorId(String(publicacion.idPublicacion)), publicacion);
-    assert.equal(typeof publicacion.idPublicacion, "number");
-  }
+test("el catálogo y el detalle conservan el ID de publicación del Gateway", async () => {
+  const pagina = await servicio.listarPublicaciones();
+  assert.equal(pagina.exito, true);
+  assert.equal(pagina.publicaciones[0].idPublicacion, 81);
+  const detalle = await servicio.obtenerPublicacionPorId(pagina.publicaciones[0].idPublicacion);
+  assert.equal(detalle.idPublicacion, 81);
 });
 
 test("los filtros de precio y zona se combinan sin modificar la fuente de Inicio", async () => {

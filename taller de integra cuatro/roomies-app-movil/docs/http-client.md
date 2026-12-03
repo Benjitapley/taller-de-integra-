@@ -59,6 +59,10 @@ if (!resultado.exito) {
 Las peticiones son protegidas por defecto. `autenticada: false` permite una petición
 pública sin consultar Supabase ni añadir Authorization. Se aceptan GET, POST, PUT,
 PATCH y DELETE mediante `metodo`; `cuerpo` se serializa como JSON y no se admite en GET.
+Los POST pueden incluir `claveIdempotencia` para enviar `Idempotency-Key`.
+Se admiten 1–80 letras ASCII, números, guiones o guiones bajos.
+El llamador conserva la misma clave al reintentar el mismo cuerpo.
+El Gateway debe reenviarla al servicio y admitirla en CORS para Expo Web.
 `solicitarFormulario()` acepta FormData y POST (por defecto), PUT, PATCH o DELETE.
 Comparte con JSON el transporte, validación del destino, Bearer, timeout y errores.
 Envía el formulario directamente; fetch construye Content-Type y boundary.

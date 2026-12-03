@@ -56,6 +56,19 @@ function preparar({
   };
 }
 
+test("POST reintenta con Idempotency-Key y rechaza claves inválidas", async () => {
+  const cliente = preparar();
+  for (let intento = 0; intento < 2; intento++) {
+    await cliente.solicitar("/reportes", { metodo: "POST", cuerpo: { descripcion: "Caso" }, claveIdempotencia: "reporte_123" });
+  }
+  assert.equal(cliente.llamadas[0].opciones.headers["Idempotency-Key"], "reporte_123");
+  assert.equal(cliente.llamadas[1].opciones.headers["Idempotency-Key"], "reporte_123");
+  for (const claveIdempotencia of ["", "a".repeat(81), "clave\r\nAuthorization: otra"]) {
+    assert.equal((await cliente.solicitar("/reportes", { metodo: "POST", claveIdempotencia })).codigo, "peticion_invalida");
+  }
+  assert.equal(cliente.llamadas.length, 2);
+});
+
 test("GET protegido obtiene la sesión y envía Bearer al destino configurado", async () => {
   const cliente = preparar();
   const resultado = await cliente.solicitar("/recurso?pagina=1");
