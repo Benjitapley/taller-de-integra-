@@ -36,6 +36,13 @@ test("rewrites HTTP con servidor aislado: sin FastAPI, usuarios ni base de datos
     const path = decodeURIComponent(url.pathname);
     received.push(path + url.search);
     response.setHeader("X-Proxy-Fixture", "transport-only");
+    if (["/api/administracion/avisos", "/api/admin/reportes/resumen",
+         "/api/admin/publicaciones/42/moderacion", "/api/publicaciones/42",
+         "/api/publicaciones/42/cupos", "/conexiones/publicaciones/buscar"].includes(path)) {
+      response.writeHead(200, { "Cache-Control": "no-store", "Content-Type": "application/json" });
+      response.end(JSON.stringify({ path }));
+      return;
+    }
     if (applicationsFixture && await applicationsFixture.handle(request, response, url)) return;
     // Double of FastAPI, available only in this isolated test process.
     if (["/auth/verificar", "/auth/reenviar-codigo"].includes(path)) {
@@ -264,6 +271,17 @@ test("rewrites HTTP con servidor aislado: sin FastAPI, usuarios ni base de datos
       const response = await fetch(`${base}${path}`, { redirect: "manual" });
       assert.equal(response.status, 200, path);
       assert.equal((await response.json()).path, "/conexiones/");
+    }
+  });
+
+  await t.test("los rewrites conservan no-store de las rutas de administración y moderación", async () => {
+    for (const path of ["/api/administracion/avisos", "/api/admin/reportes/resumen",
+                        "/api/admin/publicaciones/42/moderacion", "/api/publicaciones/42",
+                        "/api/publicaciones/42/cupos", "/conexiones/publicaciones/buscar"]) {
+      const response = await fetch(base + path);
+      assert.equal(response.status, 200, path);
+      assert.equal(response.headers.get("cache-control"), "no-store", path);
+      assert.equal((await response.json()).path, path);
     }
   });
 

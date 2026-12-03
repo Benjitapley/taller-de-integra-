@@ -25,8 +25,9 @@ class RouteGuard:
                    or re.fullmatch(r"/conexiones/[1-9][0-9]*/mensajes", path) is not None
                    or re.fullmatch(r"/conexiones/usuarios/(?:otros|[1-9][0-9]*)", path) is not None
                    or path.startswith("/api/postulaciones/")
-                   or (path.startswith("/api/publicaciones/") and path.endswith("/detalle"))
-                   or (path.startswith("/api/publicaciones") and scope["method"] != "GET"))
+                   or path.startswith(("/api/admin/", "/api/administracion/", "/api/publicaciones/"))
+                   or path in {"/api/publicaciones", "/api/reportes", "/api/reportes/mios",
+                               "/conexiones/publicaciones/buscar"})
 
         async def send_private(message):
             if private and message["type"] == "http.response.start":
