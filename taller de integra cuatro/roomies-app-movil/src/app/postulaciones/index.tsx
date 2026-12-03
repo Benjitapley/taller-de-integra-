@@ -212,18 +212,15 @@ export default function MiPostulacion() {
         >
           {postulaciones.map((postulacion) => (
             <View key={postulacion.idPostulacion} style={styles.tarjetaListado}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Ver postulación a ${postulacion.tituloPublicacion ?? 'la publicación'}`}
-                onPress={() =>
+              <PostulacionCard
+                postulacion={postulacion}
+                onPressImagen={() =>
                   router.push({
-                    pathname: '/postulaciones',
-                    params: { idPublicacion: String(postulacion.idPublicacion) },
+                    pathname: '/publicacion/[id]',
+                    params: { id: String(postulacion.idPublicacion) },
                   } as Href)
                 }
-              >
-                <PostulacionCard postulacion={postulacion} />
-              </Pressable>
+              />
               {puedeRetirarse(postulacion.estado) ? (
                 <View style={styles.accionTarjeta}>
                   <CustomButton
@@ -285,7 +282,15 @@ export default function MiPostulacion() {
         contentContainerStyle={styles.contenido}
         showsVerticalScrollIndicator={false}
       >
-        <PostulacionCard postulacion={postulacion} />
+        <PostulacionCard
+          postulacion={postulacion}
+          onPressImagen={() =>
+            router.push({
+              pathname: '/publicacion/[id]',
+              params: { id: String(postulacion.idPublicacion) },
+            } as Href)
+          }
+        />
 
         <Text style={styles.seccionTitulo}>Estado de la postulación</Text>
         <LineaEstadoPostulacion estado={postulacion.estado} motivo={postulacion.motivo} />

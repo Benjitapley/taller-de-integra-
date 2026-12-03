@@ -1,5 +1,5 @@
 import React from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { configPorEstadoPostulacion } from '@/constants/estadoPostulacion';
 import { paletaPublicacion } from '@/constants/origenPublicacion';
@@ -10,8 +10,10 @@ import type { Publicacion } from '@/types/Publicacion';
 interface PostulacionCardProps {
   postulacion: Postulacion;
   // Publicación a la que se postuló (opcional). Sin ella, la tarjeta usa el título
-  // que informa el backend (`tituloPublicacion`) o avisa que no está disponible.
+  // que informa el backend (`tituloPublicacion`) o muestra su identificador.
   publicacion?: Publicacion;
+  /** Se ejecuta únicamente al tocar la imagen (o su marcador de posición). */
+  onPressImagen?: () => void;
 }
 
 function formatoPrecio(precio: number): string {
@@ -20,22 +22,30 @@ function formatoPrecio(precio: number): string {
 
 // Tarjeta superior de "Mi postulación": foto, título,
 // ubicación, precio e insignia con el estado. Es solo lectura.
-export const PostulacionCard: React.FC<PostulacionCardProps> = ({ postulacion, publicacion }) => {
+export const PostulacionCard: React.FC<PostulacionCardProps> = ({ postulacion, publicacion, onPressImagen }) => {
   const estado = configPorEstadoPostulacion[postulacion.estado];
 
   return (
     <View style={styles.card}>
-      {publicacion?.imagenPrincipalUrl ? (
-        <Image
-          source={{ uri: publicacion.imagenPrincipalUrl }}
-          style={styles.imagen}
-          resizeMode="cover"
-        />
-      ) : (
-        <View style={[styles.imagen, styles.imagenVacia]}>
-          <Ionicons name="image-outline" size={28} color={colors.primary} />
-        </View>
-      )}
+      <Pressable
+        onPress={onPressImagen}
+        disabled={!onPressImagen}
+        accessibilityRole={onPressImagen ? 'button' : undefined}
+        accessibilityLabel={onPressImagen ? `Ver publicación ${postulacion.tituloPublicacion ?? `#${postulacion.idPublicacion}`}` : undefined}
+        style={({ pressed }) => [styles.imagenAccion, pressed && onPressImagen ? styles.imagenPresionada : null]}
+      >
+        {publicacion?.imagenPrincipalUrl ? (
+          <Image
+            source={{ uri: publicacion.imagenPrincipalUrl }}
+            style={styles.imagen}
+            resizeMode="cover"
+          />
+        ) : (
+          <View style={[styles.imagen, styles.imagenVacia]}>
+            <Ionicons name="image-outline" size={28} color={colors.primary} />
+          </View>
+        )}
+      </Pressable>
 
       <View style={styles.info}>
         {publicacion || postulacion.tituloPublicacion ? (
@@ -50,7 +60,9 @@ export const PostulacionCard: React.FC<PostulacionCardProps> = ({ postulacion, p
             ) : null}
           </>
         ) : (
-          <Text style={styles.tituloNoDisponible}>Publicación no disponible</Text>
+          <Text style={styles.titulo} numberOfLines={2}>
+            Publicación #{postulacion.idPublicacion}
+          </Text>
         )}
         <View style={[styles.insignia, { backgroundColor: estado.fondo }]}>
           <Text style={[styles.insigniaTexto, { color: estado.color }]}>{estado.etiqueta}</Text>
@@ -71,6 +83,12 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 14,
   },
+  imagenAccion: {
+    borderRadius: 12,
+  },
+  imagenPresionada: {
+    opacity: 0.75,
+  },
   imagen: {
     width: 96,
     height: 100,
@@ -88,11 +106,6 @@ const styles = StyleSheet.create({
     fontSize: 17,
     fontWeight: '700',
     color: paletaPublicacion.textoPrincipal,
-  },
-  tituloNoDisponible: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: paletaPublicacion.textoSecundario,
   },
   detalle: {
     fontSize: 14,

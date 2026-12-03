@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { Stack, useLocalSearchParams, useRouter } from "expo-router";
 import { CustomButton } from "@/components/CustomButton";
+import { GaleriaFotos } from "@/components/publicaciones/GaleriaFotos";
 import { paletaPublicacion } from "@/constants/origenPublicacion";
 import { cerrarPublicacion, consultarPublicacionPropia } from "@/services/publicacionesService";
 import { colors } from "@/theme/colors";
@@ -167,20 +168,13 @@ export default function DetallePublicacionPropia() {
       <Stack.Screen options={opcionesHeader} />
       <ScrollView style={styles.pantalla} contentContainerStyle={styles.contenido}>
         {publicacion.imagenes.length > 0 ? (
-          <ScrollView horizontal pagingEnabled showsHorizontalScrollIndicator={false}>
-            {publicacion.imagenes
+          <GaleriaFotos
+            urls={publicacion.imagenes
               .slice()
               .sort((a, b) => a.orden - b.orden)
-              .map((imagen) => (
-                <Image
-                  key={imagen.idImagen}
-                  source={{ uri: imagen.url }}
-                  style={styles.imagen}
-                  resizeMode="cover"
-                  accessibilityLabel="Foto de la publicación"
-                />
-              ))}
-          </ScrollView>
+              .map((imagen) => imagen.url)}
+            altura={270}
+          />
         ) : (
           <View style={[styles.imagen, styles.imagenVacia]}>
             <Ionicons name="image-outline" size={42} color={colors.primary} />
