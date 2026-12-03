@@ -76,6 +76,20 @@ export interface PerfilPropioTi2 {
   breve_descripcion: string | null;
   sobre_mi: string | null;
   foto_perfil: string | null;
+  genero?: string | null;
+  id_region_interes?: number | null;
+  id_comuna_interes?: number | null;
+}
+
+/** Cada clave omitida conserva su valor. Un null explícito borra el campo. */
+export interface CambiosPerfilPropio {
+  genero?: string | null;
+  id_region_interes?: number | null;
+  id_comuna_interes?: number | null;
+  ocupacion?: string | null;
+  ciudad?: string | null;
+  breve_descripcion?: string | null;
+  sobre_mi?: string | null;
 }
 
 /**
@@ -84,6 +98,9 @@ export interface PerfilPropioTi2 {
  * El adaptador confirmado deberá producir este modelo desde una respuesta validada.
  */
 export interface PerfilPropioVista {
+  genero?: string | null;
+  id_region_interes?: number | null;
+  id_comuna_interes?: number | null;
   nombre: string | null;
   email: string | null;
   fotoPerfilUrl: string | null;

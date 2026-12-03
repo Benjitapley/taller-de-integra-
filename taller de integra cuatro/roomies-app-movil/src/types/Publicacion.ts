@@ -16,7 +16,8 @@ export type TipoMascota = 'perro' | 'gato' | 'ave' | 'tortuga' | 'conejo' | 'pez
  */
 export interface Publicacion {
   idPublicacion: number;
-  idUsuario: number;
+  /** El listado público puede omitir el propietario hasta que el Gateway lo exponga. */
+  idUsuario?: number;
   tipo: TipoPublicacion;
   titulo: string;
   descripcion: string;
@@ -29,7 +30,7 @@ export interface Publicacion {
    * Campo calculado por el backend a partir de cupos_totales y los
    * integrantes activos del arriendo. No es un dato independiente del MER.
    */
-  cuposDisponibles: number;
+  cuposDisponibles: number | null;
 
   imagenPrincipalUrl?: string;
 }
@@ -38,6 +39,10 @@ export interface FormularioPublicacionValores {
   tipo: TipoPublicacion;
   titulo: string;
   precio: string; // solo dígitos, ejemplo. "11000"
+  idRegion: string;
+  idComuna: string;
+  nombreRegion: string;
+  nombreComuna: string;
   ubicacion: string;
   tipoVivienda: TipoVivienda | ''; 
   cupos: string; // solo dígitos (1 cupo, 2 cupos, etc.)
@@ -47,6 +52,7 @@ export interface FormularioPublicacionValores {
   tiposMascotas: TipoMascota[]; // solo se usa si aceptaMascotas es true
   condicionesMascotas: string; // opcional; obligatoria si se elige "otro"
   permitirComentarios: boolean;
+  reglas: string[];
 }
 
 export const formularioPublicacionInicialConOrigen = (
@@ -55,6 +61,10 @@ export const formularioPublicacionInicialConOrigen = (
   tipo,
   titulo: '',
   precio: '',
+  idRegion: '',
+  idComuna: '',
+  nombreRegion: '',
+  nombreComuna: '',
   ubicacion: '',
   tipoVivienda: '',
   cupos: '',
@@ -64,6 +74,7 @@ export const formularioPublicacionInicialConOrigen = (
   tiposMascotas: [],
   condicionesMascotas: '',
   permitirComentarios: false,
+  reglas: [],
 });
 
 export type ErroresFormularioPublicacion = Partial<

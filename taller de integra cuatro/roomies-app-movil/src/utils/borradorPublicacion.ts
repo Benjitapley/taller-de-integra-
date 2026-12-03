@@ -32,6 +32,10 @@ export function armarParametrosBorrador(
     tipo: valores.tipo,
     titulo: valores.titulo,
     precio: valores.precio,
+    idRegion: valores.idRegion,
+    idComuna: valores.idComuna,
+    nombreRegion: valores.nombreRegion,
+    nombreComuna: valores.nombreComuna,
     ubicacion: valores.ubicacion,
     tipoVivienda: valores.tipoVivienda,
     cupos: valores.cupos,
@@ -41,6 +45,7 @@ export function armarParametrosBorrador(
     tiposMascotas: valores.tiposMascotas.join(SEPARADOR_LISTA),
     condicionesMascotas: valores.condicionesMascotas,
     permitirComentarios: valores.permitirComentarios ? 'si' : 'no',
+    reglas: JSON.stringify(valores.reglas),
   };
 }
 
@@ -64,6 +69,10 @@ export function leerBorradorDesdeParams(
     tipo,
     titulo: primero(params.titulo),
     precio: primero(params.precio),
+    idRegion: primero(params.idRegion),
+    idComuna: primero(params.idComuna),
+    nombreRegion: primero(params.nombreRegion),
+    nombreComuna: primero(params.nombreComuna),
     ubicacion: primero(params.ubicacion),
     tipoVivienda: esTipoVivienda(tipoVivienda) ? tipoVivienda : '',
     cupos: primero(params.cupos),
@@ -73,6 +82,14 @@ export function leerBorradorDesdeParams(
     tiposMascotas,
     condicionesMascotas: primero(params.condicionesMascotas),
     permitirComentarios: primero(params.permitirComentarios) === 'si',
+    reglas: (() => {
+      try {
+        const reglas: unknown = JSON.parse(primero(params.reglas) || '[]');
+        return Array.isArray(reglas) ? reglas.filter((regla): regla is string => typeof regla === 'string') : [];
+      } catch {
+        return [];
+      }
+    })(),
   };
 
   if (Object.keys(validarFormularioPublicacion(valores)).length > 0) return null;

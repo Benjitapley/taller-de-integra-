@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { ENVIAR_DETALLE_MASCOTAS } from "@/constants/camposPublicacion";
 import { MAX_CARACTERES_CONDICIONES_MASCOTAS } from "@/constants/mascotas";
 import {
@@ -28,9 +28,8 @@ export function validarFormularioPublicacion(valores: FormularioPublicacionValor
     errores.precio = "Ingresa un precio mayor a 0.";
   }
 
-  if (!valores.ubicacion.trim()) {
-    errores.ubicacion = "Ingresa la comuna o sector.";
-  }
+  if (!valores.idRegion) errores.idRegion = "Elige una región.";
+  if (!valores.idComuna) errores.idComuna = "Elige una comuna.";
 
   if (!valores.tipoVivienda) {
     errores.tipoVivienda = "Elige el tipo de vivienda.";
@@ -99,6 +98,22 @@ export function useFormularioPublicacion(tipo: TipoPublicacion) {
     }));
   }
 
+  const cambiarCampos = useCallback((cambios: Partial<FormularioPublicacionValores>) => {
+    setValores((anterior) => {
+      const siguientes = { ...anterior, ...cambios };
+      if ("nombreComuna" in cambios || "nombreRegion" in cambios) {
+        siguientes.ubicacion = [siguientes.nombreComuna, siguientes.nombreRegion]
+          .map((parte) => parte.trim()).filter(Boolean).join(", ");
+      }
+      return siguientes;
+    });
+    setErrores((anterior) => ({
+      ...anterior,
+      ...Object.fromEntries(Object.keys(cambios).map((campo) => [campo, undefined])),
+      ...(cambios.idRegion !== undefined ? { idComuna: undefined } : {}),
+    }));
+  }, []);
+
   // Devuelve true si el formulario es válido; si no, deja los errores en pantalla.
   function validarFormulario(): boolean {
     const nuevos = validarFormularioPublicacion(valores);
@@ -106,5 +121,5 @@ export function useFormularioPublicacion(tipo: TipoPublicacion) {
     return Object.keys(nuevos).length === 0;
   }
 
-  return { valores, errores, cambiarCampo, validarFormulario };
+  return { valores, errores, cambiarCampo, cambiarCampos, validarFormulario };
 }

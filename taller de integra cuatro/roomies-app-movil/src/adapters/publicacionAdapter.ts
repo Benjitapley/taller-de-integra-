@@ -34,3 +34,43 @@ export const adaptarPublicacion = (data: PublicacionBackendAPI): ResumenPublicac
 export const adaptarListaPublicaciones = (lista: PublicacionBackendAPI[]): ResumenPublicacionBackend[] => {
     return lista.map((item) => adaptarPublicacion(item));
 }
+
+function enteroDesde(valor: unknown, minimo: number): number | null {
+    return typeof valor === "number" && Number.isSafeInteger(valor) && valor >= minimo ? valor : null;
+}
+
+function urlImagen(valor: unknown): string | undefined {
+    if (typeof valor !== "string" || !valor.trim()) return;
+    try {
+        const texto = valor.trim();
+        const url = texto.startsWith("/") && !texto.startsWith("//")
+            ? new URL(texto, process.env.EXPO_PUBLIC_API_URL)
+            : new URL(texto);
+        if ((url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password) {
+            return url.href;
+        }
+    } catch {
+        return;
+    }
+}
+
+/** DTO de Listado/Applications que entrega el Gateway de Render. */
+export function adaptarPublicacionCatalogo(datos: unknown): Publicacion | null {
+    if (!datos || typeof datos !== "object") return null;
+    const fila = datos as Record<string, unknown>;
+    const id = enteroDesde(fila.id, 1);
+    const cuposTotales = enteroDesde(fila.cupos_totales, 0);
+    const cuposDisponibles = enteroDesde(fila.cupos_disponibles, 0);
+    const { tipo, estado, titulo, descripcion, ubicacion, precio } = fila;
+    if (id === null || cuposTotales === null ||
+        (cuposDisponibles === null && fila.cupos_disponibles !== null) ||
+        (tipo !== "Arrendador" && tipo !== "Compartida") ||
+        (estado !== "Disponible" && estado !== "Activa" && estado !== "Cerrada") ||
+        typeof titulo !== "string" || typeof descripcion !== "string" || typeof ubicacion !== "string" ||
+        typeof precio !== "number" || !Number.isFinite(precio) || precio < 0) return null;
+
+    return {
+        idPublicacion: id, tipo, estado, titulo, descripcion, ubicacion, precio,
+        cuposTotales, cuposDisponibles, imagenPrincipalUrl: urlImagen(fila.imagen),
+    };
+}
