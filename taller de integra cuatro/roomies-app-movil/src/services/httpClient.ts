@@ -24,6 +24,24 @@ function falloRespuesta(estadoHttp: number): ErrorHttp {
 }
 
 /**
+ * Código corto del cuerpo de un error de TI2 (`code` de convivencia, `codigo` de reportes/contrato 1.4).
+ * Solo se copia un identificador simple (nunca el mensaje del servidor); undefined si no hay.
+ */
+async function leerCodigoServicio(respuesta: Response): Promise<string | undefined> {
+  try {
+    const cuerpo: unknown = await (typeof respuesta.clone === "function" ? respuesta.clone() : respuesta).json();
+    if (typeof cuerpo !== "object" || cuerpo === null) return undefined;
+    const bruto = cuerpo as Record<string, unknown>;
+    for (const valor of [bruto.code, bruto.codigo]) {
+      if (typeof valor === "string" && /^[A-Za-z0-9_.-]{1,64}$/.test(valor)) return valor;
+    }
+  } catch {
+    // Cuerpo ausente o no JSON: el estado HTTP basta.
+  }
+  return undefined;
+}
+
+/**
  * M4-A07: peticiones JSON a TI2. El SDK administra los tokens;
  * este módulo los obtiene para cada petición, sin guardarlos ni registrarlos.
  * Los adaptadores de cada recurso deben validar la forma de `datos` (unknown).
@@ -138,7 +156,11 @@ async function solicitar(
       signal: controlador.signal,
       credentials: "omit",
     });
-    if (!respuesta.ok) return falloRespuesta(respuesta.status);
+    if (!respuesta.ok) {
+      const resultado = falloRespuesta(respuesta.status);
+      const codigoServicio = await leerCodigoServicio(respuesta);
+      return codigoServicio === undefined ? resultado : { ...resultado, codigoServicio };
+    }
     if (respuesta.status === 204) return { exito: true, datos: null, estadoHttp: 204 };
     try {
       const datos: unknown = await respuesta.json();

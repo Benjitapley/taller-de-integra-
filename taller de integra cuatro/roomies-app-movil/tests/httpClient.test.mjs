@@ -318,3 +318,32 @@ test("multipart distingue errores HTTP, red, JSON inválido y timeout sin repeti
     assert.equal(cliente.registros.length, 0);
   }
 });
+
+test("copia el código corto del cuerpo de error del servicio (code/codigo) sin exponer el mensaje", async () => {
+  const casos = [
+    [404, { detail: "No hay arriendo activo", code: "RENTAL_NOT_FOUND", codigo: "no_encontrado" }, "RENTAL_NOT_FOUND"],
+    [403, { codigo: "sin_permiso", mensaje: "secreto interno" }, "sin_permiso"],
+  ];
+  for (const [estado, cuerpo, esperado] of casos) {
+    const { solicitar } = preparar({ responder: async () => Response.json(cuerpo, { status: estado }) });
+    const r = await solicitar("/api/arriendos/mio");
+    assert.equal(r.exito, false);
+    assert.equal(r.estadoHttp, estado);
+    assert.equal(r.codigoServicio, esperado);
+    assert.equal(JSON.stringify(r).includes("secreto interno"), false);
+    assert.equal(JSON.stringify(r).includes("No hay arriendo activo"), false);
+  }
+});
+
+test("sin cuerpo JSON, o con un código que no es un slug simple, no hay codigoServicio", async () => {
+  for (const respuesta of [
+    () => new Response("<html>Ruta no disponible</html>", { status: 404 }),
+    () => Response.json({ code: "texto con espacios y <script>" }, { status: 404 }),
+    () => Response.json({ code: 404 }, { status: 404 }),
+  ]) {
+    const { solicitar } = preparar({ responder: async () => respuesta() });
+    const r = await solicitar("/api/arriendos/mio");
+    assert.equal(r.estadoHttp, 404);
+    assert.equal("codigoServicio" in r, false);
+  }
+});

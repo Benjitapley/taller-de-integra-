@@ -193,17 +193,23 @@ function adaptarIntegrante(fila: unknown): IntegranteArriendoVista | "inactivo" 
   const fechaSalida = textoOpcional(dto.fecha_salida);
   if (fechaSalida === undefined) return null;
 
+  // Backend desplegado (E06): `activo` booleano en lugar de fecha_salida.
+  const crudo = fila as Record<string, unknown>;
+  if (crudo.activo !== undefined && typeof crudo.activo !== "boolean") return null;
+
   // Datos de la persona: planos o dentro de `usuario` (mismo patrón del resumen de conexiones, 5.1).
   const persona = esObjeto(dto.usuario) ? dto.usuario : dto;
-  if (typeof persona.nombre !== "string" || !persona.nombre.trim()) return null;
+  // El backend puede entregar `nombre: null` (viene de Auth/Users): no se inventa, se muestra «Integrante».
+  if (persona.nombre !== undefined && persona.nombre !== null && typeof persona.nombre !== "string") return null;
+  const nombrePersona = typeof persona.nombre === "string" ? persona.nombre.trim() : "";
   if (persona.foto !== undefined && persona.foto !== null && typeof persona.foto !== "string") return null;
 
-  // Con fecha de salida la persona ya no reside: no se muestra aunque el filtro activos no se aplique.
-  if (fechaSalida !== null) return "inactivo";
+  // Con fecha de salida o activo=false la persona ya no reside: no se muestra aunque el filtro no se aplique.
+  if (fechaSalida !== null || crudo.activo === false) return "inactivo";
 
   return {
     idUsuario: dto.id_usuario,
-    nombre: persona.nombre.trim(),
+    nombre: nombrePersona || "Integrante",
     fotoUrl: resolverUrlFoto(persona.foto as string | null | undefined),
     esResponsable,
     esPropio: dto.es_yo === true,

@@ -10,15 +10,20 @@ export const LARGO_TEXTO_MAXIMO = 2000;
  */
 export interface ConversacionDto {
   id_conversacion: number;
+  id_arriendo?: number; // backend desplegado (E06)
+  fecha_creacion?: string;
 }
 
 /** Respuesta de mensaje (GET de la lista y POST). id_cliente solo se devuelve al emisor. */
 export interface MensajeDto {
   id_mensaje: number; // monotono dentro de la conversacion
   id_conversacion: number;
-  id_emisor: number; // id_usuario del autor
+  id_remitente?: number; // backend desplegado (E06): id_usuario del autor
+  nombre_remitente?: string; // backend desplegado (E06)
+  id_emisor?: number; // contrato v2 (alias aceptado)
   contenido: string; // 1-2000
-  fecha: string; // ISO 8601 UTC
+  fecha_envio?: string; // backend desplegado (E06), ISO 8601
+  fecha?: string; // contrato v2 (alias aceptado)
   id_cliente?: string | null; // uuid, solo en mensajes propios
 }
 

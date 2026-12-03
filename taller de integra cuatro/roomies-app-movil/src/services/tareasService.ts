@@ -28,6 +28,8 @@ export interface PaginaTareas {
   tareas: TareaArriendo[];
   /** Valor de `cursor` para la pagina siguiente; null si ya no hay mas. */
   siguienteCursor: string | null;
+  /** id_usuario de quien consulta, que el backend desplegado (E06) devuelve en cada pagina; null si no llega. */
+  idUsuarioActual: number | null;
 }
 
 export interface OpcionesListarTareas {
@@ -130,6 +132,9 @@ function leerPaginaTareas(datos: unknown, idArriendo: number): PaginaTareas | nu
   const cursor = datos.siguiente_cursor;
   if (cursor !== null && (typeof cursor !== "string" || !cursor.trim())) return null;
 
+  const crudo = datos.id_usuario_actual;
+  if (crudo !== undefined && crudo !== null && !esEnteroPositivo(crudo)) return null;
+
   const tareas: TareaArriendo[] = [];
   const idsVistos = new Set<number>();
   for (const fila of datos.items) {
@@ -140,7 +145,7 @@ function leerPaginaTareas(datos: unknown, idArriendo: number): PaginaTareas | nu
     idsVistos.add(tarea.idTarea);
     tareas.push(tarea);
   }
-  return { tareas, siguienteCursor: cursor };
+  return { tareas, siguienteCursor: cursor, idUsuarioActual: (crudo as number | null | undefined) ?? null };
 }
 
 // ---------------------------------------------------------------------------

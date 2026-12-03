@@ -327,3 +327,33 @@ test("crearServiciosChat envia identidadEsperada en cada peticion (otra cuenta n
   // El cuerpo del POST se conserva junto a la identidad.
   assert.deepEqual(plano(llamadas[4].opciones.cuerpo), { contenido: "hola", id_cliente: UUID });
 });
+
+// Respuesta real del backend desplegado (E06, convivencia-executed.json): id_remitente,
+// nombre_remitente y fecha_envio en lugar de id_emisor y fecha.
+test("lee la forma real del backend: id_remitente, nombre_remitente y fecha_envio", async () => {
+  const real = (id, remitente, nombre, extra = {}) => ({
+    id_mensaje: id, id_conversacion: 15, id_remitente: remitente, nombre_remitente: nombre,
+    contenido: `mensaje ${id}`, fecha_envio: `2026-11-26T23:1${id}:00-03:00`, ...extra,
+  });
+  const items = [real(2, 9, "Beto"), real(1, 7, "Ana", { id_cliente: UUID })];
+  const r = await servicio.listarMensajes(CONV, { miIdUsuario: YO }, transporte(ok({ items, siguiente_cursor: "Mi4xLjM" })).enviar);
+  assert.equal(r.exito, true);
+  const [primero, segundo] = plano(r.datos.mensajes);
+  assert.equal(primero.esPropio, true);
+  assert.equal(primero.autorNombre, "Tú");
+  assert.equal(segundo.esPropio, false);
+  assert.equal(segundo.autorNombre, "Beto");
+  assert.equal(segundo.idEmisor, "9");
+  assert.equal(r.datos.siguienteCursor, "Mi4xLjM");
+  // Sin id_usuario en el perfil, es propio el que trae id_cliente (el backend lo devuelve solo al emisor).
+  const sinPerfil = await servicio.listarMensajes(CONV, { miIdUsuario: null }, transporte(ok({ items, siguiente_cursor: null })).enviar);
+  assert.deepEqual(plano(sinPerfil.datos.mensajes.map((m) => m.esPropio)), [true, false]);
+});
+
+test("enviarMensaje acepta la respuesta 200 del backend real con id_remitente y fecha_envio", async () => {
+  const cuerpo = { id_mensaje: 1, id_conversacion: 15, id_remitente: 2, nombre_remitente: "Ana", contenido: "hola", fecha_envio: "2026-11-26T23:10:28-03:00", id_cliente: UUID };
+  const r = await servicio.enviarMensaje(CONV, { idCliente: UUID, texto: "hola" }, transporte(ok(cuerpo, 200)).enviar);
+  assert.equal(r.exito, true);
+  assert.equal(r.datos.esPropio, true);
+  assert.equal(r.datos.texto, "hola");
+});

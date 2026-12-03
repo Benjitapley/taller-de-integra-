@@ -700,3 +700,15 @@ test("operaciones en curso muestran «Guardando…» y bloquean los botones; el 
   assert.match(html, /No pudimos asignar la tarea/);
   assert.equal((html.match(/<button[^>]*disabled=""/g) ?? []).length >= 3, true);
 });
+
+test("el servicio lee id_usuario_actual de la página real del backend (E06) y rechaza uno mal formado", async () => {
+  const { listarTareas } = servicio;
+  const fila = { id_tarea: 1, id_arriendo: 5, titulo: "Aseo", descripcion: null, estado: "Pendiente", id_creador: 2, id_asignado: 3, fecha_creacion: "2026-11-26T23:10:29-03:00" };
+  const ok = (datos) => async () => ({ exito: true, datos, estadoHttp: 200 });
+  const buena = await listarTareas(5, {}, ok({ items: [fila], siguiente_cursor: null, id_usuario_actual: 3 }));
+  assert.equal(buena.datos.idUsuarioActual, 3);
+  const sin = await listarTareas(5, {}, ok({ items: [fila], siguiente_cursor: null }));
+  assert.equal(sin.datos.idUsuarioActual, null);
+  const mala = await listarTareas(5, {}, ok({ items: [fila], siguiente_cursor: null, id_usuario_actual: "3" }));
+  assert.equal(mala.exito, false);
+});

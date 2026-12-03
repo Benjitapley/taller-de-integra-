@@ -182,6 +182,11 @@ export function crearControladorTareas(opciones: OpcionesControladorTareas) {
     parchar({ miIdUsuario: numero !== null && Number.isSafeInteger(numero) && numero >= 1 ? numero : null });
   }
 
+  /** El backend entrega id_usuario_actual en cada pagina: sirve si el perfil no trae id_usuario. */
+  function aplicarUsuarioDeLista(idUsuarioActual: number | null) {
+    if (typeof idUsuarioActual === "number" && estado.miIdUsuario === null) parchar({ miIdUsuario: idUsuarioActual });
+  }
+
   /** Lee la primera pagina del filtro actual (y mi usuario, si aun no se conoce). */
   async function cargarPrimeraPagina(): Promise<void> {
     iniciando = true;
@@ -209,6 +214,7 @@ export function crearControladorTareas(opciones: OpcionesControladorTareas) {
       if (usuario?.exito) aplicarUsuario(usuario.datos);
 
       if (lista.exito) {
+        aplicarUsuarioDeLista(lista.datos.idUsuarioActual);
         parchar({
           fase: "listo",
           tareas: ordenarTareas(lista.datos.tareas),
@@ -256,6 +262,7 @@ export function crearControladorTareas(opciones: OpcionesControladorTareas) {
     if (usuario?.exito) aplicarUsuario(usuario.datos);
 
     if (resultado.exito) {
+      aplicarUsuarioDeLista(resultado.datos.idUsuarioActual);
       parchar({
         actualizando: false,
         tareas: ordenarTareas(resultado.datos.tareas),

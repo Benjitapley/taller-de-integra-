@@ -15,6 +15,11 @@ export interface ErrorHttp {
   codigo: CodigoErrorHttp;
   error: string;
   estadoHttp?: number;
+  /**
+   * Slug corto del cuerpo del error del servicio (`code`/`codigo`), p. ej. RENTAL_NOT_FOUND.
+   * Permite distinguir un 404 del servicio («sin arriendo») del 404 genérico del Gateway.
+   */
+  codigoServicio?: string;
 }
 
 export type ResultadoHttp =

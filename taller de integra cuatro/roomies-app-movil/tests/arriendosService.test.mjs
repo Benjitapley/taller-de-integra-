@@ -398,7 +398,23 @@ test("nombre y foto pueden venir planos o dentro de `usuario`, como el resumen d
     [1, "Persona 1", null, false],
     [2, "Ana", "https://cdn.example.invalid/a.png", true],
   ]);
-  assert.equal(servicio.adaptarPaginaIntegrantes([{ id_usuario: 3, nombre: "Plano", es_responsable: false, usuario: {} }]), null);
+  // Sin nombre legible no se inventa uno: se muestra «Integrante» (Auth/Users puede entregar nombre null).
+  const sinNombre = servicio.adaptarPaginaIntegrantes([{ id_usuario: 3, nombre: "Plano", es_responsable: false, usuario: {} }]);
+  assert.equal(sinNombre.integrantes[0].nombre, "Integrante");
+});
+
+test("respuesta real del backend desplegado (E06): nombre null, activo booleano, puede_retirar", () => {
+  const p = servicio.adaptarPaginaIntegrantes({
+    items: [
+      { id_usuario: 2, nombre: null, fecha_ingreso: "2026-11-26T23:10:26-03:00", activo: true, es_responsable: true },
+      { id_usuario: 3, nombre: "  ", fecha_ingreso: "2026-11-26T23:10:26-03:00", activo: true, es_responsable: false },
+      { id_usuario: 4, nombre: "Beto", fecha_ingreso: "2026-11-26T23:10:26-03:00", activo: false, es_responsable: false },
+    ],
+    siguiente_cursor: null,
+    puede_retirar: false,
+  });
+  assert.deepEqual(plano(p.integrantes.map((i) => [i.idUsuario, i.nombre, i.esResponsable])), [[2, "Integrante", true], [3, "Integrante", false]]);
+  assert.equal(servicio.adaptarPaginaIntegrantes({ items: [{ id_usuario: 2, nombre: null, activo: "si", es_responsable: false }], siguiente_cursor: null }), null);
 });
 
 test("quien ya salió (fecha_salida) no se muestra como residente aunque el filtro activos no se aplique", () => {
@@ -411,8 +427,8 @@ test("quien ya salió (fecha_salida) no se muestra como residente aunque el filt
 test("una fila ilegible invalida toda la respuesta; no se muestra una lista a medias", () => {
   const sin = (campo) => { const f = integrante(1); delete f[campo]; return f; };
   const filasInvalidas = [
-    null, "x", {}, integrante(0), integrante(1.5), integrante("1"), integrante(1, { nombre: "  " }),
-    integrante(1, { nombre: 5 }), sin("nombre"), sin("id_usuario"), sin("es_responsable"),
+    null, "x", {}, integrante(0), integrante(1.5), integrante("1"), 
+    integrante(1, { nombre: 5 }), sin("id_usuario"), sin("es_responsable"),
     integrante(1, { es_responsable: "si" }), integrante(1, { foto: 3 }), integrante(1, { es_yo: "si" }),
     integrante(1, { fecha_salida: {} }),
   ];

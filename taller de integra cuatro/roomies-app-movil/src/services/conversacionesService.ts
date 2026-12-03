@@ -98,11 +98,15 @@ export function leerMensaje(
   if (!esObjeto(fila)) return null;
 
   const idServidor = leerId(fila.id_mensaje);
-  const idEmisor = leerId(fila.id_emisor);
+  // Backend desplegado (E06): id_remitente / fecha_envio / nombre_remitente. Contrato v2: id_emisor / fecha.
+  const idEmisor = leerId(fila.id_remitente ?? fila.id_emisor);
   if (!idServidor || !idEmisor) return null;
   if (leerId(fila.id_conversacion) !== contexto.idConversacion) return null;
   if (typeof fila.contenido !== "string" || fila.contenido.length === 0) return null;
-  if (typeof fila.fecha !== "string" || !leerFecha(fila.fecha)) return null;
+  const fechaIso = fila.fecha_envio ?? fila.fecha;
+  if (typeof fechaIso !== "string" || !leerFecha(fechaIso)) return null;
+  const nombreRemitente =
+    typeof fila.nombre_remitente === "string" && fila.nombre_remitente.trim() ? fila.nombre_remitente.trim() : null;
 
   // id_cliente solo lo devuelve la API al emisor; si falta o no es un UUID se ignora.
   const idCliente = esUuid(fila.id_cliente) ? fila.id_cliente.toLowerCase() : null;
@@ -119,12 +123,12 @@ export function leerMensaje(
     idServidor,
     idCliente,
     idEmisor,
-    // La API no entrega nombres ni fotos de otros integrantes (viven en Auth/Users).
-    autorNombre: esPropio ? "Tú" : "Integrante",
+    // La foto no viene en la API; el nombre solo si el servicio lo entrega (nombre_remitente).
+    autorNombre: esPropio ? "Tú" : (nombreRemitente ?? "Integrante"),
     autorFotoUrl: null,
     texto: fila.contenido,
-    fechaIso: fila.fecha,
-    hora: horaLocal(fila.fecha),
+    fechaIso,
+    hora: horaLocal(fechaIso),
     esPropio,
     estado: "confirmado",
   };
