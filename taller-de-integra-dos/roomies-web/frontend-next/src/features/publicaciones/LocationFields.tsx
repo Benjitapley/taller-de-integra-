@@ -55,8 +55,9 @@ export default function LocationFields({ initialRegion, initialCommune }: { init
   </>;
 }
 
-export function CatalogLocationFilters({ regionId, communeId, onChange }: {
+export function CatalogLocationFilters({ regionId, communeId, onChange, communeLabel = "Comuna para buscar" }: {
   regionId: string;
+  communeLabel?: string;
   communeId: string;
   onChange: (region: string, commune: string) => void;
 }) {
@@ -71,7 +72,7 @@ export function CatalogLocationFilters({ regionId, communeId, onChange }: {
         {region && <option value={region.id_region}>{region.nombre}</option>}
       </select>
     </label>
-    <label>Comuna para buscar
+    <label>{communeLabel}
       <select value={communeId} disabled={!regionId || !region} onChange={event => onChange(regionId, event.target.value)}>
         <option value="">Todas las comunas de la región</option>
         {communes.map(item => <option value={item.id_comuna} key={item.id_comuna}>{item.nombre}</option>)}

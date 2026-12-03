@@ -44,6 +44,7 @@ def test_public_alias_keeps_summary_and_photo_but_hides_personal_fields(profiles
     assert {"ciudad", "sobre_mi"}.isdisjoint(item)
     assert checks == [{"ids": [7]}]
 
+    assert client.get(path, params={"id_comuna": 9101}).status_code == 422
     for filter_name in ("consulta", "comuna"):
         assert client.get(path, params={filter_name: "Temuco"}).status_code == 422
     assert checks == [{"ids": [7]}]
@@ -91,3 +92,12 @@ def test_report_service_reads_names_only_with_its_own_signed_token(profiles, mon
         assert checks[-1]==expected
     for query in [{},{'ids':'0'},{'ids':','.join(['7']*101)},{'ids':'7','consulta':'Persona'}]:
         assert client.get(path,params=query,headers=headers).status_code==422
+
+
+def test_private_filters_preserve_interest_id_name_age_and_occupation(profiles):
+    app, client, checks, subject = profiles
+    app.dependency_overrides[local_users.identity] = lambda: (subject, True)
+    response = client.get("/internal/v1/usuarios/perfiles", params={"consulta":"Camila","id_comuna":9101,"edad_min":20,"edad_max":30,"ocupacion":"Estudiante"})
+    assert response.status_code == 200
+    assert checks == [{"consulta":"Camila","id_comuna":9101,"edad_min":20,"edad_max":30,"ocupacion":"Estudiante"}]
+    assert client.get("/internal/v1/usuarios/perfiles", params={"id_comuna":0}).status_code == 422

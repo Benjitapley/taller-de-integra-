@@ -23,3 +23,21 @@
 .preview { border-radius: 12px; object-fit: cover; }
 .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
 @media (max-width: 767px) { .grid { grid-template-columns: minmax(0, 1fr); gap: 18px; } .details { gap: 18px; } }
+
+.grid .summary { padding: 30px 24px; border-top: 4px solid var(--primary); }
+.grid .infoCard { padding: 28px; }
+.infoCard h2 { color: var(--foreground); padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.facts > div { padding: 16px; border-radius: 14px; background: var(--soft, #f8f6ff); border: 1px solid var(--line); }
+.facts dd { margin-top: 8px; font-weight: 600; line-height: 1.5; }
+.about { margin-bottom: 0; line-height: 1.7; }
+.editorSurface { width: min(720px, calc(100vw - 32px)); }
+.editFields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.editField { margin: 0; align-content: start; }
+.fullWidth { grid-column: 1 / -1; }
+.photoField { padding: 18px; border: 1px dashed var(--line); border-radius: 14px; background: var(--soft, #f8f6ff); }
+.editFields input[readonly] { background: var(--soft, #f8f6ff); color: var(--muted); }
+@media (max-width: 600px) {
+  .grid .infoCard, .grid .summary { padding: 22px; }
+  .facts, .editFields { grid-template-columns: minmax(0, 1fr); }
+}

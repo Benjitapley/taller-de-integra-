@@ -10,6 +10,7 @@ import Icon from "@/components/ui/Icon";
 import { routes } from "@/config/navigation";
 import type { Profile } from "./contracts";
 import ProfileEditor from "./ProfileEditor";
+import { ProfileInterests } from "./ProfileLocation";
 import styles from "./perfil.module.css";
 
 type State = { kind: "loading" } | { kind: "empty" } | { kind: "error" } | { kind: "expired" } | { kind: "ready"; profile: Profile };
@@ -58,12 +59,14 @@ export default function ProfileView() {
       {profile.total_publicaciones !== null && <div className={styles.stat}><strong>{profile.total_publicaciones}</strong><span>Publicaciones</span></div>}
     </Card>
     <div className={styles.details}>
-      <Card><h2>Información personal</h2><dl className={styles.facts}>
+      <Card className={styles.infoCard}><h2>Información personal</h2><dl className={styles.facts}>
         <div><dt>Edad</dt><dd>{profile.edad === null ? "Sin indicar" : `${profile.edad} años`}</dd></div>
         <div><dt>Ocupación</dt><dd>{profile.ocupacion || "Sin indicar"}</dd></div>
         <div><dt>Ciudad</dt><dd>{profile.ciudad || "Sin indicar"}</dd></div>
+      {profile.contrato_perfil === "v1" && <><div><dt>Género</dt><dd>{profile.genero?.replaceAll("_", " ") || "Sin indicar"}</dd></div>
+        <ProfileInterests key={`${profile.id_region_interes}-${profile.id_comuna_interes}`} profile={profile} /></>}
       </dl></Card>
-      <Card><h2>Sobre mí</h2><p className={styles.about}>{profile.sobre_mi || "Aún no hay información sobre ti."}</p></Card>
+      <Card className={styles.infoCard}><h2>Sobre mí</h2><p className={styles.about}>{profile.sobre_mi || "Aún no hay información sobre ti."}</p></Card>
     </div>
     {editing && <ProfileEditor profile={profile} onClose={() => setEditing(false)} onExpired={() => { setEditing(false); setState({ kind: "expired" }); }}
       onSaved={() => { setEditing(false); setNotice("Perfil guardado correctamente."); retry(); }}

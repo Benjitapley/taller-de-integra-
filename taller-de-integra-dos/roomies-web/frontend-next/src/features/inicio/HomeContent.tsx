@@ -226,7 +226,7 @@ export default function HomeContent() {
       <div className={styles.filterBar}><span>{isPeople ? "Edad · Comuna · Ocupación" : "Precio · Comuna · Cupos"}</span><Button type="button" variant="secondary" aria-expanded={filtersOpen} aria-controls="publication-filters" onClick={() => setFiltersOpen(open => !open)}>Filtros</Button></div>
       <div id="publication-filters" className={styles.filterGrid} hidden={!filtersOpen}>
         {isPeople ? <>
-          <CatalogLocationFilters regionId={filters.id_region} communeId={filters.id_comuna} onChange={(id_region,id_comuna)=>setFilters(current=>({...current,id_region,id_comuna}))} />
+          <CatalogLocationFilters communeLabel="Comuna de interés" regionId={filters.id_region} communeId={filters.id_comuna} onChange={(id_region,id_comuna)=>setFilters(current=>({...current,id_region,id_comuna}))} />
           <label>Edad mínima<input type="number" min="18" max="120" value={filters.edad_min} onChange={event=>setFilters({...filters,edad_min:event.target.value})} /></label>
           <label>Edad máxima<input type="number" min="18" max="120" value={filters.edad_max} onChange={event=>setFilters({...filters,edad_max:event.target.value})} /></label>
           <label>Ocupación<select value={filters.ocupacion} onChange={(event) => setFilters({ ...filters, ocupacion: event.target.value })}>

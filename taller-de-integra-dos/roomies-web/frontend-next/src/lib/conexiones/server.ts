@@ -30,7 +30,7 @@ export async function handlePeopleSearch(request: Request, config: WebAuthConfig
       if (!commune || typeof commune.nombre !== "string") return authReply(422,{detail:"Comuna no disponible."});
       query.set("comuna",commune.nombre);
     }
-    query.delete("id_comuna");query.delete("id_region");
+    query.delete("id_region");
     const url = new URL("/conexiones/usuarios/otros", config.backend);
     url.search = query.toString();
     const response = await transport(url.toString(), {

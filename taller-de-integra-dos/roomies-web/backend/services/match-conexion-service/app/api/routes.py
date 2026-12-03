@@ -103,6 +103,7 @@ def search(presupuesto_max:int|None=Query(None,ge=0,le=2147483647),zona:str|None
 def discover_people(
     response: Response,
     token=Depends(access_token),
+    id_comuna: int | None = Query(None,ge=1,le=2147483647),
     consulta: str | None = Query(None,max_length=250),
     comuna: str | None = Query(None,max_length=250),
     edad_min: int | None = Query(None,ge=18,le=120),
@@ -115,7 +116,7 @@ def discover_people(
 ):
     filters = {
         key: value
-        for key, value in {"consulta":consulta,"comuna":comuna,"edad_min":edad_min,"edad_max":edad_max,"presupuesto_max": presupuesto_max, "zona": zona, "ocupacion": ocupacion}.items()
+        for key, value in {"id_comuna":id_comuna,"consulta":consulta,"comuna":comuna,"edad_min":edad_min,"edad_max":edad_max,"presupuesto_max": presupuesto_max, "zona": zona, "ocupacion": ocupacion}.items()
         if value is not None
     }
     response.headers["Cache-Control"] = "no-store"

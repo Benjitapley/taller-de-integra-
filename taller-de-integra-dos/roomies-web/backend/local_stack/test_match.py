@@ -75,3 +75,14 @@ def test_profile_photo_only_passes_authenticated_search(monkeypatch, token):
     if token:
         assert item["foto_perfil"] == "https://storage.example.org/photo.png"
         assert requests[0].headers["Authorization"] == "Bearer " + token
+
+
+def test_discovery_forwards_interest_filters_and_server_identity():
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+    from fastapi import Response
+    from app.api.routes import discover_people
+    profiles = Mock()
+    profiles.search.return_value = []
+    assert discover_people(Response(), token="synthetic", id_comuna=9101, consulta="Camila", comuna="Temuco", edad_min=20, edad_max=30, presupuesto_max=None, zona=None, ocupacion="Estudiante", identity=SimpleNamespace(user_id=7), app=SimpleNamespace(profiles=profiles)) == []
+    profiles.search.assert_called_once_with({"id_comuna":9101,"consulta":"Camila","comuna":"Temuco","edad_min":20,"edad_max":30,"ocupacion":"Estudiante","excluir_id":7}, token="synthetic")
