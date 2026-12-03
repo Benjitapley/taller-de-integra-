@@ -1,3 +1,4 @@
+
 {
   "name": "roomies-app-movil",
   "main": "expo-router/entry",
@@ -10,6 +11,7 @@
     "expo": "~57.0.24",
     "expo-constants": "~57.0.19",
     "expo-device": "~57.0.2",
+    "expo-file-system": "~57.0.7",
     "expo-font": "~57.0.4",
     "expo-glass-effect": "~57.0.3",
     "expo-image": "~57.0.5",
@@ -47,7 +49,7 @@
     "lint": "expo lint",
     "test:http": "node --test tests/httpClient.test.mjs",
     "test:reportes": "node --test tests/reportesService.test.mjs",
-    "test:perfil": "node --test tests/usuariosService.test.mjs tests/perfil.test.mjs tests/provisionPerfilService.test.mjs",
+    "test:perfil": "node --test tests/usuariosService.test.mjs tests/perfil.test.mjs tests/provisionPerfilService.test.mjs tests/fotoPerfil.test.mjs",
     "test:publicaciones": "node --test tests/publicacionesService.test.mjs",
     "test:convivencia": "node --test tests/convivencia.test.mjs"
   },

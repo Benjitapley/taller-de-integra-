@@ -11,6 +11,7 @@ import { colors } from "@/theme/colors";
 import { armarParametrosBorrador, leerBorradorDesdeParams } from "@/utils/borradorPublicacion";
 import { guardarFotosBorrador, limpiarFotosBorrador } from "@/utils/fotosBorrador";
 import { motivoRechazoFoto } from "@/utils/validarFotoPublicacion";
+import { EstadoAlcanceNoDisponible } from "@/components/EstadoAlcanceNoDisponible";
 
 const COLUMNAS = 3;
 const SEPARACION = 10;
@@ -75,6 +76,15 @@ export default function Fotos() {
           />
         </View>
       </>
+    );
+  }
+
+  if (borrador.tipo !== "Arrendador") {
+    return (
+      <EstadoAlcanceNoDisponible
+        titulo="Publicación compartida fuera del alcance"
+        mensaje="Este paso de creación no está habilitado para el candidato móvil actual."
+      />
     );
   }
 

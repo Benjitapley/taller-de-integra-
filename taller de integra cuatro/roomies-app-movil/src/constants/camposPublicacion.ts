@@ -9,6 +9,9 @@
  */
 export const ENVIAR_ENLACE_REFERENCIA = false;
 
+/** El Gateway aún rechaza este campo en POST /api/publicaciones. */
+export const ENVIAR_PERMITIR_COMENTARIOS = false;
+
 /**
  * `tipos_mascotas_aceptadas` y `condiciones_mascotas`. El servicio responde 422 si
  * los recibe. Hoy solo se envía `mascota` "si"/"no".

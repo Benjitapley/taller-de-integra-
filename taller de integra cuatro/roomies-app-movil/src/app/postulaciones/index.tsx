@@ -46,7 +46,7 @@ export default function MiPostulacion() {
   const router = useRouter();
   const { estaAutenticado, cerrarSesion } = useAuth();
   const { idPublicacion } = useLocalSearchParams<{ idPublicacion?: string }>();
-  const { estado, postulaciones, error, reintentar } = useMisPostulaciones();
+  const { estado, postulaciones, error, reintentar, cargarMas, siguienteCursor, cargandoMas, errorCargandoMas } = useMisPostulaciones();
 
   // /login solo existe sin sesión (Stack.Protected en app/_layout.tsx): con una sesión
   // que el servicio rechazó se cierra la sesión y el guard lleva solo al login.
@@ -98,22 +98,29 @@ export default function MiPostulacion() {
 
   if (estado === 'error') {
     const requiereSesion = !!error && ERRORES_DE_SESION.includes(error.codigo);
+    const rutaNoDisponible = error?.estadoHttp === 404;
     return (
       <>
         <Stack.Screen options={opcionesHeader} />
         <Mensaje
           icono="cloud-offline-outline"
-          titulo="No pudimos cargar tus postulaciones"
-          texto={error?.error ?? 'Inténtalo otra vez en un momento.'}
+          titulo={rutaNoDisponible ? 'Postulaciones no disponibles en este entorno' : 'No pudimos cargar tus postulaciones'}
+          texto={rutaNoDisponible
+            ? 'El Gateway no encontró la ruta de postulaciones. Puedes volver a Buscar; este acceso no está operativo ahora.'
+            : error?.error ?? 'Inténtalo otra vez en un momento.'}
         >
           {requiereSesion ? (
             <CustomButton titulo="Iniciar sesión" onPress={iniciarSesion} />
           ) : null}
-          <CustomButton
-            titulo="Reintentar"
-            variante={requiereSesion ? 'contorno' : undefined}
-            onPress={reintentar}
-          />
+          {rutaNoDisponible ? (
+            <CustomButton titulo="Volver a Buscar" variante="contorno" onPress={irAPublicaciones} />
+          ) : (
+            <CustomButton
+              titulo="Reintentar"
+              variante={requiereSesion ? 'contorno' : undefined}
+              onPress={reintentar}
+            />
+          )}
         </Mensaje>
       </>
     );
@@ -160,6 +167,18 @@ export default function MiPostulacion() {
               <PostulacionCard postulacion={postulacion} />
             </Pressable>
           ))}
+          {errorCargandoMas ? (
+            <View style={styles.vacioBoton}>
+              <Text style={styles.vacioTexto}>No pudimos cargar más postulaciones.</Text>
+              <CustomButton titulo="Reintentar" variante="contorno" onPress={cargarMas} />
+            </View>
+          ) : siguienteCursor ? (
+            <View style={styles.vacioBoton}>
+              <CustomButton titulo="Cargar más postulaciones" onPress={cargarMas} cargando={cargandoMas} />
+            </View>
+          ) : (
+            <Text style={styles.vacioTexto}>Ya viste todas tus postulaciones.</Text>
+          )}
         </ScrollView>
       </>
     );

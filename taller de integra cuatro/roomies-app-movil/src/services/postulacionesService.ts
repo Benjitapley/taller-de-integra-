@@ -1,4 +1,5 @@
 import { solicitarJson } from "@/services/httpClient";
+import { leerPaginaCursor } from "@/utils/paginacionCursor";
 import type { ErrorHttp } from "@/types/Http";
 import type { EstadoPostulacion, Postulacion } from "@/types/Postulacion";
 
@@ -91,7 +92,7 @@ export async function postularAPublicacion(
 export const RUTA_MIS_POSTULACIONES = "/api/postulaciones/mias";
 
 export type ResultadoMisPostulaciones =
-  | { exito: true; datos: Postulacion[]; estadoHttp: number }
+  | { exito: true; datos: Postulacion[]; siguienteCursor: string | null; estadoHttp: number }
   | ErrorHttp;
 
 // Convierte una fila del backend (snake_case) al modelo de la app. Devuelve null
@@ -132,8 +133,15 @@ function leerPostulacionPropia(fila: unknown): Postulacion | null {
 /** Postulaciones de la persona con sesión, de la más reciente a la más antigua. */
 export async function obtenerMisPostulaciones(
   enviar: EnviarPostulacion = solicitarJson,
+  cursor: string | null = null,
 ): Promise<ResultadoMisPostulaciones> {
-  const resultado = await enviar(RUTA_MIS_POSTULACIONES);
+  // Swagger de este endpoint no declara parámetros; la primera consulta debe
+  // coincidir exactamente con GET /api/postulaciones/mias. Las páginas siguientes
+  // solo envían el cursor si el servicio lo devuelve.
+  const ruta = cursor
+    ? `${RUTA_MIS_POSTULACIONES}?cursor=${encodeURIComponent(cursor)}`
+    : RUTA_MIS_POSTULACIONES;
+  const resultado = await enviar(ruta);
   if (!resultado.exito) return resultado;
 
   const respuestaInvalida: ErrorHttp = {
@@ -143,14 +151,20 @@ export async function obtenerMisPostulaciones(
     estadoHttp: resultado.estadoHttp,
   };
 
-  if (!Array.isArray(resultado.datos)) return respuestaInvalida;
+  const pagina = leerPaginaCursor(resultado.datos, cursor);
+  if (!pagina) return respuestaInvalida;
 
   const postulaciones: Postulacion[] = [];
-  for (const fila of resultado.datos) {
+  for (const fila of pagina.items) {
     const postulacion = leerPostulacionPropia(fila);
     // Una fila ilegible invalida toda la respuesta: no se muestra una lista a medias.
     if (!postulacion) return respuestaInvalida;
     postulaciones.push(postulacion);
   }
-  return { exito: true, datos: postulaciones, estadoHttp: resultado.estadoHttp };
+  return {
+    exito: true,
+    datos: postulaciones,
+    siguienteCursor: Array.isArray(resultado.datos) ? null : pagina.siguienteCursor,
+    estadoHttp: resultado.estadoHttp,
+  };
 }
