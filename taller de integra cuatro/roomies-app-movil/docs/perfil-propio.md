@@ -3,7 +3,13 @@
 Responsable: Gustavo Martínez. Preparación del 02/11, adaptador conectado el 04/11/2026.
 Requisitos: FR-03, FR-04, NFR-11. Dependencia: cliente HTTP de A07.
 
-## Estado
+## Entorno TEST · 2 de diciembre de 2026
+
+Para usar el contrato de TI2 en TEST, configura `EXPO_PUBLIC_CONTRATO_PERFIL=canonico` y reinicia Expo. El móvil usa GET y PATCH en `/api/usuarios/me` y POST en la misma ruta para inicializar un perfil. El formulario permite elegir ocupación, género, región y comuna. Al cambiar de región se limpia la comuna del borrador. Guardar envía los campos modificados y vuelve a consultar el perfil.
+
+En TEST se verificaron las consultas públicas de regiones y comunas. La preconsulta OPTIONS de PATCH respondió 200 y autorizó el origen `http://localhost:8081`, el método PATCH y la cabecera Authorization. Falta comprobar el guardado con sesión y la persistencia al reabrir Expo Go.
+
+## Estado del contrato anterior
 
 Se implementó el adaptador del GET /usuarios/me publicado en el OpenAPI de
 https://roomies-scrum77-auth-users.onrender.com/openapi.json, consultado el 04/11.

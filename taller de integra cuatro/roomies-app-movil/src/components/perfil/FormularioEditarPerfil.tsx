@@ -2,9 +2,10 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { StyleSheet, Text, TextInput, View } from "react-native";
 import { CustomButton } from "@/components/CustomButton";
+import { SelectorPerfil, SelectorUbicacion } from "./SelectorPerfil";
 import {
   actualizarPerfilPropio, consultarPerfilPropio, crearBorradorPerfilPropio,
-  LIMITES_EDICION_PERFIL, obtenerCambiosPerfilPropio, type BorradorPerfilPropio,
+  GENEROS, OCUPACIONES, LIMITES_PERFIL_ANTERIOR, LIMITES_EDICION_PERFIL, obtenerCambiosPerfilPropio, type BorradorPerfilPropio,
 } from "@/services/usuariosService";
 import type { PerfilPropioVista } from "@/types/Usuario";
 
@@ -28,6 +29,8 @@ export function FormularioEditarPerfil({ perfil, identidadId, onGuardado, onCanc
   const [error, setError] = useState("");
   const activa = useRef(false);
   const solicitudEnCurso = useRef(false);
+  const canonico = process.env.EXPO_PUBLIC_CONTRATO_PERFIL?.trim() === "canonico";
+  const limites = canonico ? LIMITES_EDICION_PERFIL : LIMITES_PERFIL_ANTERIOR;
   const cambios = obtenerCambiosPerfilPropio(inicial, borrador);
 
   useFocusEffect(useCallback(() => {
@@ -69,7 +72,28 @@ export function FormularioEditarPerfil({ perfil, identidadId, onGuardado, onCanc
     <View style={styles.tarjeta}>
       <Text style={styles.titulo}>Editar perfil</Text>
       <Text style={styles.ayuda}>Puedes dejar un campo vacío para quitarlo de tu perfil.</Text>
+      {canonico && <SelectorPerfil titulo="Ocupación" valor={borrador.ocupacion || null}
+        opciones={OCUPACIONES.map(valor => ({ valor, etiqueta: valor }))}
+        deshabilitado={guardando || requiereConsulta}
+        elegir={valor => setBorrador(actual => ({ ...actual, ocupacion: valor ?? "" }))} />}
+      {perfil.genero !== undefined && (
+        <SelectorPerfil titulo="Género" valor={borrador.genero}
+          opciones={GENEROS.map(valor => ({ valor, etiqueta: valor.replaceAll("_", " ") }))}
+          deshabilitado={guardando || requiereConsulta}
+          elegir={genero => setBorrador(actual => ({ ...actual, genero }))} />
+      )}
+      {perfil.id_region_interes !== undefined && (
+        <SelectorUbicacion valor={borrador.id_region_interes} deshabilitado={guardando || requiereConsulta}
+          elegir={region => setBorrador(actual => region === actual.id_region_interes ? actual :
+            { ...actual, id_region_interes: region, id_comuna_interes: null })} />
+      )}
+      {perfil.id_comuna_interes !== undefined && borrador.id_region_interes !== null && (
+        <SelectorUbicacion key={borrador.id_region_interes} region={borrador.id_region_interes}
+          valor={borrador.id_comuna_interes} deshabilitado={guardando || requiereConsulta}
+          elegir={comuna => setBorrador(actual => ({ ...actual, id_comuna_interes: comuna }))} />
+      )}
       {campos.map(({ campo, etiqueta }) => {
+        if (canonico && campo === "ocupacion") return null;
         const multilinea = campo === "breve_descripcion" || campo === "sobre_mi";
         return (
           <View key={campo} style={styles.campo}>
@@ -79,7 +103,7 @@ export function FormularioEditarPerfil({ perfil, identidadId, onGuardado, onCanc
               value={borrador[campo]}
               onChangeText={(texto) => setBorrador((actual) => ({ ...actual, [campo]: texto }))}
               editable={!guardando && !requiereConsulta}
-              maxLength={LIMITES_EDICION_PERFIL[campo]}
+              maxLength={limites[campo]}
               multiline={multilinea}
               style={[styles.input, multilinea && styles.multilinea]}
             />

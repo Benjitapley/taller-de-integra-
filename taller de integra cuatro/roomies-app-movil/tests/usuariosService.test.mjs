@@ -9,7 +9,7 @@ const compilado = ts.transpileModule(fuente, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
 
-function preparar(respuesta = { exito: true, estadoHttp: 200, datos: { ejemplo: "contrato ficticio" } }) {
+function preparar(respuesta = { exito: true, estadoHttp: 200, datos: { ejemplo: "contrato ficticio" } }, ruta = "/usuarios/me") {
   const llamadas = [];
   const modulo = { exports: {} };
   runInNewContext(compilado, {
@@ -18,7 +18,7 @@ function preparar(respuesta = { exito: true, estadoHttp: 200, datos: { ejemplo: 
     process: { env: { EXPO_PUBLIC_API_URL: "https://api.example.invalid" } },
     require(nombre) {
       if (nombre === "@/services/provisionPerfilService") {
-        return { rutasPerfilPropio: () => ({ consulta: "/usuarios/me", alta: null }) };
+        return { rutasPerfilPropio: () => ({ consulta: ruta, alta: null }) };
       }
       assert.equal(nombre, "@/services/httpClient");
       return { solicitarJson: async (...args) => {
@@ -211,4 +211,24 @@ test("distingue un PATCH rechazado de un guardado que solo necesita repetir la c
   assert.equal(falloConsulta.exito, false);
   assert.equal(falloConsulta.guardado, true);
   assert.equal(guardado.llamadas.length, 2);
+});
+
+test("el perfil canónico conserva género e IDs y permite quitar una comuna al cambiar de región", () => {
+  const s = preparar();
+  const base = { ...dto, genero: "Otro", id_region_interes: 9, id_comuna_interes: 9101 };
+  const inicial = s.crearBorrador(s.adaptar(base));
+  assert.equal(inicial.genero, "Otro");
+  assert.deepEqual(JSON.parse(JSON.stringify(s.obtenerCambios(inicial,
+    { ...inicial, id_region_interes: 13, id_comuna_interes: null }))),
+    { id_region_interes: 13, id_comuna_interes: null });
+  assert.equal(s.adaptar({ ...base, id_region_interes: "9" }), null);
+});
+
+test("descarta valores que TI2 rechaza antes del PATCH", async () => {
+  const s = preparar(undefined, "/api/usuarios/me");
+  for (const cambios of [{ genero: "x" }, { ocupacion: "x" }, { id_region_interes: 0 },
+    { id_comuna_interes: "9" }, { breve_descripcion: "a".repeat(161) }, { sobre_mi: "a".repeat(2001) }]) {
+    assert.equal((await s.actualizar(cambios, "cuenta-a")).exito, false);
+  }
+  assert.equal(s.llamadas.length, 0);
 });
