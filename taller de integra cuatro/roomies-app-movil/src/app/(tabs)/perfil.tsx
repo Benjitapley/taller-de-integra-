@@ -106,13 +106,6 @@ export default function Perfil() {
             <Text style={styles.titulo}>Accesos de tu cuenta</Text>
 
             <CustomButton
-              titulo="Mis publicaciones · No disponible aún"
-              variante="contorno"
-              onPress={() => {}}
-              deshabilitado
-            />
-
-            <CustomButton
               titulo="Mis postulaciones"
               variante="contorno"
               onPress={() => router.push("/postulaciones")}
@@ -125,10 +118,10 @@ export default function Perfil() {
             />
 
             <CustomButton
-              titulo="Mis reportes · No disponible aún"
+              titulo="Mis reportes"
               variante="contorno"
-              onPress={() => {}}
-              deshabilitado
+              iconoIzquierdo="flag-outline"
+              onPress={() => router.push("/reportes")}
             />
           </View>
         </>

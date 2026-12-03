@@ -84,22 +84,6 @@ function SobreMi({ perfil }: { perfil: PerfilPropioVista }) {
   );
 }
 
-function AccesoMisPostulaciones() {
-  const router = useRouter();
-  return (
-    <View style={styles.tarjeta}>
-      <Text style={styles.titulo}>Mis postulaciones</Text>
-      <Text style={styles.textoSecundario}>Sigue el estado de tus postulaciones o retira las que sigan abiertas.</Text>
-      <CustomButton
-        titulo="Ver mis postulaciones"
-        variante="contorno"
-        iconoIzquierdo="document-text-outline"
-        onPress={() => router.push("/postulaciones")}
-      />
-    </View>
-  );
-}
-
 export function ContenidoPerfil({ estado, onReintentar }: {
   estado: EstadoPerfilPropio;
   onReintentar: () => void;
@@ -146,7 +130,6 @@ export function ContenidoPerfil({ estado, onReintentar }: {
       </View>
       <Text style={styles.textoSecundario}>Estadísticas no disponibles.</Text>
       <AccesoMisPublicaciones />
-      <AccesoMisPostulaciones />
       <View style={styles.tarjeta}>
         <Text style={styles.titulo}>Evaluaciones recibidas</Text>
         <Text style={styles.textoSecundario}>Reputación y evaluaciones no disponibles por el momento.</Text>

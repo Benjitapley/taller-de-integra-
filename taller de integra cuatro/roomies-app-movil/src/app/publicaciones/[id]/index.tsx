@@ -1,7 +1,7 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { Stack, useLocalSearchParams, useRouter } from "expo-router";
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { CustomButton } from "@/components/CustomButton";
 import { GaleriaFotos } from "@/components/publicaciones/GaleriaFotos";
 import { paletaPublicacion } from "@/constants/origenPublicacion";
@@ -57,6 +57,24 @@ export default function DetallePublicacionPropia() {
       vigente = false;
     };
   }, [id, intento]);
+
+  // Al volver de editar, relee la publicación en silencio para ver las fotos y datos nuevos.
+  const yaEnfocado = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (!yaEnfocado.current) {
+        yaEnfocado.current = true; // la primera carga ya la hace el useEffect de arriba
+        return;
+      }
+      let vigente = true;
+      consultarPublicacionPropia(id).then((resultado) => {
+        if (vigente && resultado.exito) setCarga({ estado: "listo", publicacion: resultado.datos });
+      });
+      return () => {
+        vigente = false;
+      };
+    }, [id]),
+  );
 
   const volver = () => (router.canGoBack() ? router.back() : router.replace("/publicaciones"));
   const opcionesHeader = {

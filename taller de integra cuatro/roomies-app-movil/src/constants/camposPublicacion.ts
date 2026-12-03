@@ -4,9 +4,6 @@
  */
 export const ENVIAR_ENLACE_REFERENCIA = false;
 
-/** El Gateway aún rechaza este campo en POST /api/publicaciones. */
-export const ENVIAR_PERMITIR_COMENTARIOS = false;
-
 /**
  * `permitir_comentarios`. El contrato responde 422 ante cualquier campo
  * fuera de su lista y este no está en ella. Con `false` no se muestra el interruptor,
