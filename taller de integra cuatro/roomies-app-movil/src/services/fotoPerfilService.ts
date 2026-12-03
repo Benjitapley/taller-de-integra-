@@ -1,3 +1,4 @@
+import { File as ArchivoLocal } from "expo-file-system";
 import type { ImagePickerAsset } from "expo-image-picker";
 import { solicitarFormulario } from "@/services/httpClient";
 import { fotoDisponible } from "@/services/usuariosService";
@@ -20,8 +21,22 @@ export type FotoPerfilElegida = NonNullable<ReturnType<typeof prepararFoto>["arc
 
 export async function guardarFotoPerfil(foto: FotoPerfilElegida, identidad: string) {
   const cuerpo = new FormData();
-  // Web entrega File y React Native consume el descriptor de archivo local.
-  cuerpo.append("foto", foto.file ?? ({ uri: foto.uri, type: foto.type, name: foto.name } as unknown as Blob));
+  if (foto.file) {
+    cuerpo.append("foto", foto.file);
+  } else {
+    try {
+      const archivo = new ArchivoLocal(foto.uri);
+      if (!archivo.exists || archivo.size === 0) {
+        return { exito: false, error: "Vuelve a elegir la foto para poder leerla." } as const;
+      }
+      if (archivo.size > 5_000_000) {
+        return { exito: false, error: "La imagen supera los 5.000.000 bytes." } as const;
+      }
+      cuerpo.append("foto", archivo);
+    } catch {
+      return { exito: false, error: "Vuelve a elegir la foto para poder leerla." } as const;
+    }
+  }
   const resultado = await solicitarFormulario("/api/usuarios/me/foto", { metodo: "PUT", cuerpo, identidadEsperada: identidad });
   if (!resultado.exito) return resultado;
   const datos = resultado.datos;

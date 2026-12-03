@@ -15,13 +15,32 @@ function cargar(nombre, dependencias = {}) {
 const constantes = cargar("constants/fotosPublicacion");
 const validacion = cargar("utils/validarFotoPublicacion", { "@/constants/fotosPublicacion": constantes });
 const usuarios = cargar("services/usuariosService");
-function servicio(solicitarFormulario) {
+function servicio(solicitarFormulario, archivoLocal) {
   return cargar("services/fotoPerfilService", {
+    "expo-file-system": { File: archivoLocal },
     "@/services/httpClient": { solicitarFormulario },
     "@/services/usuariosService": usuarios,
     "@/utils/validarFotoPublicacion": validacion,
   });
 }
+
+test("en móvil envía los bytes del archivo elegido desde la galería", async () => {
+  class ArchivoLocal extends File {
+    exists = true;
+    constructor(uri) {
+      super(["imagen"], "foto.png", { type: "image/png" });
+      assert.equal(uri, "file:///foto.png");
+    }
+  }
+  const { prepararFoto, guardarFotoPerfil } = servicio(async (_, { cuerpo }) => {
+    const foto = cuerpo.get("foto");
+    assert.equal(foto.type, "image/png");
+    assert.equal(await foto.text(), "imagen");
+    return { exito: true, datos: { foto_perfil: "https://storage.example/foto.png" } };
+  }, ArchivoLocal);
+  const { archivo } = prepararFoto({ uri: "file:///foto.png" });
+  assert.equal((await guardarFotoPerfil(archivo, "cuenta-a")).exito, true);
+});
 
 test("el perfil acepta hasta 5.000.000 bytes y rechaza formatos incompatibles", () => {
   const { prepararFoto } = servicio();
