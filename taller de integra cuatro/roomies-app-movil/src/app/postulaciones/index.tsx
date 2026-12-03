@@ -263,6 +263,12 @@ export default function MiPostulacion() {
                   } as Href)
                 }
               />
+              {postulacion.estado === 'Rechazada' && postulacion.motivo ? (
+                <View style={styles.motivo}>
+                  <Text style={styles.motivoTitulo}>Motivo del rechazo</Text>
+                  <Text style={styles.motivoTexto}>{postulacion.motivo}</Text>
+                </View>
+              ) : null}
               {puedeRetirarse(postulacion.estado) ? (
                 <View style={styles.accionTarjeta}>
                   <CustomButton
@@ -296,7 +302,13 @@ export default function MiPostulacion() {
 
   // --- Detalle: "Mi postulación" de una publicación ------------------------
   // El detalle del servidor manda sobre la fila de la lista cuando ya llegó.
-  const postulacion = detallePostulacion ?? postulacionEnLista;
+  const postulacion = detallePostulacion && postulacionEnLista
+    ? {
+        ...postulacionEnLista,
+        ...detallePostulacion,
+        motivo: detallePostulacion.motivo ?? postulacionEnLista.motivo,
+      }
+    : detallePostulacion ?? postulacionEnLista;
 
   if (!postulacion) {
     return (
@@ -340,7 +352,9 @@ export default function MiPostulacion() {
 
         {postulacion.motivo ? (
           <View style={styles.motivo}>
-            <Text style={styles.motivoTitulo}>Motivo</Text>
+            <Text style={styles.motivoTitulo}>
+              {postulacion.estado === 'Rechazada' ? 'Motivo del rechazo' : 'Motivo'}
+            </Text>
             <Text style={styles.motivoTexto}>{postulacion.motivo}</Text>
           </View>
         ) : null}
