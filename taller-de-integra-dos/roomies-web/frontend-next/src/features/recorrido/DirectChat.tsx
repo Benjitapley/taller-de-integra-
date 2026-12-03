@@ -20,12 +20,18 @@ export default function DirectChat({ id, name, currentUser }: { id: number; name
   const [before, setBefore] = useState<number | null>(null);
   const [older, setOlder] = useState(false);
   const operation = useRef<string | null>(null), busy = useRef(false), initialized = useRef(false);
+  const authorizationEpoch = useRef(0);
   function merge(rows: Message[]) {
     setMessages(previous => [...new Map([...previous, ...rows].map(row => [row.id_mensaje, row])).values()].sort((a, b) => a.id_mensaje - b.id_mensaje));
   }
   function handleFailure(status: number) {
     setAvailable(false);
-    if (status === 401 || status === 403) setMessages([]);
+    if (status === 401 || status === 403) {
+      authorizationEpoch.current += 1;
+      setMessages([]);
+      setBefore(null);
+      initialized.current = false;
+    }
     return failureMessage(status);
   }
   useEffect(() => {
@@ -34,21 +40,22 @@ export default function DirectChat({ id, name, currentUser }: { id: number; name
     async function load() {
       if (checking) return;
       checking = true;
+      const epoch = authorizationEpoch.current;
       try {
         const response = await fetch(`/web-api/conexiones/${id}/mensajes`, {
           cache: "no-store", signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15_000)]),
         });
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || epoch !== authorizationEpoch.current) return;
         if (!response.ok) { setError(handleFailure(response.status)); return; }
         const page = await response.json();
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && epoch === authorizationEpoch.current) {
           merge(page.items);
           if (!initialized.current) { setBefore(page.antes); initialized.current = true; }
           setAvailable(true);
           setError("");
         }
       } catch {
-        if (!controller.signal.aborted) setError(handleFailure(503));
+        if (!controller.signal.aborted && epoch === authorizationEpoch.current) setError(handleFailure(503));
       } finally { checking = false; }
     }
     const resume = () => { if (document.visibilityState === "visible") void load(); };
@@ -67,27 +74,35 @@ export default function DirectChat({ id, name, currentUser }: { id: number; name
     if (busy.current || !available || !content.trim()) return;
     busy.current = true; setSending(true); setError("");
     operation.current ??= crypto.randomUUID();
+    const epoch = authorizationEpoch.current;
     try {
       const response = await fetch(`/web-api/conexiones/${id}/mensajes`, {
         method: "POST", headers: { "Content-Type": "application/json", "X-Haycupo-CSRF": "1" },
         signal: AbortSignal.timeout(15_000),
         body: JSON.stringify({ contenido: content.trim(), id_cliente: operation.current }),
       });
+      if (epoch !== authorizationEpoch.current) return;
       if (!response.ok) {
         if ([401, 403, 404, 502, 503, 504].includes(response.status)) throw new Error(handleFailure(response.status));
         throw new Error((await response.json()).detail);
       }
-      merge([await response.json()]); setContent(""); operation.current = null;
+      const message = await response.json();
+      if (epoch !== authorizationEpoch.current) return;
+      merge([message]); setContent(""); operation.current = null;
     } catch (failure) { setError(failure instanceof Error ? failure.message : "No se confirmó el envío. Reintenta sin cambiar el mensaje."); }
     finally { busy.current = false; setSending(false); }
   }
   async function more() {
     if (!before || older || !available) return;
     setOlder(true);
+    const epoch = authorizationEpoch.current;
     try {
       const response = await fetch(`/web-api/conexiones/${id}/mensajes?antes=${before}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
+      if (epoch !== authorizationEpoch.current) return;
       if (!response.ok) throw new Error(handleFailure(response.status));
-      const page = await response.json(); merge(page.items); setBefore(page.antes);
+      const page = await response.json();
+      if (epoch !== authorizationEpoch.current) return;
+      merge(page.items); setBefore(page.antes);
     } catch (failure) { setError(failure instanceof Error ? failure.message : "No pudimos cargar mensajes anteriores."); }
     finally { setOlder(false); }
   }

@@ -70,7 +70,7 @@ function people(value: unknown): Person[] {
     }
     return {
       id_usuario_PK: item.id_usuario_PK as number, nombre: item.nombre,
-      foto_perfil: typeof item.foto_perfil === "string" && /^https?:\/\//i.test(item.foto_perfil) ? item.foto_perfil : null,
+      foto_perfil: typeof item.foto_perfil === "string" && /^(?:https?:\/\/|\/imagenes\/)/i.test(item.foto_perfil) ? item.foto_perfil : null,
       edad: typeof item.edad === "number" ? item.edad : null, ciudad: typeof item.ciudad === "string" ? item.ciudad : null,
       presupuesto: typeof item.presupuesto === "number" ? item.presupuesto : null,
       zona_interes: typeof item.zona_interes === "string" ? item.zona_interes : null,

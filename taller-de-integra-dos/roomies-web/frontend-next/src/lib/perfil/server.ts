@@ -7,7 +7,7 @@ import { contractPhotoLimit, isProfilePhoto, photoLimit, validateProfile, valida
 export function profilePhoto(value: unknown): string | null {
   return typeof value === "string" && /^\/imagenes\/[A-Za-z0-9][A-Za-z0-9._-]*\.(?:png|jpe?g|webp)$/i.test(value) ? value : null;
 }
-function storedPhoto(value: unknown, config: WebAuthConfig): string | null {
+export function storedPhoto(value: unknown, config: WebAuthConfig): string | null {
   if (typeof value !== "string" || !config.supabase) return null;
   const prefix = `${config.supabase.origin}/storage/v1/object/public/perfiles/`;
   if (!value.startsWith(prefix)) return null;

@@ -14,20 +14,20 @@ test("chat recupera permisos tras fallos y Personas muestra fotos con respaldo",
  const {chromium}=createRequire(import.meta.url)(process.env.REPORTS_PLAYWRIGHT_PATH);
  const project=fileURLToPath(new URL('../',import.meta.url));
  const isolated=await mkdtemp(join(project,'.proxy-test-direct-chat-'));
- let next,browser,linked=false,status=404;const errors=[],sent=[],requests=[];
+ let next,browser,linked=false,status=404,holdSend=false,releaseSend;const errors=[],sent=[],requests=[];
  const message={id_mensaje:1,id_conexion:7,id_emisor:2,nombre_emisor:'Camila',contenido:'Hola Tomás',fecha:'2026-12-03T12:00:00Z'};
- const person={id_usuario_PK:2,nombre:'Camila',edad:24,foto_perfil:'https://avatar.example.org/photo.svg'};
+ const person={id_usuario_PK:2,nombre:'Camila',edad:24,foto_perfil:'/imagenes/photo.png'};
  const upstream=createServer(async(request,response)=>{
   const url=new URL(request.url,'http://fixture.invalid');requests.push(url.pathname);response.setHeader('Content-Type','application/json');
   const reply=(status,data)=>{response.statusCode=status;response.end(JSON.stringify(data));};
   if(url.pathname==='/local/v1/perfil')return reply(200,{id_usuario:1,nombre:'Tomás'});
-  if(url.pathname==='/conexiones/usuarios/otros')return reply(200,[person,{...person,id_usuario_PK:3,nombre:'Sin foto',foto_perfil:null},{...person,id_usuario_PK:4,nombre:'Imagen rota',foto_perfil:'https://avatar.example.org/broken.svg'}]);
+  if(url.pathname==='/conexiones/usuarios/otros')return reply(200,[person,{...person,id_usuario_PK:3,nombre:'Sin foto',foto_perfil:null},{...person,id_usuario_PK:4,nombre:'Imagen rota',foto_perfil:'/imagenes/broken.png'}]);
   if(url.pathname==='/conexiones/usuarios/2')return reply(200,person);
   if(url.pathname==='/conexiones/aceptadas')return reply(200,[{id_conexion:7,id_solicitante_FK:1,id_receptor_FK:2,estado:'Aceptada',fecha_solicitud:'2026-12-03T12:00:00Z'}]);
   if(['/conexiones/recibidas','/conexiones/enviadas'].includes(url.pathname))return reply(200,[]);
   if(url.pathname==='/conexiones/7/mensajes'){
    if(status!==200)return reply(status,{detail:'Not Found'});
-   if(request.method==='POST'){const chunks=[];for await(const chunk of request)chunks.push(chunk);const data=JSON.parse(Buffer.concat(chunks));sent.push(data);return reply(201,{...message,id_mensaje:2,id_emisor:1,nombre_emisor:'Tomás',contenido:data.contenido});}
+   if(request.method==='POST'){const chunks=[];for await(const chunk of request)chunks.push(chunk);const data=JSON.parse(Buffer.concat(chunks));sent.push(data);if(holdSend)await new Promise(resolve=>{releaseSend=resolve;});return reply(201,{...message,id_mensaje:2,id_emisor:1,nombre_emisor:'Tomás',contenido:data.contenido});}
    return reply(200,{items:[message],antes:null});
   }
   if(url.pathname.startsWith('/conexiones/'))return reply(404,{});
@@ -55,9 +55,18 @@ test("chat recupera permisos tras fallos y Personas muestra fotos con respaldo",
   status=200;await page.waitForFunction(()=>!document.querySelector('#direct-message')?.disabled);
   await page.getByText('Hola Tomás',{exact:true}).waitFor();await editor.fill('Hola Camila');await page.getByRole('button',{name:'Enviar mensaje',exact:true}).click();
   await page.getByRole('log').getByText('Hola Camila',{exact:true}).waitFor();assert.equal(sent.length,1);assert.equal(sent[0].contenido,'Hola Camila');assert.ok(sent[0].id_cliente);
+  holdSend=true;
+  await editor.fill('Respuesta tardía');
+  await page.getByRole('button',{name:'Enviar mensaje',exact:true}).click();
+  for(let attempt=0;attempt<80&&!releaseSend;attempt++)await new Promise(resolve=>setTimeout(resolve,50));
+  assert.ok(releaseSend);
   status=403;await page.getByRole('alert').filter({hasText:/requiere contactos aceptados/}).waitFor();assert.equal(await editor.isDisabled(),true);
+  const late=page.waitForResponse(response=>response.request().method()==='POST'&&response.url().endsWith('/mensajes'));
+  releaseSend();
+  assert.equal((await late).status(),201);
+  assert.doesNotMatch(await page.getByRole('log').innerText(),/Respuesta tardía|Hola Tomás/);
   status=200;await page.waitForFunction(()=>!document.querySelector('#direct-message')?.disabled);
-  await page.route('https://avatar.example.org/**',route=>route.request().url().endsWith('broken.svg')?route.fulfill({status:404}):route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="purple"/></svg>'}));
+  await page.route('**/imagenes/*.png',route=>route.request().url().endsWith('broken.png')?route.fulfill({status:404}):route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="purple"/></svg>'}));
   await page.goto(base+'/inicio?vista=personas');const photo=page.getByRole('img',{name:'Fotografía de Camila'});await photo.waitFor();
   await page.waitForFunction(()=>document.querySelector('img[alt="Fotografía de Camila"]')?.naturalWidth>0);
   await page.getByRole('link',{name:'Sin foto',exact:true}).waitFor();
