@@ -413,6 +413,16 @@ function DetallePublicacion({ id }: { id: string }) {
                     deshabilitado={cerrada || postulacionNoDisponible || (sinCupos && !esMiembroActual) || esPropietario || postulacionEnCurso || postulacionEnviadaLocal}
                 />
                 {!cerrada ? <Text style={styles.pieNota}>{cta.nota}</Text> : null}
+                {estaAutenticado && !esPropietario && (
+                    <CustomButton
+                        titulo="Reportar publicación"
+                        variante="contorno"
+                        onPress={() => router.push({
+                            pathname: '/reportes/crear',
+                            params: { idPublicacion: String(publicacion.idPublicacion) },
+                        })}
+                    />
+                )}
             </View>
         </KeyboardAvoidingView>
     );

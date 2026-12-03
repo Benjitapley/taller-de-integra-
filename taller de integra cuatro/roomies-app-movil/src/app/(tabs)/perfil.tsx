@@ -1,25 +1,35 @@
+
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import AppHeader from "@/components/AppHeader";
 import { CustomButton } from "@/components/CustomButton";
 import { ContenidoPerfil } from "@/components/perfil/ContenidoPerfil";
+import { EditorFotoPerfil } from "@/components/perfil/EditorFotoPerfil";
 import { FormularioEditarPerfil } from "@/components/perfil/FormularioEditarPerfil";
 import { useAuth } from "@/hooks/useAuth";
 import { usePerfilPropio } from "@/hooks/usePerfilPropio";
 
 export default function Perfil() {
   const { cerrarSesion, usuarioActual } = useAuth();
-  const { estado, reintentar, reflejarPerfilGuardado } = usePerfilPropio();
+  const {
+    estado,
+    reintentar,
+    reflejarPerfilGuardado,
+    actualizarFoto,
+  } = usePerfilPropio();
 
   const [cerrandoSesion, setCerrandoSesion] = useState(false);
   const [errorCierre, setErrorCierre] = useState("");
   const [identidadEnEdicion, setIdentidadEnEdicion] = useState<string | null>(null);
   const [identidadGuardada, setIdentidadGuardada] = useState<string | null>(null);
+
   const cierreEnCurso = useRef(false);
+
   const perfil = estado.tipo === "resultado" && estado.resultado.exito
     ? estado.resultado.perfil
     : null;
+
   const identidadId = usuarioActual?.identidad.id;
 
   useFocusEffect(useCallback(() => () => {
@@ -32,12 +42,17 @@ export default function Perfil() {
     cierreEnCurso.current = true;
     setCerrandoSesion(true);
     setErrorCierre("");
+
     try {
       const resultado = await cerrarSesion();
+
       if (resultado.exito) {
         router.replace("/login");
       } else if (resultado.sesionLocalCerrada) {
-        router.replace({ pathname: "/login", params: { aviso: "cierre_local" } });
+        router.replace({
+          pathname: "/login",
+          params: { aviso: "cierre_local" },
+        });
       } else {
         setErrorCierre(resultado.error);
       }
@@ -77,15 +92,24 @@ export default function Perfil() {
       ) : (
         <>
           {perfil && identidadId ? (
-            <CustomButton
-              titulo="Editar perfil"
-              iconoIzquierdo="create-outline"
-              variante="contorno"
-              onPress={() => {
-                setIdentidadGuardada(null);
-                setIdentidadEnEdicion(identidadId);
-              }}
-            />
+            <>
+              <CustomButton
+                titulo="Editar perfil"
+                iconoIzquierdo="create-outline"
+                variante="contorno"
+                onPress={() => {
+                  setIdentidadGuardada(null);
+                  setIdentidadEnEdicion(identidadId);
+                }}
+              />
+
+              <EditorFotoPerfil
+                key={identidadId}
+                identidad={identidadId}
+                tieneFoto={Boolean(perfil.fotoPerfilUrl)}
+                onGuardada={actualizarFoto}
+              />
+            </>
           ) : null}
 
           {identidadId && identidadGuardada === identidadId ? (

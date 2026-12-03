@@ -64,7 +64,7 @@ const { crearAlmacenConvivenciaDemo } = cargar(rutas["@/stores/convivenciaDemo"]
 const datos = cargar(rutas["@/data/convivenciaMock"]);
 const RootLayout = cargar("../src/app/_layout.tsx").default;
 const ChatContextual = cargar("../src/app/chats/[id].tsx").default;
-const privadas = ["(tabs)", "convivencia/tareas", "arriendo/index", "arriendo/chat", "chats/index", "chats/[id]"];
+const privadas = ["(tabs)", "convivencia/tareas", "arriendo/index", "arriendo/chat", "chats/index", "chats/[id]", "reportes/index", "reportes/crear"];
 const rutaVisible = (html, ruta) => html.includes(`data-route="${ruta}"`);
 function renderLayout(cambios = {}) {
   auth = { estaAutenticado: false, usuarioActual: null, restaurandoSesion: false, errorRestauracion: null, ...cambios };

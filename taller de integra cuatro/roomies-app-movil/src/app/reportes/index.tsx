@@ -53,27 +53,21 @@ function Lista({ identidad }: { identidad: string }) {
       const resultado = await consultarMisReportes(identidad, estado, siguiente, tipo);
       if (vigente.current !== turno) return;
       if (!resultado.exito) {
-        setError(resultado.estadoHttp === 503
-          ? "El servicio de reportes está temporalmente indisponible. Vuelve a intentarlo en unos momentos."
-          : resultado.error);
+        setError(resultado.estadoHttp === 503 ? "El servicio de reportes está temporalmente indisponible. Vuelve a intentarlo en unos momentos." : resultado.error);
         return;
       }
       setItems(actuales => Array.from(new Map(
         [...(siguiente ? actuales : []), ...resultado.datos.items].map(item => [item.id, item]),
       ).values()));
+      // Un cursor repetido impediría progresar. Conserva las filas y explica el fallo.
       const nuevoCursor = resultado.datos.siguienteCursor;
       setCursor(nuevoCursor === siguiente ? null : nuevoCursor);
-      if (nuevoCursor && nuevoCursor === siguiente) {
-        setError("No pudimos continuar la lista. Actualiza para volver a consultar.");
-      }
+      if (nuevoCursor && nuevoCursor === siguiente) setError("No pudimos continuar la lista. Actualiza para volver a consultar.");
       setConsultado(true);
     } catch {
       if (vigente.current === turno) setError("No pudimos consultar tus reportes. Inténtalo nuevamente.");
     } finally {
-      if (vigente.current === turno) {
-        ocupado.current = false;
-        setCargando(false);
-      }
+      if (vigente.current === turno) { ocupado.current = false; setCargando(false); }
     }
   }, [identidad, estado, tipo]);
 

@@ -139,18 +139,11 @@ async function solicitar(
   }
 
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (opciones.headers !== undefined) {
-    // Solo cabeceras simples y nunca las que controla este cliente (token, formato).
-    for (const [nombre, valor] of Object.entries(opciones.headers)) {
-      if (
-        !/^[A-Za-z0-9-]+$/.test(nombre) ||
-        RESERVADAS.includes(nombre.toLowerCase()) ||
-        typeof valor !== "string" || !valor || /[\r\n]/.test(valor)
-      ) {
-        return fallo("peticion_invalida", "Las cabeceras de la solicitud no son válidas.");
-      }
-      headers[nombre] = valor;
+  if (opciones.claveIdempotencia !== undefined) {
+    if (metodo !== "POST" || !/^[A-Za-z0-9_-]{1,80}$/.test(opciones.claveIdempotencia)) {
+      return fallo("peticion_invalida", "La clave de la solicitud no es válida.");
     }
+    headers["Idempotency-Key"] = opciones.claveIdempotencia;
   }
   if (formato === "json" && cuerpo !== undefined) headers["Content-Type"] = "application/json";
   if (opciones.autenticada !== false) {

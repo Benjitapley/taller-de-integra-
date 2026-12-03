@@ -30,6 +30,8 @@ export interface OpcionesPeticionHttp {
   autenticada?: boolean;
   /** Si se indica, solo usar el token de esta identidad. */
   identidadEsperada?: string;
+  /** Clave estable por creación para reintentos del mismo cuerpo. */
+  claveIdempotencia?: string;
   /** Tiempo máximo de fetch y lectura del cuerpo; por defecto, 15 segundos. */
   tiempoLimiteMs?: number;
   /**

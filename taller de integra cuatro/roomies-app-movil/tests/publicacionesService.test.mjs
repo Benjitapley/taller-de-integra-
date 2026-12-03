@@ -7,6 +7,7 @@ import ts from "typescript";
 // Ejecuta los módulos reales. Ninguna prueba tiene acceso a Supabase, .env o red.
 const cache = new Map();
 const rutas = {
+  "@/utils/paginacionCursor": "../src/utils/paginacionCursor.ts",
   "@/constants/camposPublicacion": "../src/constants/camposPublicacion.ts",
   "@/constants/contratoPublicacion": "../src/constants/contratoPublicacion.ts",
   "@/mocks/publicaciones": "../src/mocks/publicaciones.ts",
@@ -32,9 +33,23 @@ function cargar(ruta) {
   const modulo = { exports: {} };
   runInNewContext(compilado, {
     exports: modulo.exports,
-    FormData: FormDataRN,
+    FormData,
+    URLSearchParams,
+    process: { env: {} },
     require(nombre) {
       if (nombre === "@/services/httpClient") return {
+        solicitarJson: async (ruta) => {
+          const aviso = {
+            id: 81, titulo: "Aviso de prueba", descripcion: "Detalle", precio: 240000,
+            ubicacion: "Temuco", tipo: "Arrendador", estado: "Activa", cupos_totales: 2, cupos_disponibles: 1,
+          };
+          if (ruta === "/api/publicaciones?limite=20") {
+            return { exito: true, datos: { items: [aviso], siguiente_cursor: null } };
+          }
+          if (ruta === "/api/publicaciones/81/detalle") return { exito: true, datos: aviso };
+          assert.equal(ruta, "/api/publicaciones/999999/detalle");
+          return { exito: false, estadoHttp: 404 };
+        },
         solicitarFormulario: () => { throw new Error("El transporte real no está permitido en estas pruebas"); },
         solicitarJson: () => { throw new Error("El transporte real no está permitido en estas pruebas"); },
       };
