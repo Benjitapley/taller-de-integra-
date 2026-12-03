@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { CustomButton } from "@/components/CustomButton";
 import { solicitarJson } from "@/services/httpClient";
 
@@ -23,18 +24,40 @@ export function SelectorPerfil<T extends string | number>({ titulo, valor, opcio
   }
   return (
     <View>
-      <CustomButton titulo={titulo + ": " + nombre} variante="contorno" deshabilitado={deshabilitado} onPress={() => setAbierto(!abierto)} />
+      <Text style={styles.etiqueta}>{titulo}</Text>
+      <Pressable accessibilityRole="button" accessibilityLabel={titulo + ": " + nombre}
+        accessibilityState={{ expanded: abierto && !deshabilitado, disabled: deshabilitado }}
+        disabled={deshabilitado} onPress={() => setAbierto(!abierto)}
+        style={[styles.campo, abierto && styles.activo]}>
+        <Text style={styles.valor}>{nombre}</Text>
+        <Ionicons name={abierto ? "chevron-up" : "chevron-down"} size={18} color="#565B68" />
+      </Pressable>
       {abierto && !deshabilitado && (
-        <View>
-          <CustomButton titulo={vacio} variante="contorno" onPress={() => seleccionar(null)} />
-          {opciones.map(opcion => (
-            <CustomButton key={opcion.valor} titulo={opcion.etiqueta} variante={opcion.valor === valor ? "solido" : "contorno"} onPress={() => seleccionar(opcion.valor)} />
+        <View style={styles.lista}>
+          {[{ valor: null, etiqueta: vacio }, ...opciones].map(opcion => (
+            <Pressable key={opcion.valor ?? "vacio"} accessibilityRole="button"
+              accessibilityState={{ selected: opcion.valor === valor }}
+              style={({ pressed }) => [styles.fila, (pressed || opcion.valor === valor) && styles.seleccionada]}
+              onPress={() => seleccionar(opcion.valor)}>
+              <Text style={styles.valor}>{opcion.etiqueta}</Text>
+              {opcion.valor === valor && <Ionicons name="checkmark" size={18} color="#4F46E5" />}
+            </Pressable>
           ))}
         </View>
       )}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  etiqueta: { marginBottom: 5, fontSize: 14, fontWeight: "600", color: "#374151" },
+  campo: { flexDirection: "row", alignItems: "center", minHeight: 44, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: "#D1D5DB" },
+  activo: { borderColor: "#4F46E5" },
+  valor: { flex: 1, fontSize: 14, color: "#111827" },
+  lista: { borderRadius: 10, borderWidth: 1, borderColor: "#D1D5DB", marginTop: 4, overflow: "hidden" },
+  fila: { flexDirection: "row", alignItems: "center", minHeight: 44, paddingHorizontal: 12 },
+  seleccionada: { backgroundColor: "#F1F0FF" },
+});
 
 export function SelectorUbicacion({ region, valor, elegir, deshabilitado }: {
   region?: number;
