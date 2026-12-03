@@ -23,6 +23,7 @@ function Communes({ region, original }: { region: number; original: number | nul
     return () => abort.abort();
   }, [region]);
   return <div className={styles.editField}>
+    {options && commune !== null && <input type="hidden" name="id_region_interes" value={region} />}
     <label htmlFor="profile-commune">Comuna de interés</label>
     <select id="profile-commune" name="id_comuna_interes" value={commune ?? ""} disabled={!options}
       onChange={(event) => setCommune(event.target.value ? Number(event.target.value) : null)}>
@@ -38,7 +39,7 @@ function Communes({ region, original }: { region: number; original: number | nul
 export default function ProfileLocation({ profile }: { profile: Profile }) {
   return <>
     <div className={styles.editField}><span>Región de interés</span>
-      <div className={styles.fixedRegion}>La Araucanía</div><input type="hidden" name="id_region_interes" value="9" />
+      <div className={styles.fixedRegion}>La Araucanía</div>
     </div>
     <Communes region={9} original={profile.id_region_interes === 9 ? profile.id_comuna_interes ?? null : null} />
   </>;

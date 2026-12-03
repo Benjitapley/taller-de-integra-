@@ -44,7 +44,7 @@ type Person = {
 
 const emptyFilters: SearchFilters = {
   consulta: "", precio_min: "", precio_max: "", cupos_disponibles: "", categoria: "",
-  tipo_vivienda: "", mascota: "", presupuesto_max: "", ocupacion: "", id_region: "9", id_comuna: "", edad_min: "", edad_max: "",
+  tipo_vivienda: "", mascota: "", presupuesto_max: "", ocupacion: "", id_region: "", id_comuna: "", edad_min: "", edad_max: "",
 };
 
 function publicationFilters(filters: SearchFilters, cursor?: string) {
@@ -120,7 +120,7 @@ export default function HomeContent() {
     return () => controller.abort();
   }, [isPeople, catalogAttempt]);
   function updatePeople(changes: Partial<SearchFilters>) {
-    const next = { ...filters, ...changes, id_region: "9" };
+    const next = { ...filters, ...changes };
     setFilters(next);
     if ([next.edad_min, next.edad_max].some(value => value && (!/^\d+$/.test(value) || Number(value) < 18 || Number(value) > 120)) || (next.edad_min && next.edad_max && Number(next.edad_min) > Number(next.edad_max))) return;
     setApplied(previous => ({ ...next, consulta: previous.consulta }));
@@ -164,7 +164,7 @@ export default function HomeContent() {
     const query = isPeople ? new URLSearchParams() : publicationFilters(applied);
     if (isPeople) {
       if (applied.consulta.trim()) query.set("consulta", applied.consulta.trim());
-      for (const key of ["edad_min","edad_max","id_region","id_comuna"] as const) if (applied[key]) query.set(key,applied[key]);
+      for (const key of ["edad_min","edad_max","id_comuna"] as const) if (applied[key]) query.set(key,applied[key]);
       if (applied.ocupacion) query.set("ocupacion", applied.ocupacion);
     }
     const suffix: "" | `?${string}` = query.size ? `?${query.toString()}` : "";
@@ -246,7 +246,7 @@ export default function HomeContent() {
           onChange={(event) => setFilters({ ...filters, consulta: event.target.value })} maxLength={250}
           placeholder={isPeople ? "Nombre o palabra clave..." : "Comuna, sector o palabra clave..."} />
       </label>
-      <Button type="submit">{loading ? "Buscando…" : "Buscar"}</Button></div>
+      <Button type="submit" aria-busy={loading}>Buscar</Button></div>
       <div className={styles.filterBar}><span>{isPeople ? "Edad · Comuna · Ocupación" : "Precio · Comuna · Cupos"}</span><Button type="button" variant="secondary" aria-expanded={filtersOpen} aria-controls="publication-filters" onClick={() => setFiltersOpen(open => !open)}>Filtros</Button></div>
       <div id="publication-filters" className={styles.filterGrid} hidden={!filtersOpen}>
         {isPeople ? <>

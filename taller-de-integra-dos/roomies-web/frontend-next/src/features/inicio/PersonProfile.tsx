@@ -8,7 +8,7 @@ import { ProfileInterests } from "@/features/perfil/ProfileLocation";
 import PersonConnection from "./PersonConnection";
 import styles from "@/features/perfil/perfil.module.css";
 
-type Person = { nombre: string; edad: number | null; ocupacion: string | null; sobre_mi: string | null; breve_descripcion: string | null; genero: string | null; foto_perfil: string | null; id_region_interes: number | null; id_comuna_interes: number | null };
+type Person = { nombre: string; edad: number | null; ocupacion: string | null; sobre_mi: string | null; breve_descripcion: string | null; foto_perfil: string | null; id_region_interes: number | null; id_comuna_interes: number | null };
 export default function PersonProfile({ id }: { id: string }) {
   return <PublicPerson key={id} id={id} />;
 }
@@ -35,7 +35,6 @@ function PublicPerson({ id }: { id: string }) {
         <div className={styles.details}><Card className={styles.infoCard}><h2>Información personal</h2><dl className={styles.facts}>
           <div><dt>Edad</dt><dd>{person.edad !== null ? `${person.edad} años` : "Sin indicar"}</dd></div>
           <div><dt>Ocupación</dt><dd>{person.ocupacion || "Sin indicar"}</dd></div>
-          <div><dt>Género</dt><dd>{person.genero?.replaceAll("_", " ") || "Sin indicar"}</dd></div>
           <ProfileInterests profile={person} />
         </dl></Card><Card className={styles.infoCard}><h2>Sobre mí</h2><p className={styles.about}>{person.sobre_mi || "Esta persona todavía no ha compartido su biografía."}</p></Card></div>
       </div>}

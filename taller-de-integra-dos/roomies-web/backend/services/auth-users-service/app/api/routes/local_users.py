@@ -234,7 +234,7 @@ def authenticated_profiles(response: Response, filters: dict = Depends(profile_f
     response.headers["Cache-Control"] = "no-store"
     return [
         {**user.public(), "ciudad": user.ciudad, "sobre_mi": user.sobre_mi, "foto_perfil": user.foto_perfil, "breve_descripcion": user.breve_descripcion,
-         "genero": user.genero, "id_region_interes": user.id_region_interes, "id_comuna_interes": user.id_comuna_interes}
+         "id_region_interes": user.id_region_interes, "id_comuna_interes": user.id_comuna_interes}
         for user in service.repository.public_search(filters)
     ]
 

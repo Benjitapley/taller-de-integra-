@@ -32,12 +32,14 @@ def classify(row, communes):
 def reconcile(repository, communes, *, apply=False):
     identity = repository.identity_column
     with repository.connect() as connection:
+        if not apply:
+            connection.execute("SET TRANSACTION READ ONLY")
         join = " LEFT JOIN auth_users.identidad i ON i.id_usuario=u.id_usuario" if repository.progressive else ""
         rows = connection.execute(f"SELECT u.id_usuario,u.ciudad,{identity} AS subject,p.id_region_interes,p.id_comuna_interes FROM {repository.table} u{join} LEFT JOIN auth_users.perfil_comun p ON p.supabase_user_id={identity} ORDER BY u.id_usuario").fetchall()
         report = []
         for row in rows:
             decision = classify(row, communes)
-            result = {"id_usuario": row["id_usuario"], "ciudad_anterior": row["ciudad"], **decision, "aplicado": False}
+            result = {**decision, "aplicado": False}
             if apply and decision["estado"] == "vincular":
                 # Lock and compare the old city before assigning; never overwrite a selected commune.
                 current = connection.execute(f"SELECT ciudad FROM {repository.table} WHERE id_usuario=%s FOR UPDATE", (row["id_usuario"],)).fetchone()
@@ -66,7 +68,10 @@ def main():
         if not isinstance(communes, list) or not communes or any(type(item.get("id_comuna")) is not int or item.get("id_region") != 9 or not isinstance(item.get("nombre"), str) for item in communes):
             raise ValueError("Catálogo no válido")
         report = reconcile(PostgresUsers(), communes, apply=args.apply)
-        print(json.dumps({"modo": "aplicar" if args.apply else "solo revisión", "perfiles": report}, ensure_ascii=False, indent=2))
+        counts = {state: sum(row["estado"] == state for row in report)
+                  for state in ("conservar", "revisar", "vincular")}
+        print(json.dumps({"modo": "aplicar" if args.apply else "solo revisión", "conteos": counts,
+                          "aplicados": sum(row["aplicado"] for row in report)}, ensure_ascii=False))
     except Exception:
         print("No se pudo completar la revisión. Verifica el entorno de Auth y el catálogo de comunas.", file=sys.stderr)
         return 1

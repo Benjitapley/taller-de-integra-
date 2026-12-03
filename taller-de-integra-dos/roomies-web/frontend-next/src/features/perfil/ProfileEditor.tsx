@@ -56,6 +56,7 @@ export default function ProfileEditor({ profile, onClose, onSaved, onPhotoSaved,
         const raw = data.get(key);
         if (typeof raw !== "string") continue;
         const value = raw === "" ? null : Number(raw);
+        if (key === "id_comuna_interes" && value === null && savedProfile.current.id_region_interes !== 9) continue;
         if (value !== (savedProfile.current[key] ?? null)) changes[key] = value;
       }
       if (Object.hasOwn(changes, "id_region_interes") && !Object.hasOwn(changes, "id_comuna_interes")) changes.id_comuna_interes = null;

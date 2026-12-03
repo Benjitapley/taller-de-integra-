@@ -96,7 +96,10 @@ test("perfil: guardado único, recuperación parcial, ubicación visible y filtr
   await discovery.getByLabel('Edad mínima',{exact:true}).fill('20');await discovery.getByLabel('Edad máxima',{exact:true}).fill('30');
   await discovery.getByRole('combobox',{name:/^Ocupación/}).selectOption('Ambos');
   const submitted=discovery.waitForResponse(response=>response.url().includes('/web-api/conexiones/personas?')&&new URL(response.url()).searchParams.get('consulta')==='Camila');
-  await discovery.getByRole('button',{name:'Buscar',exact:true}).click();await submitted;
+  const searchInput=discovery.getByRole('textbox',{name:'Buscar personas por nombre o palabra clave'});
+  assert.equal(await searchInput.inputValue(),'Camila');
+  await discovery.getByRole('button',{name:'Buscar',exact:true}).click();
+  await submitted.catch(async error=>{console.error(searches,await discovery.locator('body').innerText());throw error;});
   await discovery.getByRole('link',{name:'Tomás',exact:true}).waitFor({state:'hidden',timeout:12000}).catch(async error=>{console.error(searches,await discovery.locator('body').innerText());throw error;});
   await discovery.getByRole('link',{name:'Camila Demo',exact:true}).waitFor();
   assert.deepEqual(searches.findLast(query=>query.consulta==='Camila'),{consulta:'Camila',edad_min:'20',edad_max:'30',id_region:'9',id_comuna:'9102',ocupacion:'Ambos',comuna:'Lumaco'});
