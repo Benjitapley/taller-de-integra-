@@ -2,7 +2,6 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import AppHeader from "@/components/AppHeader";
 import { TipoPublicacionCard } from "@/components/publicaciones/TipoPublicacionCard";
-import { USUARIO_ACTUAL_MOCK } from "@/data/convivenciaMock";
 import { paletaPublicacion } from "@/constants/origenPublicacion";
 import { colors } from "@/theme/colors";
 
@@ -15,7 +14,7 @@ export default function Publicar() {
       contentContainerStyle={styles.contenedor}
       showsVerticalScrollIndicator={false}
     >
-      <AppHeader fotoUsuarioUrl={USUARIO_ACTUAL_MOCK.fotoUrl} />
+      <AppHeader />
 
       <View style={styles.encabezado}>
         <Text style={styles.titulo}>Publicar</Text>
@@ -24,12 +23,9 @@ export default function Publicar() {
         </Text>
       </View>
 
-      <TipoPublicacionCard
-        tipo="Compartida"
-        titulo="Compartir oportunidad"
-        descripcion="Encontré un lugar y busco con quién compartirlo."
-        onPress={() => router.push("/publicacion/crear/compartida")} // formulario compartida
-      />
+      <Text style={styles.avisoFueraAlcance}>
+        Las publicaciones compartidas están fuera del alcance de este candidato.
+      </Text>
 
       <TipoPublicacionCard
         tipo="Arrendador"
@@ -56,6 +52,7 @@ const styles = StyleSheet.create({
   encabezado: { marginTop: 8, marginBottom: 4, gap: 6 },
   titulo: { fontSize: 22, fontWeight: "700", color: paletaPublicacion.textoPrincipal },
   subtitulo: { fontSize: 14, lineHeight: 20, color: paletaPublicacion.textoSecundario },
+  avisoFueraAlcance: { fontSize: 13, lineHeight: 19, color: paletaPublicacion.textoSecundario, paddingHorizontal: 4 },
   recuadro: {
     marginTop: 6,
     padding: 16,

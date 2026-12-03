@@ -4,16 +4,13 @@ import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import { CustomButton } from "@/components/CustomButton";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { iniciarCicloSesionSupabase } from "@/lib/supabase";
-import { ConvivenciaDemoProvider } from "@/components/convivencia/ConvivenciaDemoProvider";
 
 export default function RootLayout() {
   useEffect(() => iniciarCicloSesionSupabase(), []);
 
   return (
     <AuthProvider>
-      <ConvivenciaDemoProvider>
-        <NavegacionPrincipal />
-      </ConvivenciaDemoProvider>
+      <NavegacionPrincipal />
     </AuthProvider>
   );
 }
@@ -50,6 +47,9 @@ function NavegacionPrincipal() {
       <Stack.Screen name="auth/callback" />
       <Stack.Protected guard={estaAutenticado}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="postulaciones/index" />
+        <Stack.Screen name="usuario/[id]" />
+        <Stack.Screen name="publicacion/crear/compartida" />
         <Stack.Screen
           name="convivencia/tareas"
           options={{

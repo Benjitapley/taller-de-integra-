@@ -1,7 +1,7 @@
 import { ScrollView, StyleSheet } from "react-native";
+import { router } from "expo-router";
 import AppHeader from "@/components/AppHeader";
-import BuscadorPublicaciones from "@/components/BuscadorPublicaciones";
-import { USUARIO_ACTUAL_MOCK } from "@/data/convivenciaMock";
+import { CustomButton } from "@/components/CustomButton";
 
 export default function Inicio() {
   return (
@@ -10,8 +10,8 @@ export default function Inicio() {
       contentContainerStyle={styles.contenedor}
       showsVerticalScrollIndicator={false}
     >
-      <AppHeader fotoUsuarioUrl={USUARIO_ACTUAL_MOCK.fotoUrl} />
-      <BuscadorPublicaciones />
+      <AppHeader />
+      <CustomButton titulo="Explorar arriendos" onPress={() => router.push("/(tabs)/buscar")} />
     </ScrollView>
   );
 }

@@ -5,7 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { CustomButton } from "@/components/CustomButton";
 import { PublicacionCard } from "@/components/Publicacion_Card";
 import { PasoPublicacion } from "@/components/publicaciones/PasoPublicacion";
-import { ENVIAR_DETALLE_MASCOTAS, ENVIAR_ENLACE_REFERENCIA } from "@/constants/camposPublicacion";
+import { ENVIAR_DETALLE_MASCOTAS, ENVIAR_ENLACE_REFERENCIA, ENVIAR_PERMITIR_COMENTARIOS } from "@/constants/camposPublicacion";
 import { etiquetaMascota } from "@/constants/mascotas";
 import { paletaPublicacion } from "@/constants/origenPublicacion";
 import { OPCIONES_TIPO_VIVIENDA } from "@/constants/tipoVivienda";
@@ -111,7 +111,7 @@ export default function Previa() {
     titulo: valores.titulo.trim(),
     descripcion: valores.descripcion.trim(),
     precio: Number(valores.precio),
-    ubicacion: valores.ubicacion.trim(),
+    ubicacion: [valores.nombreComuna, valores.nombreRegion].filter(Boolean).join(", "),
     estado: "Disponible",
     cuposTotales: Number(valores.cupos),
     cuposDisponibles: Number(valores.cupos),
@@ -126,8 +126,7 @@ export default function Previa() {
     publicandoRef.current = true;
     setPublicando(true);
 
-    // El servicio guarda UNA imagen: se envía la primera foto del borrador.
-    const resultado = await crearPublicacion(valores, undefined, fotos[0]);
+    const resultado = await crearPublicacion(valores, undefined, fotos);
 
     publicandoRef.current = false;
     setPublicando(false);
@@ -138,7 +137,7 @@ export default function Previa() {
       router.dismissAll();
       router.push({
         pathname: "/publicacion/[id]",
-        params: { id: String(resultado.datos.id) },
+        params: { id: String(resultado.datos.id), origen: "catalogo" },
       });
       return;
     }
@@ -208,7 +207,7 @@ export default function Previa() {
         {vivienda ? (
           <View style={styles.detalles}>
             <FilaDetalle icono={vivienda.icono} texto={vivienda.etiqueta} />
-            <FilaDetalle
+            {ENVIAR_PERMITIR_COMENTARIOS && <FilaDetalle
               icono="paw-outline"
               texto={textoMascotas(valores)}
               secundario={
@@ -216,7 +215,7 @@ export default function Previa() {
                   ? valores.condicionesMascotas.trim()
                   : undefined
               }
-            />
+            />}
             <FilaDetalle
               icono="chatbubbles-outline"
               texto={
@@ -230,14 +229,8 @@ export default function Previa() {
 
         {ENVIAR_ENLACE_REFERENCIA && valores.tipo === "Compartida" && enlace ? (
           <View style={styles.filaEnlace}>
-            <Ionicons
-              name="link-outline"
-              size={16}
-              color={paletaPublicacion.textoSecundario}
-            />
-            <Text style={styles.enlaceTexto} numberOfLines={1}>
-              {enlace}
-            </Text>
+            <Ionicons name="link-outline" size={16} color={paletaPublicacion.textoSecundario} />
+            <Text style={styles.enlaceTexto} numberOfLines={1}>{enlace}</Text>
           </View>
         ) : null}
 
