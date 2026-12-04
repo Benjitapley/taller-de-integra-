@@ -19,6 +19,7 @@ type Props = {
   busquedaIniciada: boolean;
   cargando: boolean;
   errorCarga: boolean;
+  mostrarControlesBusqueda?: boolean;
   onAbrirPublicacion?: (publicacion: Publicacion) => void;
 };
 
@@ -32,6 +33,7 @@ export default function BuscadorPublicaciones({
   busquedaIniciada,
   cargando,
   errorCarga,
+  mostrarControlesBusqueda = true,
   onAbrirPublicacion,
 }: Props) {
   const [filtrosVisibles, setFiltrosVisibles] = useState(false);
@@ -47,12 +49,12 @@ export default function BuscadorPublicaciones({
 
   return (
     <View style={styles.contenedor}>
-      <BarraBusqueda
-        valor={busqueda}
-        onCambiarValor={onCambiarBusqueda}
-        onPresionarFiltros={() => setFiltrosVisibles(true)}
-        placeholder="Buscar arriendos..."
-      />
+      {mostrarControlesBusqueda ? <BarraBusqueda
+          valor={busqueda}
+          onCambiarValor={onCambiarBusqueda}
+          onPresionarFiltros={() => setFiltrosVisibles(true)}
+          placeholder="Buscar arriendos..."
+        /> : null}
 
       {busquedaIniciada && (busqueda !== "" || hayFiltrosActivos) && (
         <View style={styles.resumenBusqueda}>
@@ -91,7 +93,7 @@ export default function BuscadorPublicaciones({
         />
       )}
 
-      {filtrosVisibles ? <FiltrosModal
+      {mostrarControlesBusqueda && filtrosVisibles ? <FiltrosModal
         visible={filtrosVisibles}
         valores={filtros}
         onCerrar={() => setFiltrosVisibles(false)}

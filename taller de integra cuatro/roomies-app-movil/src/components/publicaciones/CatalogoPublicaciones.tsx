@@ -12,12 +12,17 @@ import { colors } from "@/theme/colors";
 
 interface Props {
   mostrarEncabezado?: boolean;
+  mostrarControlesBusqueda?: boolean;
   /** En Buscar se espera a que se escriba texto o se apliquen filtros. */
   requiereBusqueda?: boolean;
 }
 
 /** Catálogo compartido por Inicio y Buscar, con búsqueda, filtros y cursor. */
-export default function CatalogoPublicaciones({ mostrarEncabezado = false, requiereBusqueda = false }: Props) {
+export default function CatalogoPublicaciones({
+  mostrarEncabezado = false,
+  mostrarControlesBusqueda = true,
+  requiereBusqueda = false,
+}: Props) {
   const router = useRouter();
   const [publicaciones, setPublicaciones] = useState<Publicacion[]>([]);
   const [cargando, setCargando] = useState(!requiereBusqueda);
@@ -157,6 +162,7 @@ export default function CatalogoPublicaciones({ mostrarEncabezado = false, requi
           busquedaIniciada={busquedaIniciada}
           cargando={cargando}
           errorCarga={errorPrimeraPagina}
+          mostrarControlesBusqueda={mostrarControlesBusqueda}
           onAbrirPublicacion={(publicacion) => router.push({
             pathname: "/publicacion/[id]",
             params: { id: String(publicacion.idPublicacion), origen: "catalogo" },
