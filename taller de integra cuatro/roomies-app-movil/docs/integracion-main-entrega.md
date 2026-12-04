@@ -18,9 +18,10 @@ La fusión se prepara desde main y conserva su árbol fuera de la carpeta móvil
 
 - Las 323 pruebas móviles pasan, incluyendo permisos de rutas privadas, paginación, HTTP, perfil, fotos, reportes, administrador, correo, arriendos, convivencia, chat y tareas.
 - TypeScript y lint finalizan sin errores.
+- La exportación completa de web, Android e iOS finaliza correctamente.
 - No hay pull requests abiertos en el repositorio al revisar la integración.
 - La comparación de TI2, workflows y archivos raíz con el main de partida no presenta cambios.
 
-Las pruebas automatizadas usan dobles y servidores locales de contrato. No confirman la entrega real de correos ni todos los recorridos en un teléfono. El envío y recepción de los códigos del proyecto compartido siguen necesitando una prueba manual con una cuenta de prueba.
+Las pruebas automatizadas usan dobles y servidores locales de contrato. No confirman todos los recorridos en un teléfono. Gustavo confirmó el 4 de diciembre que probó la recuperación con su correo institucional, recibió el mensaje, guardó la contraseña nueva y pudo iniciar sesión. No se registran el correo, el código ni el enlace de recuperación. La verificación por código de un registro nuevo desde la app sigue pendiente de confirmación manual.
 
 La publicación del código en main no publica automáticamente una aplicación móvil ni solicita el despliegue de las imágenes TEST. Los workflows conservados se ejecutan manualmente o desde sus ramas de despliegue.

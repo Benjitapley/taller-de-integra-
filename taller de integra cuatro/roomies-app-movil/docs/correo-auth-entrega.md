@@ -28,7 +28,7 @@ Usar una cuenta de prueba y un correo accesible.
 2. Cerrar sesión, solicitar recuperación, copiar el código más reciente y guardar una contraseña nueva. Verificar que la anterior falla y la nueva inicia sesión.
 3. Probar un código vencido o utilizado, y pedir otro. La pantalla debe permitir reintentar sin mostrar una sesión normal de recuperación.
 
-No se enviaron correos ni se cambiaron contraseñas reales mediante las pruebas automatizadas. La entrega del correo y el recorrido del usuario requieren confirmación en el proyecto compartido.
+No se enviaron correos ni se cambiaron contraseñas reales mediante las pruebas automatizadas. El 4 de diciembre Gustavo confirmó que probó la recuperación con su correo institucional, recibió el mensaje, guardó la contraseña nueva y pudo iniciar sesión. El registro nuevo con código desde la app sigue pendiente de confirmación manual. No se guardan direcciones, códigos ni enlaces del correo de prueba.
 
 ## Verificación de código
 
