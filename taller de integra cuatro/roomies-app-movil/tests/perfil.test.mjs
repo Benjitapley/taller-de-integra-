@@ -19,7 +19,9 @@ const host = (tag) => function Host({ children, accessibilityLabel }) {
 runInNewContext(compilado, {
   exports: modulo.exports,
   require(nombre) {
+    if (nombre === "expo-router") return { useRouter: () => ({ push() {} }) };
     if (nombre === "react/jsx-runtime") return jsx;
+    if (nombre === "expo-router") return { useRouter: () => ({ push: () => {} }) };
     if (nombre === "react-native") return {
       View: host("div"), Text: host("span"), Image: host("img"),
       ActivityIndicator: () => React.createElement("span", null, "Indicador de carga"),
@@ -36,6 +38,17 @@ function render(estado) {
   return renderToStaticMarkup(React.createElement(modulo.exports.ContenidoPerfil, { estado, onReintentar: () => {} }));
 }
 
+test("el resumen muestra Comuna de interés y oculta la ciudad guardada", () => {
+  const html = render({ tipo: "resultado", resultado: { exito: true, perfil: {
+    nombre: "Persona controlada", email: null, fotoPerfilUrl: null, edad: 24,
+    ocupacion: null, ubicacion: "Ciudad antigua", id_comuna_interes: 9101, comunaInteres: "Temuco",
+    breveDescripcion: null, bio: null, presupuesto: null, preferencias: null, buscaEn: null,
+  } } });
+  assert.match(html, /Comuna de interés/);
+  assert.match(html, /Temuco/);
+  assert.doesNotMatch(html, /Ciudad antigua/);
+});
+
 test("carga no expone información personal de demostración ni habilita edición", () => {
   const html = render({ tipo: "cargando" });
   assert.match(html, /Cargando tu perfil/);
@@ -51,7 +64,7 @@ test("pendiente y errores permiten reintentar y no se representan como perfiles 
   }
 });
 
-test("un perfil proyectado conserva cero y listas vacías; reputación y estadísticas siguen no disponibles", () => {
+test("un perfil proyectado muestra presupuesto cero y omite secciones vacías", () => {
   const html = render({ tipo: "resultado", resultado: { exito: true, perfil: {
     nombre: "Nombre controlado", email: null, fotoPerfilUrl: null, edad: null,
     ocupacion: "Ocupación controlada", ubicacion: null, bio: null,
@@ -60,10 +73,7 @@ test("un perfil proyectado conserva cero y listas vacías; reputación y estadí
   assert.match(html, /Nombre controlado/);
   assert.match(html, /Ocupación controlada/);
   assert.match(html, /\$0 CLP/);
-  assert.match(html, /Sin preferencias indicadas/);
-  assert.match(html, /Sin zonas indicadas/);
-  assert.match(html, /Calificación: no disponible/);
-  assert.match(html, /Estadísticas no disponibles/);
+  assert.doesNotMatch(html, /Preferencias|Busco en|Calificación|Estadísticas/);
   assert.doesNotMatch(html, /Sofía|4\.8|12 evaluaciones|Verificada|220\.000/);
 });
 
@@ -72,9 +82,9 @@ test("datos ausentes permanecen no disponibles sin inventar edad, presupuesto ni
     nombre: null, email: null, fotoPerfilUrl: null, edad: null, ocupacion: null,
     ubicacion: null, breveDescripcion: null, bio: null, presupuesto: null, preferencias: null, buscaEn: null,
   } } });
-  assert.match(html, /No disponible/);
+  assert.doesNotMatch(html, /No disponible|Sobre mí|Presupuesto/);
   assert.doesNotMatch(html, /\$0|0 años|Sin preferencias indicadas|Sin zonas indicadas|Camila Soto/);
-  assert.match(html, /Reputación y evaluaciones no disponibles/);
+  assert.doesNotMatch(html, /Evaluaciones recibidas|Publicaciones activas/);
 });
 
 test("la descripción breve se muestra en el resumen y la extensa en Sobre mí", () => {

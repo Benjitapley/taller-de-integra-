@@ -58,8 +58,7 @@ export const textosFormularioPorOrigen: Record<
   Arrendador: {
     tituloPantalla: 'Publicar un arriendo',
     placeholderTitulo: 'Depto. con habitación disponible',
-    mostrarEnlace: false, 
-    nota: 'Las reglas y condiciones se completarán en los próximos pasos.',
+    mostrarEnlace: false,
   },
 
   
@@ -67,11 +66,10 @@ export const textosFormularioPorOrigen: Record<
 
 export const ctaPorOrigen: Record<
   TipoPublicacion,
-  { etiqueta: string; nota: string; avisoPendiente: string }
+  { etiqueta: string; nota?: string; avisoPendiente: string }
 > = {
   Arrendador: {
     etiqueta: 'Postular al arriendo',
-    nota: 'Chat disponible solo tras preselección',
     avisoPendiente: 'La postulación se habilitará en la tarea M4-C10.',
   },
   Compartida: {

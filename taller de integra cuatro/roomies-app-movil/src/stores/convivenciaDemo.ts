@@ -31,8 +31,7 @@ export function crearAlmacenConvivenciaDemo() {
     const recordatorio: Recordatorio = { id: `demo-recordatorio-${contadorIds}`, ...nuevo };
     actualizar({ ...estado, recordatorios: [...estado.recordatorios, recordatorio] });
   }
-  function limpiar() { actualizar({ tareas: [], recordatorios: [] }); }
-  return { suscribir, obtenerEstado, agregarTarea, agregarRecordatorio, limpiar };
+  return { suscribir, obtenerEstado, agregarTarea, agregarRecordatorio };
 }
 
 export type AlmacenConvivenciaDemo = ReturnType<typeof crearAlmacenConvivenciaDemo>;

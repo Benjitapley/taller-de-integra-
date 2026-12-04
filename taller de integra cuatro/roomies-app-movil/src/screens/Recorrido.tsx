@@ -258,12 +258,12 @@ export function MisPostulaciones() {
 
 export function PerfilPublico() {
   const { id: identificador } = useLocalSearchParams<{ id: string }>();
-  const { resultado, actualizar } = useConsulta(`/conexiones/usuarios/${Number(identificador)}`, personaValida, true);
+  const { resultado, actualizar } = useConsulta(`/conexiones/usuarios/${Number(identificador)}`, personaValida);
   return <Pantalla titulo="Perfil público">{!resultado ? <ActivityIndicator /> : !resultado.exito ? <><Aviso>{resultado.error}</Aviso><Boton onPress={actualizar}>Reintentar</Boton></> : <Panel>
     <Foto uri={resultado.datos.foto_perfil} /><Text style={s.subtitulo}>{resultado.datos.nombre}</Text>
     {typeof resultado.datos.ocupacion === "string" && <Text>{resultado.datos.ocupacion}</Text>}
     <SolicitarConexion />
-    <Boton secundario onPress={() => ir(`/reportes?tipo=Usuario&objetivo=${resultado.datos.id_usuario_PK}`)}>Reportar persona</Boton></Panel>}</Pantalla>;
+    <Boton secundario onPress={() => ir(`/reportes/crear?idUsuario=${resultado.datos.id_usuario_PK}`)}>Reportar persona</Boton></Panel>}</Pantalla>;
 }
 
 export function MenuPublicar() {

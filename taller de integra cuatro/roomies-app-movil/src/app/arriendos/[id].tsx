@@ -1,2 +1,2 @@
-import { Arriendo } from "@/screens/Recorrido";
-export default function IntegrantesDueno(){return <Arriendo propietario />;}
+import {Redirect} from "expo-router";
+export default function Compatibilidad(){return <Redirect href="/arriendo"/>;}

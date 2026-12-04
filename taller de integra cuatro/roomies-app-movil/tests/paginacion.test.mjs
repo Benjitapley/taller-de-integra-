@@ -16,12 +16,14 @@ const ok = (items, cursor = null) => ({ exito: true, datos: { items, siguiente_c
 const fila = id => ({ id_postulacion: id, id_publicacion: id, id_usuario: 2, estado: "Pendiente", fecha_postulacion: "2026-11-26T12:00:00Z" });
 
 test("postulaciones solicita páginas al servidor y valida el sobre canónico", async () => {
-  const result = await obtenerMisPostulaciones("cursor.firmado", async path => {
+  const result = await obtenerMisPostulaciones({cursor:"cursor.firmado",limite:20}, async path => {
     assert.equal(path, "/api/postulaciones/mias?limite=20&cursor=cursor.firmado");
     return ok([fila(1)]);
   });
   assert.equal(result.datos.items[0].idPostulacion, 1);
-  for (const datos of [[fila(1)], { items: [fila(1)] }, { items: [fila(1)], siguiente_cursor: "" }, { items: [{ ...fila(1), estado: "Inventado" }], siguiente_cursor: null }]) {
+  assert.equal((await obtenerMisPostulaciones({}, async () => ok([fila(1)]))).exito, true);
+  assert.equal((await obtenerMisPostulaciones({}, async () => ({exito:true,datos:[fila(1)],estadoHttp:200}))).exito, true);
+  for (const datos of [{ items: [fila(1)] }, { items: [fila(1)], siguiente_cursor: "" }, { items: [{ ...fila(1), estado: "Inventado" }], siguiente_cursor: null }]) {
     assert.equal((await obtenerMisPostulaciones(undefined, async () => ({ exito: true, datos, estadoHttp: 200 }))).exito, false);
   }
 });

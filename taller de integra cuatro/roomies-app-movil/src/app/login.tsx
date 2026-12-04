@@ -54,7 +54,7 @@ export default function Login() {
   }
 
   function mostrarRecuperacion() {
-    setError("La recuperación de contraseña todavía no está disponible.");
+    router.push({ pathname: "/auth/recuperar", params: { correo: email.trim() } });
   }
 
   function continuarConGoogle() {
@@ -130,6 +130,10 @@ export default function Login() {
           </Pressable>
 
           {error ? <Text accessibilityRole="alert" style={styles.errorGeneral}>{error}</Text> : null}
+          <Pressable disabled={cargando} style={{marginBottom:12}}
+            onPress={() => router.push({pathname:"/auth/verificar",params:{correo:email.trim()}})} hitSlop={8}>
+            <Text style={styles.enlaceTexto}>Confirmar mi correo</Text>
+          </Pressable>
 
           <CustomButton
             titulo="Iniciar sesión"

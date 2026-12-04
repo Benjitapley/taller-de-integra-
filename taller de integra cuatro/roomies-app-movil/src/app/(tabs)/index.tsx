@@ -1,2 +1,5 @@
-import { Catalogo } from "@/screens/Recorrido";
-export default function Inicio(){ return <Catalogo inicio />; }
+import CatalogoPublicaciones from "@/components/publicaciones/CatalogoPublicaciones";
+
+export default function Inicio() {
+  return <CatalogoPublicaciones mostrarEncabezado mostrarControlesBusqueda={false} />;
+}

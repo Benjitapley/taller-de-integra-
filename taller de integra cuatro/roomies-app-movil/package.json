@@ -7,9 +7,10 @@
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "^2.118.0",
-    "expo": "~57.0.24",
+    "expo": "^57.0.34",
     "expo-constants": "~57.0.19",
     "expo-device": "~57.0.2",
+    "expo-file-system": "~57.0.7",
     "expo-font": "~57.0.4",
     "expo-glass-effect": "~57.0.3",
     "expo-image": "~57.0.5",
@@ -30,7 +31,8 @@
     "react-native-screens": "~4.26.0",
     "react-native-url-polyfill": "^4.0.0",
     "react-native-web": "~0.21.0",
-    "react-native-worklets": "0.10.1"
+    "react-native-worklets": "0.10.1",
+    "zod": "3.25.76"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
@@ -45,13 +47,20 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "lint": "expo lint",
-    "test": "node --test tests/*.test.mjs",
     "test:http": "node --test tests/httpClient.test.mjs",
-    "test:perfil": "node --test tests/usuariosService.test.mjs tests/perfil.test.mjs",
+    "test:perfil": "node --test tests/usuariosService.test.mjs tests/perfil.test.mjs tests/provisionPerfilService.test.mjs tests/fotoPerfil.test.mjs",
     "test:publicaciones": "node --test tests/publicacionesService.test.mjs",
     "test:convivencia": "node --test tests/convivencia.test.mjs",
-    "test:tareas": "node --test tests/tareasService.test.mjs",
-    "test:paginacion": "node --test tests/paginacion.test.mjs"
+    "test:reportes": "node --test tests/reportesService.test.mjs",
+    "test:forma-listado": "node --test tests/formaListado.test.mjs",
+    "test:arriendos": "node --test tests/arriendosService.test.mjs tests/miArriendo.test.mjs",
+    "test:chat": "node --test tests/conversacionesService.test.mjs tests/chatArriendo.test.mjs",
+    "test:tareas": "node --test tests/tareasArriendo.test.mjs",
+    "test:acceso": "node --test tests/accesoConvivencia.test.mjs",
+    "test:contrato": "node --test tests/convivenciaContrato.test.mjs",
+    "verificar:contrato": "node scripts/verificar-contrato.mjs",
+    "mock:arriendos": "node scripts/mock-arriendos.mjs",
+    "test:correo-auth": "node --test tests/correoAuth.test.mjs"
   },
   "private": true
 }

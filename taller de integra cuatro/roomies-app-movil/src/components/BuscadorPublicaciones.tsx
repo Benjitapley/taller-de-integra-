@@ -1,128 +1,113 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import BarraBusqueda from "@/components/BarraBusqueda";
-import FiltrosModal, {
-  FILTROS_VACIOS,
-  type FiltrosSeleccionados,
-} from "@/components/FiltrosModal";
+import { CustomButton } from "@/components/CustomButton";
+import FiltrosModal, { type FiltrosSeleccionados } from "@/components/FiltrosModal";
 import { PublicacionCard } from "@/components/Publicacion_Card";
-import { publicacionesMock } from "@/mocks";
 import type { Publicacion } from "@/types/Publicacion";
 import EstadoVacio from './EstadoVacio';
 
 
-function coincideBusqueda(publicacion: Publicacion, busqueda: string): boolean {
-  const termino = busqueda.trim().toLocaleLowerCase("es-CL");
-  if (!termino) return true;
 
-  return [
-    publicacion.titulo,
-    publicacion.descripcion,
-    publicacion.ubicacion,
-  ].some((campo) => campo.toLocaleLowerCase("es-CL").includes(termino));
-}
 
-function coincideFiltros(
-  publicacion: Publicacion,
-  filtros: FiltrosSeleccionados,
-): boolean {
-  const coincideZona =
-    filtros.zonas.length === 0 ||
-    filtros.zonas.some((zona) =>
-      publicacion.ubicacion.toLocaleLowerCase("es-CL").includes(zona.toLocaleLowerCase("es-CL")),
-    );
 
-  const coincidePersonas =
-    filtros.personas.length === 0 ||
-    filtros.personas.some((opcion) => {
-      if (opcion === "1 persona") return publicacion.cuposDisponibles === 1;
-      if (opcion === "2 personas") return publicacion.cuposDisponibles === 2;
-      return publicacion.cuposDisponibles >= 3;
-    });
+type Props = {
+  publicaciones: readonly Publicacion[];
+  busqueda: string;
+  onCambiarBusqueda: (texto: string) => void;
+  filtros: FiltrosSeleccionados;
+  onAplicarFiltros: (filtros: FiltrosSeleccionados) => void;
+  busquedaIniciada: boolean;
+  cargando: boolean;
+  errorCarga: boolean;
+  mostrarControlesBusqueda?: boolean;
+  onBuscar?: () => void;
+  onAbrirPublicacion?: (publicacion: Publicacion) => void;
+};
 
-  const precioMaximo = Number(filtros.precioMaximo);
-  const coincidePrecio =
-    !filtros.precioMaximo || Number.isNaN(precioMaximo)
-      ? true
-      : publicacion.precio <= precioMaximo;
 
-  return coincideZona && coincidePersonas && coincidePrecio;
-}
-
-type Props = { publicaciones?: readonly Publicacion[] };
-
-export default function BuscadorPublicaciones({ publicaciones = publicacionesMock }: Props) {
-  const [busqueda, setBusqueda] = useState("");
+export default function BuscadorPublicaciones({
+  publicaciones,
+  busqueda,
+  onCambiarBusqueda,
+  filtros,
+  onAplicarFiltros,
+  busquedaIniciada,
+  cargando,
+  errorCarga,
+  mostrarControlesBusqueda = true,
+  onBuscar,
+  onAbrirPublicacion,
+}: Props) {
   const [filtrosVisibles, setFiltrosVisibles] = useState(false);
-  const [filtros, setFiltros] = useState<FiltrosSeleccionados>(FILTROS_VACIOS);
 
-  const publicacionesFiltradas = useMemo(
-    () =>
-      publicaciones.filter(
-        (publicacion) =>
-          coincideBusqueda(publicacion, busqueda) &&
-          coincideFiltros(publicacion, filtros),
-      ),
-    [publicaciones, busqueda, filtros],
-  );
 
   const hayFiltrosActivos =
-    filtros.zonas.length > 0 ||
-    filtros.personas.length > 0 ||
-    filtros.precioMaximo !== "";
+    filtros.precioMinimo !== "" ||
+    filtros.precioMaximo !== "" ||
+    filtros.cuposDisponibles !== "" ||
+    filtros.idComuna !== "" ||
+    filtros.tipoVivienda !== "" ||
+    filtros.mascota !== "";
 
   return (
     <View style={styles.contenedor}>
-      <BarraBusqueda
-        valor={busqueda}
-        onCambiarValor={setBusqueda}
-        onPresionarFiltros={() => setFiltrosVisibles(true)}
-      />
+      {mostrarControlesBusqueda ? <BarraBusqueda
+          valor={busqueda}
+          onCambiarValor={onCambiarBusqueda}
+          onPresionarFiltros={() => setFiltrosVisibles(true)}
+          placeholder="Buscar arriendos..."
+        /> : null}
+      {mostrarControlesBusqueda && onBuscar ? (
+        <CustomButton titulo="Buscar" onPress={onBuscar} cargando={cargando} />
+      ) : null}
 
-      {(busqueda !== "" || hayFiltrosActivos) && (
+      {busquedaIniciada && (busqueda !== "" || hayFiltrosActivos) && (
         <View style={styles.resumenBusqueda}>
           <Text style={styles.resumenTexto}>
-            {publicacionesFiltradas.length}{" "}
-            {publicacionesFiltradas.length === 1
-              ? "publicación encontrada"
-              : "publicaciones encontradas"}
+            {publicaciones.length} publicaciones cargadas
           </Text>
         </View>
       )}
 
-      <View style={styles.encabezadoListado}>
+      {busquedaIniciada ? <View style={styles.encabezadoListado}>
         <Text style={styles.tituloListado}>Publicaciones disponibles</Text>
-        <Text style={styles.cantidadListado}>
-          {publicacionesFiltradas.length}
-        </Text>
-      </View>
+        <Text style={styles.cantidadListado}>{publicaciones.length}</Text>
+      </View> : null}
 
-      {publicacionesFiltradas.length > 0 ? (
+      {!busquedaIniciada ? (
+        <EstadoVacio
+          titulo="¿Qué arriendo buscas?"
+          mensaje="Escribe una comuna o palabra clave, o aplica filtros. Aquí aparecerán los resultados que coincidan."
+          icono="search-outline"
+        />
+      ) : publicaciones.length > 0 ? (
         <View style={styles.lista}>
-          {publicacionesFiltradas.map((publicacion) => (
+          {publicaciones.map((publicacion) => (
             <PublicacionCard
               key={publicacion.idPublicacion}
               publicacion={publicacion}
+              onPress={onAbrirPublicacion ? () => onAbrirPublicacion(publicacion) : undefined}
             />
           ))}
         </View>
-      ) : (
+      ) : cargando || errorCarga ? null : (
         <EstadoVacio
             titulo="No encontramos publicaciones"
-            mensaje="Prueba buscando en otras zonas o flexibiliza el precio máximo en los filtros."
+            mensaje="Prueba con otra palabra, comuna o ajusta los filtros."
             icono="home-outline"
         />
       )}
 
-      <FiltrosModal
+      {mostrarControlesBusqueda && filtrosVisibles ? <FiltrosModal
         visible={filtrosVisibles}
         valores={filtros}
         onCerrar={() => setFiltrosVisibles(false)}
         onAplicar={(nuevosFiltros) => {
-          setFiltros(nuevosFiltros);
+          onAplicarFiltros(nuevosFiltros);
           setFiltrosVisibles(false);
         }}
-      />
+      /> : null}
     </View>
   );
 }

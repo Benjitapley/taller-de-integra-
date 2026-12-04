@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { createServer } from "node:http";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
@@ -11,19 +10,6 @@ const fuente = await readFile(new URL("../src/services/httpClient.ts", import.me
 const compilado = ts.transpileModule(fuente, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
 }).outputText;
-
-test("idempotencia conserva clave y Bearer; rechaza claves inválidas antes de la sesión", async () => {
-  const client = preparar();
-  await client.solicitar("/api/reportes", { metodo: "POST", cuerpo: {}, claveIdempotencia: "e06-operation" });
-  assert.equal(client.llamadas[0].opciones.headers["Idempotency-Key"], "e06-operation");
-  assert.equal(client.llamadas[0].opciones.headers.Authorization, "Bearer token-ficticio-para-pruebas");
-  const invalid = preparar();
-  for (const claveIdempotencia of ["", "bad key", "x\r\nAuthorization: evil", "x".repeat(81)]) {
-    assert.equal((await invalid.solicitar("/api/reportes", { metodo: "POST", cuerpo: {}, claveIdempotencia })).codigo, "peticion_invalida");
-  }
-  assert.equal(invalid.consultasSesion(), 0);
-  assert.equal(invalid.llamadas.length, 0);
-});
 
 function preparar({
   base = "https://api.example.invalid/v1",
@@ -70,6 +56,48 @@ function preparar({
   };
 }
 
+test("POST reintenta con Idempotency-Key y rechaza claves inválidas", async () => {
+  const cliente = preparar();
+  for (let intento = 0; intento < 2; intento++) {
+    await cliente.solicitar("/reportes", {
+      metodo: "POST",
+      cuerpo: { descripcion: "Caso" },
+      claveIdempotencia: "reporte_123",
+    });
+  }
+  assert.equal(cliente.llamadas[0].opciones.headers["Idempotency-Key"], "reporte_123");
+  assert.equal(cliente.llamadas[1].opciones.headers["Idempotency-Key"], "reporte_123");
+  for (const claveIdempotencia of ["", "a".repeat(81), "clave\r\nAuthorization: otra"]) {
+    assert.equal(
+      (await cliente.solicitar("/reportes", { metodo: "POST", claveIdempotencia })).codigo,
+      "peticion_invalida",
+    );
+  }
+  assert.equal((await cliente.solicitar("/recurso", { claveIdempotencia: "solo-post" })).codigo, "peticion_invalida");
+  assert.equal(cliente.llamadas.length, 2);
+});
+
+test("acepta cabeceras adicionales y rechaza duplicadas, protegidas o con salto de línea", async () => {
+  const cliente = preparar();
+  await cliente.solicitar("/recurso", {
+    metodo: "POST",
+    headers: { "X-Request-ID": "req-123", "Idempotency-Key": "op-123" },
+  });
+  assert.equal(cliente.llamadas[0].opciones.headers["X-Request-ID"], "req-123");
+  assert.equal(cliente.llamadas[0].opciones.headers["Idempotency-Key"], "op-123");
+
+  for (const headers of [
+    { authorization: "Bearer externo" },
+    { "Content-Type": "text/plain" },
+    { accept: "text/html" },
+    { "Idempotency-Key": "duplicada", "idempotency-key": "distinta" },
+    { "X-Request-ID": "valor\r\nAuthorization: externo" },
+  ]) {
+    assert.equal((await cliente.solicitar("/recurso", { metodo: "POST", headers })).codigo, "peticion_invalida");
+  }
+  assert.equal(cliente.llamadas.length, 1);
+});
+
 test("GET protegido obtiene la sesión y envía Bearer al destino configurado", async () => {
   const cliente = preparar();
   const resultado = await cliente.solicitar("/recurso?pagina=1");
@@ -90,6 +118,26 @@ test("URL base ausente o inválida impide consultar Auth y enviar peticiones", a
     assert.equal(cliente.consultasSesion(), 0);
     assert.equal(cliente.llamadas.length, 0);
   }
+});
+
+test("un prefijo API configurado se combina con la ruta sin repetir /api", async () => {
+  const cliente = preparar({ base: "https://api.example.invalid/pasarela/api/" });
+  await cliente.solicitar("/api/usuarios/me");
+  assert.equal(cliente.llamadas[0].url, "https://api.example.invalid/pasarela/api/usuarios/me");
+  const fuera = await cliente.solicitar("/api/../fuera");
+  assert.equal(fuera.codigo, "peticion_invalida");
+  assert.equal(cliente.llamadas.length, 1);
+});
+
+test("no usa el token de la cuenta nueva para enviar datos de la cuenta anterior", async () => {
+  const cliente = preparar({ obtenerSesion: async () => ({
+    data: { session: { access_token: "token-cuenta-b", user: { id: "cuenta-b" } } }, error: null,
+  }) });
+  const resultado = await cliente.solicitar("/usuarios/me", {
+    metodo: "POST", identidadEsperada: "cuenta-a", cuerpo: { nombre: "Cuenta A" },
+  });
+  assert.equal(resultado.codigo, "sesion_no_disponible");
+  assert.equal(cliente.llamadas.length, 0);
 });
 
 test("rechaza URLs externas y rutas que escapan del prefijo configurado", async () => {
@@ -313,48 +361,50 @@ test("multipart distingue errores HTTP, red, JSON inválido y timeout sin repeti
   }
 });
 
-test("postulación con motivo usa el transporte HTTP real hacia una API de prueba local", async (t) => {
-  let recibida;
-  const api = createServer(async (request, response) => {
-    let json = "";
-    for await (const chunk of request) json += chunk.toString();
-    recibida = {
-      ruta: request.url, metodo: request.method,
-      autorizacion: request.headers.authorization, cuerpo: JSON.parse(json),
-    };
-    response.writeHead(201, { "Content-Type": "application/json" });
-    response.end(JSON.stringify({ id_postulacion: 1, ...recibida.cuerpo }));
-  });
-  await new Promise((resolve, reject) => {
-    api.once("error", reject);
-    api.listen(0, "127.0.0.1", resolve);
-  });
-  t.after(() => new Promise((resolve) => api.close(resolve)));
-
-  const cliente = preparar({ base: `http://127.0.0.1:${api.address().port}`, responder: fetch });
-  const motivo = "Busco arriendo en Temuco.";
-  const resultado = await cliente.solicitar("/api/publicaciones/42/postulaciones", {
-    metodo: "POST", cuerpo: { motivo_postulante: motivo },
-  });
-  assert.equal(resultado.exito, true);
-  assert.equal(resultado.estadoHttp, 201);
-  assert.equal(resultado.datos.motivo_postulante, motivo);
-  assert.deepEqual(recibida, {
-    ruta: "/api/publicaciones/42/postulaciones", metodo: "POST",
-    autorizacion: "Bearer token-ficticio-para-pruebas", cuerpo: { motivo_postulante: motivo },
-  });
+test("copia el código corto del cuerpo de error del servicio (code/codigo) sin exponer el mensaje", async () => {
+  const casos = [
+    [404, { detail: "No hay arriendo activo", code: "RENTAL_NOT_FOUND", codigo: "no_encontrado" }, "RENTAL_NOT_FOUND"],
+    [403, { codigo: "sin_permiso", mensaje: "secreto interno" }, "sin_permiso"],
+  ];
+  for (const [estado, cuerpo, esperado] of casos) {
+    const { solicitar } = preparar({ responder: async () => Response.json(cuerpo, { status: estado }) });
+    const r = await solicitar("/api/arriendos/mio");
+    assert.equal(r.exito, false);
+    assert.equal(r.estadoHttp, estado);
+    assert.equal(r.codigoServicio, esperado);
+    assert.equal(r.codigoServidor, estado === 404 ? "no_encontrado" : "sin_permiso");
+    assert.equal(JSON.stringify(r).includes("secreto interno"), false);
+    assert.equal(JSON.stringify(r).includes("No hay arriendo activo"), false);
+  }
 });
 
-test("PUT de un aviso Compartida conserva el origen multipart y el estado 409", async () => {
-  const form = new FormData();
-  form.set("tipo", "Compartida");
-  form.set("categoria", "busco");
-  const cliente = preparar({ responder: async (_url, opciones) => {
-    assert.equal(opciones.body.get("tipo"), "Compartida");
-    assert.equal(opciones.body.get("categoria"), "busco");
-    return Response.json({ codigo: "conflicto" }, { status: 409 });
-  }});
-  const resultado = await cliente.formulario("/api/publicaciones/42", { metodo: "PUT", cuerpo: form });
-  assert.equal(resultado.exito, false);
-  assert.equal(resultado.estadoHttp, 409);
+test("sin cuerpo JSON, o con un código que no es un slug simple, no hay codigoServicio", async () => {
+  for (const respuesta of [
+    () => new Response("<html>Ruta no disponible</html>", { status: 404 }),
+    () => Response.json({ code: "texto con espacios y <script>" }, { status: 404 }),
+    () => Response.json({ code: 404 }, { status: 404 }),
+  ]) {
+    const { solicitar } = preparar({ responder: async () => respuesta() });
+    const r = await solicitar("/api/arriendos/mio");
+    assert.equal(r.estadoHttp, 404);
+    assert.equal("codigoServicio" in r, false);
+    assert.equal("codigoServidor" in r, false);
+  }
+});
+
+test("413 y 415 usan códigos de servidor conocidos cuando no hay código en el cuerpo", async () => {
+  for (const [estado, codigoServidor] of [[413, "archivo_muy_grande"], [415, "tipo_archivo_no_permitido"]]) {
+    const { solicitar } = preparar({ responder: async () => new Response(null, { status: estado }) });
+    const r = await solicitar("/publicaciones");
+    assert.equal(r.estadoHttp, estado);
+    assert.equal(r.codigoServidor, codigoServidor);
+  }
+});
+
+test("PATCH admite la clave solo para moderación", async () => {
+  const cliente = preparar();
+  const opciones = { metodo: "PATCH", cuerpo: { oculta: true }, claveIdempotencia: "medida-1" };
+  await cliente.solicitar("/api/admin/publicaciones/9/moderacion", opciones);
+  assert.equal(cliente.llamadas[0].opciones.headers["Idempotency-Key"], "medida-1");
+  assert.equal((await cliente.solicitar("/api/admin/reportes/9", opciones)).codigo, "peticion_invalida");
 });

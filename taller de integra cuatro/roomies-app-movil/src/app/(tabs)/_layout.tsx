@@ -1,14 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import AccesoPerfil from "@/components/AccesoPerfil";
 
 const COLOR_ACTIVO = "#4F46E5";
 const COLOR_INACTIVO = "#666";
 
 export default function TabsLayout() {
-  return <AccesoPerfil><NavegacionTabs /></AccesoPerfil>;
-}
-function NavegacionTabs() {
   return (
     <Tabs
       screenOptions={{
@@ -39,10 +35,9 @@ function NavegacionTabs() {
         name="publicar"
         options={{
           title: "Publicar",
-          // En el mockup este ícono siempre se ve resaltado (círculo relleno,
-          // color de marca), sin importar si la tab está activa o no.
+          tabBarIconStyle: { transform: [{ translateY: -2.5 }] },
           tabBarIcon: ({ size }) => (
-            <Ionicons name="add-circle" color={COLOR_ACTIVO} size={size + 10} />
+            <Ionicons name="add-circle" color={COLOR_ACTIVO} size={size + 5} />
           ),
         }}
       />

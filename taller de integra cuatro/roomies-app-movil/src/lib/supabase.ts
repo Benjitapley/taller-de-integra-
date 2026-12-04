@@ -13,10 +13,7 @@ export function estaSupabaseConfigurado(): boolean {
   );
 }
 
-/** M4-A02: una sola instancia compartida por todos los servicios de la app. */
-export function getSupabaseClient(): SupabaseClient {
-  if (cliente) return cliente;
-
+function configuracionSupabase() {
   // Expo necesita referencias estáticas con process.env.NOMBRE para incluirlas.
   const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim();
   const clave = process.env.EXPO_PUBLIC_SUPABASE_KEY?.trim();
@@ -42,6 +39,13 @@ export function getSupabaseClient(): SupabaseClient {
     );
   }
 
+  return { url, clave };
+}
+
+/** Una sola instancia para la sesión habitual de la app. */
+export function getSupabaseClient(): SupabaseClient {
+  if (cliente) return cliente;
+  const { url, clave } = configuracionSupabase();
   cliente = createClient(url, clave, {
     auth: {
       ...(Platform.OS !== "web" ? { storage: AsyncStorage } : {}),
@@ -54,6 +58,20 @@ export function getSupabaseClient(): SupabaseClient {
   });
 
   return cliente;
+}
+
+/** La sesión temporal de recuperación nunca abre las rutas privadas de la app. */
+export function crearClienteRecuperacion(): SupabaseClient {
+  const { url, clave } = configuracionSupabase();
+  return createClient(url, clave, {
+    auth: {
+      storageKey: "roomies-recuperacion-temporal",
+      persistSession: false,
+      autoRefreshToken: false,
+      detectSessionInUrl: false,
+      flowType: "implicit",
+    },
+  });
 }
 
 /**
