@@ -30,17 +30,20 @@ export default function EditarPublicacion() {
   const id = Number(Array.isArray(params.id) ? params.id[0] : params.id);
   const router = useRouter();
   const [intento, setIntento] = useState(0);
-  const [carga, setCarga] = useState<Carga>({ estado: "cargando" });
+  const [cargaGuardada, setCargaGuardada] = useState<{ id: number; valor: Carga }>({
+    id,
+    valor: { estado: "cargando" },
+  });
+  const carga: Carga = cargaGuardada.id === id ? cargaGuardada.valor : { estado: "cargando" };
 
   useEffect(() => {
     let vigente = true;
-    setCarga({ estado: "cargando" });
 
     async function cargar() {
       const resultado = await consultarPublicacionPropia(id);
       if (!vigente) return;
       if (!resultado.exito) {
-        setCarga({ estado: "error", mensaje: mensajeDeError(resultado) });
+        setCargaGuardada({ id, valor: { estado: "error", mensaje: mensajeDeError(resultado) } });
         return;
       }
       const publicacion = resultado.datos;
@@ -55,16 +58,19 @@ export default function EditarPublicacion() {
         ]);
         if (!vigente) return;
         if (!regiones.exito || !comunas.exito) {
-          setCarga({ estado: "error", mensaje: "No pudimos cargar la región y la comuna del aviso." });
+          setCargaGuardada({ id, valor: { estado: "error", mensaje: "No pudimos cargar la región y la comuna del aviso." } });
           return;
         }
         nombreRegion = regiones.datos.find((r) => r.idRegion === publicacion.idRegion)?.nombre ?? "";
         nombreComuna = comunas.datos.find((c) => c.idComuna === publicacion.idComuna)?.nombre ?? "";
       }
-      setCarga({
-        estado: "listo",
-        publicacion,
-        valores: aValoresFormulario(publicacion, { nombreRegion, nombreComuna }),
+      setCargaGuardada({
+        id,
+        valor: {
+          estado: "listo",
+          publicacion,
+          valores: aValoresFormulario(publicacion, { nombreRegion, nombreComuna }),
+        },
       });
     }
 
@@ -75,7 +81,10 @@ export default function EditarPublicacion() {
     };
   }, [id, intento]);
 
-  const recargar = () => setIntento((n) => n + 1);
+  const recargar = () => {
+    setCargaGuardada({ id, valor: { estado: "cargando" } });
+    setIntento((n) => n + 1);
+  };
 
   if (carga.estado === "cargando") {
     return (

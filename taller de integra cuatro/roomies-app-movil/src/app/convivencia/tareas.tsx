@@ -1,10 +1,9 @@
-import { EstadoAlcanceNoDisponible } from "@/components/EstadoAlcanceNoDisponible";
+import PantallaTareasArriendo from "@/components/tareas/PantallaTareasArriendo";
+import TareasDemo from "@/components/convivencia/TareasDemo";
+import { CONVIVENCIA_DEMO_ACTIVA } from "@/config/modoDemo";
 
-export default function TareasConvivencia() {
-  return (
-    <EstadoAlcanceNoDisponible
-      titulo="Tareas de convivencia aún no disponibles"
-      mensaje="La lista y sus acciones siguen fuera del recorrido integrado."
-    />
-  );
+// M4S3-D03: igual que /arriendo, la ruta muestra las tareas reales; la demostracion solo con
+// EXPO_PUBLIC_CONVIVENCIA_DEMO=1.
+export default function RutaTareasConvivencia() {
+  return CONVIVENCIA_DEMO_ACTIVA ? <TareasDemo /> : <PantallaTareasArriendo />;
 }

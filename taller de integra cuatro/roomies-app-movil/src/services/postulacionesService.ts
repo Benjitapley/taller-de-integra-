@@ -1,5 +1,4 @@
 import { solicitarJson } from "@/services/httpClient";
-import { leerPaginaCursor } from "@/utils/paginacionCursor";
 import type { ErrorHttp } from "@/types/Http";
 import type {
   EstadoPostulacion,

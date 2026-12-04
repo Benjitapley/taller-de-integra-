@@ -7,6 +7,7 @@ import ts from "typescript";
 // Ejecuta los módulos reales. Ninguna prueba tiene acceso a Supabase, .env o red.
 const cache = new Map();
 const rutas = {
+  "@/adapters/publicacionPropiaAdapter": "../src/adapters/publicacionPropiaAdapter.ts",
   "@/utils/paginacionCursor": "../src/utils/paginacionCursor.ts",
   "@/constants/camposPublicacion": "../src/constants/camposPublicacion.ts",
   "@/constants/contratoPublicacion": "../src/constants/contratoPublicacion.ts",
@@ -33,10 +34,11 @@ function cargar(ruta) {
   const modulo = { exports: {} };
   runInNewContext(compilado, {
     exports: modulo.exports,
-    FormData,
+    FormData: FormDataRN,
     URLSearchParams,
     process: { env: {} },
     require(nombre) {
+      if (nombre === "expo-file-system") return { File: class ArchivoExpo { constructor(uri) { this.uri = uri; } } };
       if (nombre === "@/services/httpClient") return {
         solicitarJson: async (ruta) => {
           const aviso = {
@@ -47,11 +49,12 @@ function cargar(ruta) {
             return { exito: true, datos: { items: [aviso], siguiente_cursor: null } };
           }
           if (ruta === "/api/publicaciones/81/detalle") return { exito: true, datos: aviso };
-          assert.equal(ruta, "/api/publicaciones/999999/detalle");
-          return { exito: false, estadoHttp: 404 };
+          if (/^\/api\/publicaciones\/\d+\/detalle$/.test(ruta)) {
+            return { exito: false, estadoHttp: 404, error: "No encontrado" };
+          }
+          throw new Error(`Ruta inesperada: ${ruta}`);
         },
         solicitarFormulario: () => { throw new Error("El transporte real no está permitido en estas pruebas"); },
-        solicitarJson: () => { throw new Error("El transporte real no está permitido en estas pruebas"); },
       };
       if (nombre.startsWith("@/types/")) return {}; // solo tipos: no existen en tiempo de ejecución
       assert.ok(rutas[nombre], `Dependencia inesperada: ${nombre}`);
@@ -73,13 +76,15 @@ const { publicacionesMock } = cargar(rutas["@/mocks/publicaciones"]);
 // Consulta (fuente demostrativa hasta conectar el contrato de consulta)
 // ---------------------------------------------------------------------------
 
-test("listado y detalle comparten IDs, datos y tipos de las publicaciones demostrativas", async () => {
+test("el listado conserva sus datos demostrativos y el detalle se adapta desde la API", async () => {
   const listado = await servicio.obtenerPublicaciones();
   assert.equal(listado.length, publicacionesMock.length);
   for (const publicacion of listado) {
-    assert.equal(await servicio.obtenerPublicacionPorId(String(publicacion.idPublicacion)), publicacion);
     assert.equal(typeof publicacion.idPublicacion, "number");
   }
+  const detalle = await servicio.obtenerPublicacionPorId("81");
+  assert.equal(detalle.idPublicacion, 81);
+  assert.equal(detalle.titulo, "Aviso de prueba");
 });
 
 test("los filtros de precio y zona se combinan sin modificar la fuente de Inicio", async () => {
@@ -158,7 +163,7 @@ test("la clave de idempotencia viaja en la cabecera Idempotency-Key y se repite 
   for (const { opciones } of llamadas) assert.deepEqual(plano(opciones.headers), { "Idempotency-Key": clave });
 });
 
-test("las fotos se envían todas bajo `imagenes`, en orden y con su tipo", async () => {
+test("las fotos se envían como archivos Expo bajo `imagenes` y conservan su orden", async () => {
   const { enviar, llamadas } = espia(creada());
   await servicio.crearPublicacion(valores, enviar, {
     imagenesUris: [
@@ -171,16 +176,13 @@ test("las fotos se envían todas bajo `imagenes`, en orden y con su tipo", async
   });
 
   const fotos = llamadas[0].opciones.cuerpo.getAll("imagenes");
-  assert.deepEqual(
-    fotos.map(({ uri, name, type }) => ({ uri, name, type })),
-    [
-      { uri: "file:///cache/a.JPG", name: "foto-1.jpg", type: "image/jpeg" },
-      { uri: "file:///cache/b.png?x=1", name: "foto-2.png", type: "image/png" },
-      { uri: "file:///cache/c.webp", name: "foto-3.webp", type: "image/webp" },
-      { uri: "file:///cache/d.heic", name: "foto-4.jpg", type: "image/jpeg" },
-      { uri: "file:///cache/sin-extension", name: "foto-5.jpg", type: "image/jpeg" },
-    ],
-  );
+  assert.deepEqual(fotos.map(({ uri }) => uri), [
+    "file:///cache/a.JPG",
+    "file:///cache/b.png?x=1",
+    "file:///cache/c.webp",
+    "file:///cache/d.heic",
+    "file:///cache/sin-extension",
+  ]);
   assert.equal(llamadas[0].opciones.cuerpo.has("imagen"), false, "el campo antiguo `imagen` ya no existe");
 });
 

@@ -93,11 +93,33 @@ export function useMisPublicaciones() {
   }, []);
 
   useEffect(() => {
-    recargar();
+    let vigente = true;
+    const esta = ++generacion.current;
+
+    async function cargarInicial() {
+      const resultado = await listarMisPublicaciones();
+      if (!vigente || esta !== generacion.current) return;
+
+      if (!resultado.exito) {
+        setEstado("error");
+        setError(mensajeDeError(resultado));
+        return;
+      }
+
+      cursor.current = resultado.datos.siguienteCursor;
+      hayItems.current = true;
+      setItems(fusionar([], resultado.datos.items));
+      setHayMas(resultado.datos.siguienteCursor !== null);
+      setError(undefined);
+      setEstado("listo");
+    }
+
+    void cargarInicial();
     return () => {
+      vigente = false;
       generacion.current += 1; // al salir, ninguna respuesta pendiente toca el estado
     };
-  }, [recargar]);
+  }, []);
 
   return {
     items,

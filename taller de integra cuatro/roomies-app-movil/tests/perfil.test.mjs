@@ -20,6 +20,7 @@ runInNewContext(compilado, {
   exports: modulo.exports,
   require(nombre) {
     if (nombre === "react/jsx-runtime") return jsx;
+    if (nombre === "expo-router") return { useRouter: () => ({ push: () => {} }) };
     if (nombre === "react-native") return {
       View: host("div"), Text: host("span"), Image: host("img"),
       ActivityIndicator: () => React.createElement("span", null, "Indicador de carga"),
