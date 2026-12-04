@@ -293,8 +293,9 @@ esta tarea; se utiliza una cuenta creada y confirmada en el mismo proyecto de A0
 - Se elimina `src/mocks/auth.ts`: sus credenciales y perfiles ficticios ya no
   intervienen en autenticación. Los mocks de las pantallas permanecen independientes.
 - Login muestra carga, bloquea envíos simultáneos y limpia la contraseña al entrar.
-  Google y recuperación de contraseña siguen pendientes; sus controles lo indican
-  y no simulan una sesión.
+  El estado de octubre de 2026 dejaba Google y recuperación pendientes.
+  La recuperación y los códigos de confirmación se implementaron el 4 de diciembre,
+  según [Registro y recuperación por correo](correo-auth-entrega.md). Google sigue pendiente.
 - El botón **Cerrar sesión** está al final de Perfil, ubicación acordada con Gustavo.
   Utiliza alcance `local`, conservando las demás sesiones de la cuenta.
 - Si falla el cierre, se consulta si el SDK retiró la sesión local. Si todavía

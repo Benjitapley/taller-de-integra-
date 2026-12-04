@@ -46,6 +46,10 @@ function NavegacionPrincipal() {
         <Stack.Screen name="registro" />
       </Stack.Protected>
       <Stack.Screen name="auth/callback" />
+      <Stack.Screen name="auth/recuperar" />
+      <Stack.Protected guard={!estaAutenticado}>
+        <Stack.Screen name="auth/verificar" />
+      </Stack.Protected>
       <Stack.Protected guard={estaAutenticado}>
         <Stack.Protected guard={esAdministrador(usuarioActual?.identidad)}>
           <Stack.Screen name="admin" />

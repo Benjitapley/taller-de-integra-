@@ -15,6 +15,9 @@ import AuthFooter from "@/components/AuthFooter";
 import { CustomButton } from "@/components/CustomButton";
 import { CustomInput } from "@/components/CustomInput";
 import { useAuth } from "@/hooks/useAuth";
+import * as Linking from "expo-linking";
+import { CodigoCorreo } from "@/components/auth/CodigoCorreo";
+import { reenviarConfirmacion, verificarRegistro } from "@/services/correoAuthService";
 import { formatearFechaNacimiento, validarFechaNacimiento } from "@/utils/fechaNacimiento";
 import { REQUISITOS_CONTRASENA, validarContrasena } from "@/utils/contrasena";
 
@@ -120,15 +123,20 @@ export default function Registro() {
           <View style={styles.confirmacion} accessibilityLiveRegion="polite">
             <Ionicons name="mail-outline" size={40} color="#4B3FCA" />
             <Text style={styles.mensajeConfirmacion}>
-              Si {correoPendiente} puede registrarse, recibirás un enlace de confirmación.
-              Revisa también la carpeta de spam. Todavía no has iniciado sesión.
+              Si {correoPendiente} puede registrarse, recibirás un código de confirmación.
+              Todavía no has iniciado sesión.
             </Text>
+            <CodigoCorreo correo={correoPendiente} recienEnviado alOcupar={setCargando}
+              verificar={codigo => verificarRegistro(correoPendiente, codigo)}
+              reenviar={() => reenviarConfirmacion(correoPendiente, Linking.createURL("/auth/callback"))}
+              alVerificar={() => router.replace("/(tabs)")} />
             <Text style={styles.mensajeConfirmacion}>
               Si ya tenías una cuenta, puedes iniciar sesión con ella.
             </Text>
-            <CustomButton titulo="Ir a iniciar sesión" onPress={() => router.replace("/login")} />
+            <CustomButton titulo="Ir a iniciar sesión" deshabilitado={cargando} onPress={() => router.replace("/login")} />
             <CustomButton
               titulo="Volver al formulario"
+              deshabilitado={cargando}
               variante="contorno"
               onPress={() => setCorreoPendiente("")}
             />
