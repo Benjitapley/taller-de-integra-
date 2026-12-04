@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, FlatList, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 import BarraBusqueda from "@/components/BarraBusqueda";
 import { CustomButton } from "@/components/CustomButton";
 import EstadoVacio from "@/components/EstadoVacio";
@@ -7,10 +8,15 @@ import FiltrosPersonasModal from "@/components/FiltrosPersonasModal";
 import { buscarPersonas, FILTROS_PERSONAS_VACIOS, type FiltrosBusquedaPersonas, type PersonaBuscada } from "@/services/busquedaPersonasService";
 import { colors } from "@/theme/colors";
 
-function PersonaCard({ persona }: { persona: PersonaBuscada }) {
+function PersonaCard({ persona, onPress }: { persona: PersonaBuscada; onPress: () => void }) {
   const ubicacion = persona.ciudad || persona.zonaInteres || "Ubicación no informada";
   return (
-    <View style={styles.tarjeta}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Abrir perfil de ${persona.nombre}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.tarjeta, pressed && styles.tarjetaPresionada]}
+    >
       <View style={styles.avatar}><Text style={styles.letra}>{persona.nombre.charAt(0).toLocaleUpperCase("es-CL")}</Text></View>
       <View style={styles.datos}>
         <Text style={styles.nombre} numberOfLines={1}>{persona.nombre}{persona.edad !== null ? `, ${persona.edad}` : ""}</Text>
@@ -18,7 +24,7 @@ function PersonaCard({ persona }: { persona: PersonaBuscada }) {
         <Text style={styles.secundario} numberOfLines={1}>{ubicacion}</Text>
         {persona.presupuesto !== null ? <Text style={styles.presupuesto}>Presupuesto: {formatearCLP(persona.presupuesto)}</Text> : null}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -27,44 +33,30 @@ function formatearCLP(valor: number) {
 }
 
 export default function BuscadorPersonas() {
+  const router = useRouter();
   const [busqueda, setBusqueda] = useState("");
-  const [consulta, setConsulta] = useState("");
   const [filtros, setFiltros] = useState<FiltrosBusquedaPersonas>(FILTROS_PERSONAS_VACIOS);
   const [modalVisible, setModalVisible] = useState(false);
   const [personas, setPersonas] = useState<PersonaBuscada[]>([]);
   const [error, setError] = useState("");
   const [intento, setIntento] = useState(0);
-  const [ultimaBusquedaFinalizada, setUltimaBusquedaFinalizada] = useState("");
+  const [cargando, setCargando] = useState(false);
+  const [solicitud, setSolicitud] = useState<{
+    consulta: string;
+    filtros: FiltrosBusquedaPersonas;
+  } | null>(null);
+  const busquedaIniciada = solicitud !== null;
   const hayFiltrosActivos = Boolean(
-    filtros.edadMin || filtros.edadMax || filtros.presupuestoMax || filtros.zona ||
-    filtros.ocupacion || filtros.nombreComuna,
-  );
-  const consultaEditada = busqueda.trim();
-  const busquedaIniciada = Boolean(consultaEditada || hayFiltrosActivos);
-  const hayCriteriosAplicados = Boolean(consulta || hayFiltrosActivos);
-  const claveBusqueda = JSON.stringify([consulta, filtros, intento]);
-  const cargando = busquedaIniciada && (
-    consultaEditada !== consulta ||
-    (hayCriteriosAplicados && ultimaBusquedaFinalizada !== claveBusqueda)
+    filtros.edadMin.trim() || filtros.edadMax.trim() || filtros.presupuestoMax.trim() ||
+    filtros.zona.trim() || filtros.ocupacion || filtros.idRegion || filtros.idComuna ||
+    filtros.nombreRegion || filtros.nombreComuna,
   );
 
   useEffect(() => {
-    const temporizador = setTimeout(() => {
-      const nuevaConsulta = busqueda.trim();
-      if (nuevaConsulta !== consulta) {
-        setPersonas([]);
-        setConsulta(nuevaConsulta);
-        setIntento((actual) => actual + 1);
-      }
-    }, 300);
-    return () => clearTimeout(temporizador);
-  }, [busqueda, consulta]);
-
-  useEffect(() => {
-    if (consultaEditada !== consulta || !hayCriteriosAplicados) return;
+    if (!solicitud) return;
 
     let vigente = true;
-    void buscarPersonas({ ...filtros, consulta })
+    void buscarPersonas({ ...solicitud.filtros, consulta: solicitud.consulta })
       .then((resultado) => {
         if (!vigente) return;
         if (!resultado.exito) {
@@ -74,26 +66,32 @@ export default function BuscadorPersonas() {
         setPersonas(resultado.personas);
       })
       .catch(() => { if (vigente) setError("No pudimos cargar las personas. Inténtalo otra vez."); })
-      .finally(() => { if (vigente) setUltimaBusquedaFinalizada(claveBusqueda); });
+      .finally(() => { if (vigente) setCargando(false); });
     return () => { vigente = false; };
-  }, [consulta, consultaEditada, hayCriteriosAplicados, filtros, intento, claveBusqueda]);
+  }, [solicitud, intento]);
 
   function cambiarBusqueda(texto: string) {
     setBusqueda(texto);
-    if (texto.trim() !== consulta) {
-      setPersonas([]);
-      setError("");
-    }
+  }
+
+  function ejecutarBusqueda() {
+    if (!busqueda.trim() && !hayFiltrosActivos) return;
+
+    setPersonas([]);
+    setError("");
+    setCargando(true);
+    setSolicitud({ consulta: busqueda.trim(), filtros: { ...filtros } });
+    setIntento((actual) => actual + 1);
+  }
+
+  function reintentarBusqueda() {
+    setError("");
+    setCargando(true);
+    setIntento((actual) => actual + 1);
   }
 
   function aplicarFiltros(nuevos: FiltrosBusquedaPersonas) {
-    const cambiaron = (Object.keys(nuevos) as (keyof FiltrosBusquedaPersonas)[])
-      .some((clave) => nuevos[clave] !== filtros[clave]);
-    if (cambiaron) {
-      setFiltros(nuevos);
-      setPersonas([]);
-      setError("");
-    }
+    setFiltros(nuevos);
     setModalVisible(false);
   }
 
@@ -105,6 +103,7 @@ export default function BuscadorPersonas() {
         onPresionarFiltros={() => setModalVisible(true)}
         placeholder="Nombre, comuna o palabra clave..."
       />
+      <CustomButton titulo="Buscar" onPress={ejecutarBusqueda} cargando={cargando} />
       {busquedaIniciada && (
         <View style={styles.resumen}>
           <Text style={styles.resumenTexto}>{cargando ? "Buscando personas…" : `${personas.length} ${personas.length === 1 ? "persona encontrada" : "personas encontradas"}`}</Text>
@@ -127,13 +126,29 @@ export default function BuscadorPersonas() {
       ) : error ? (
         <View style={styles.estado}>
           <Text style={styles.error}>{error}</Text>
-          <CustomButton titulo="Reintentar" onPress={() => setIntento((actual) => actual + 1)} />
+          <CustomButton titulo="Reintentar" onPress={reintentarBusqueda} />
         </View>
       ) : (
         <FlatList
           data={personas}
           keyExtractor={(persona) => String(persona.idUsuario)}
-          renderItem={({ item }) => <PersonaCard persona={item} />}
+          renderItem={({ item }) => (
+            <PersonaCard
+              persona={item}
+              onPress={() => router.push({
+                pathname: "/usuario/[id]",
+                params: {
+                  id: String(item.idUsuario),
+                  nombre: item.nombre,
+                  edad: item.edad === null ? "" : String(item.edad),
+                  presupuesto: item.presupuesto === null ? "" : String(item.presupuesto),
+                  ciudad: item.ciudad ?? "",
+                  zonaInteres: item.zonaInteres ?? "",
+                  ocupacion: item.ocupacion ?? "",
+                },
+              })}
+            />
+          )}
           contentContainerStyle={personas.length ? styles.lista : styles.listaVacia}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
@@ -169,6 +184,7 @@ const styles = StyleSheet.create({
   lista: { gap: 12, paddingBottom: 18 },
   listaVacia: { flexGrow: 1, paddingBottom: 18 },
   tarjeta: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: "#fff", borderWidth: 1, borderColor: "#E5E7EB", borderRadius: 14, padding: 14 },
+  tarjetaPresionada: { opacity: 0.75 },
   avatar: { width: 52, height: 52, borderRadius: 26, alignItems: "center", justifyContent: "center", backgroundColor: "#EEF2FF" },
   letra: { color: colors.primary, fontSize: 22, fontWeight: "800" },
   datos: { flex: 1, gap: 3 },

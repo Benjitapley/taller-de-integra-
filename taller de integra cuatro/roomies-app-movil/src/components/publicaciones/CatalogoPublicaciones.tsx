@@ -13,7 +13,7 @@ import { colors } from "@/theme/colors";
 interface Props {
   mostrarEncabezado?: boolean;
   mostrarControlesBusqueda?: boolean;
-  /** En Buscar se espera a que se escriba texto o se apliquen filtros. */
+  /** En Buscar se cargan resultados solo cuando la persona presiona Buscar. */
   requiereBusqueda?: boolean;
 }
 
@@ -44,6 +44,7 @@ export default function CatalogoPublicaciones({
   );
 
   useEffect(() => {
+    if (requiereBusqueda) return;
     const temporizador = setTimeout(() => {
       const texto = busqueda.trim();
       if (texto === consulta) return;
@@ -53,10 +54,14 @@ export default function CatalogoPublicaciones({
       setIntento((actual) => actual + 1);
     }, 300);
     return () => clearTimeout(temporizador);
-  }, [busqueda, consulta]);
+  }, [busqueda, consulta, requiereBusqueda]);
 
   function manejarCambioBusqueda(texto: string) {
     setBusqueda(texto);
+    if (requiereBusqueda) {
+      reiniciarListado(false);
+      return;
+    }
     if (texto.trim() === consulta) return;
 
     const iniciarBusca = !requiereBusqueda || Boolean(texto.trim()) || hayFiltrosActivos;
@@ -86,8 +91,16 @@ export default function CatalogoPublicaciones({
       nuevosFiltros.precioMinimo || nuevosFiltros.precioMaximo || nuevosFiltros.cuposDisponibles ||
       nuevosFiltros.idRegion || nuevosFiltros.idComuna || nuevosFiltros.tipoVivienda || nuevosFiltros.mascota,
     );
-    const iniciarBusca = !requiereBusqueda || Boolean(busqueda.trim()) || filtrosNuevoActivos;
+    const iniciarBusca = !requiereBusqueda && (Boolean(busqueda.trim()) || filtrosNuevoActivos);
     reiniciarListado(iniciarBusca);
+    if (!requiereBusqueda) setIntento((actual) => actual + 1);
+  }
+
+  function ejecutarBusqueda() {
+    if (!busqueda.trim() && !hayFiltrosActivos) return;
+
+    setConsulta(busqueda.trim());
+    reiniciarListado(true);
     setIntento((actual) => actual + 1);
   }
 
@@ -163,6 +176,7 @@ export default function CatalogoPublicaciones({
           cargando={cargando}
           errorCarga={errorPrimeraPagina}
           mostrarControlesBusqueda={mostrarControlesBusqueda}
+          onBuscar={requiereBusqueda ? ejecutarBusqueda : undefined}
           onAbrirPublicacion={(publicacion) => router.push({
             pathname: "/publicacion/[id]",
             params: { id: String(publicacion.idPublicacion), origen: "catalogo" },

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import BarraBusqueda from "@/components/BarraBusqueda";
+import { CustomButton } from "@/components/CustomButton";
 import FiltrosModal, { type FiltrosSeleccionados } from "@/components/FiltrosModal";
 import { PublicacionCard } from "@/components/Publicacion_Card";
 import type { Publicacion } from "@/types/Publicacion";
@@ -20,6 +21,7 @@ type Props = {
   cargando: boolean;
   errorCarga: boolean;
   mostrarControlesBusqueda?: boolean;
+  onBuscar?: () => void;
   onAbrirPublicacion?: (publicacion: Publicacion) => void;
 };
 
@@ -34,6 +36,7 @@ export default function BuscadorPublicaciones({
   cargando,
   errorCarga,
   mostrarControlesBusqueda = true,
+  onBuscar,
   onAbrirPublicacion,
 }: Props) {
   const [filtrosVisibles, setFiltrosVisibles] = useState(false);
@@ -55,6 +58,9 @@ export default function BuscadorPublicaciones({
           onPresionarFiltros={() => setFiltrosVisibles(true)}
           placeholder="Buscar arriendos..."
         /> : null}
+      {mostrarControlesBusqueda && onBuscar ? (
+        <CustomButton titulo="Buscar" onPress={onBuscar} cargando={cargando} />
+      ) : null}
 
       {busquedaIniciada && (busqueda !== "" || hayFiltrosActivos) && (
         <View style={styles.resumenBusqueda}>
