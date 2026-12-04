@@ -5,13 +5,19 @@ import { CustomButton } from "@/components/CustomButton";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { esAdministrador } from "@/utils/esAdministrador";
 import { iniciarCicloSesionSupabase } from "@/lib/supabase";
+import { ConvivenciaAccesoProvider } from "@/components/convivencia/ConvivenciaAccesoProvider";
+import { ConvivenciaDemoProvider } from "@/components/convivencia/ConvivenciaDemoProvider";
 
 export default function RootLayout() {
   useEffect(() => iniciarCicloSesionSupabase(), []);
 
   return (
     <AuthProvider>
-      <NavegacionPrincipal />
+      <ConvivenciaAccesoProvider>
+        <ConvivenciaDemoProvider>
+          <NavegacionPrincipal />
+        </ConvivenciaDemoProvider>
+      </ConvivenciaAccesoProvider>
     </AuthProvider>
   );
 }

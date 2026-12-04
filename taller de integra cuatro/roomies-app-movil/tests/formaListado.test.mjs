@@ -8,8 +8,10 @@ import ts from "typescript";
 // TI2 y la clave de idempotencia. Sin red, .env ni dispositivo.
 const cache = new Map();
 const rutas = {
+  "@/adapters/publicacionPropiaAdapter": "../src/adapters/publicacionPropiaAdapter.ts",
   "@/constants/camposPublicacion": "../src/constants/camposPublicacion.ts",
   "@/constants/contratoPublicacion": "../src/constants/contratoPublicacion.ts",
+  "@/utils/paginacionCursor": "../src/utils/paginacionCursor.ts",
 };
 function cargar(ruta) {
   if (cache.has(ruta)) return cache.get(ruta);
@@ -21,6 +23,7 @@ function cargar(ruta) {
   runInNewContext(compilado, {
     exports: modulo.exports,
     require(nombre) {
+      if (nombre === "expo-file-system") return { File: class ArchivoExpo {} };
       if (nombre === "@/services/httpClient") return { solicitarFormulario() {}, solicitarJson() {} };
       if (nombre === "@/mocks/publicaciones") return { publicacionesMock: [] };
       if (nombre.startsWith("@/types/")) return {};

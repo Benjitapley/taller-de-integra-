@@ -131,6 +131,13 @@ export default function Perfil() {
             <Text style={styles.titulo}>Accesos de tu cuenta</Text>
 
             <CustomButton
+              titulo="Mis publicaciones"
+              variante="contorno"
+              iconoIzquierdo="home-outline"
+              onPress={() => router.push("/publicaciones")}
+            />
+
+            <CustomButton
               titulo="Mis postulaciones"
               variante="contorno"
               onPress={() => router.push("/postulaciones")}

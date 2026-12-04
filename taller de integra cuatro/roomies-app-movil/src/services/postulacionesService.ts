@@ -1,5 +1,4 @@
 import { solicitarJson } from "@/services/httpClient";
-import { leerPaginaCursor } from "@/utils/paginacionCursor";
 import type { ErrorHttp } from "@/types/Http";
 import type {
   EstadoPostulacion,
@@ -73,6 +72,8 @@ export function leerPostulacion(fila: unknown): Postulacion | null {
   if (typeof f.fecha_postulacion !== "string") return null;
 
   const estado = f.estado as EstadoPostulacion;
+  const motivo = [f.motivo_rechazo, f.motivoRechazo, f.motivo_decision, f.motivoDecision, f.motivo]
+    .find((valor): valor is string => typeof valor === "string" && valor.trim().length > 0);
   return {
     idPostulacion: f.id_postulacion,
     idPublicacion: f.id_publicacion,
@@ -86,7 +87,7 @@ export function leerPostulacion(fila: unknown): Postulacion | null {
     ...(typeof f.estado_publicacion === "string" && f.estado_publicacion
       ? { estadoPublicacion: f.estado_publicacion }
       : {}),
-    ...(typeof f.motivo === "string" && f.motivo.trim() ? { motivo: f.motivo } : {}),
+    ...(motivo ? { motivo: motivo.trim() } : {}),
     // id_arriendo solo tiene sentido con la postulación Aceptada (contrato 4.2).
     ...(estado === "Aceptada" && esEnteroPositivo(f.id_arriendo) ? { idArriendo: f.id_arriendo } : {}),
   };

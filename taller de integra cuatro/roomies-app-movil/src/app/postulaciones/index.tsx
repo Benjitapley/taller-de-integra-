@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Stack, useLocalSearchParams, useRouter, type Href } from 'expo-router';
@@ -10,9 +10,11 @@ import { useAuth } from '@/hooks/useAuth';
 import { useDetallePostulacion } from '@/hooks/useDetallePostulacion';
 import { useMisPostulaciones } from '@/hooks/useMisPostulaciones';
 import { puedeRetirarse } from '@/services/postulacionesService';
+import { obtenerPublicacionPorId } from '@/services/publicacionesService';
 import { colors } from '@/theme/colors';
 import { mensajeDeRetiro } from '@/types/erroresServidor';
 import { type Postulacion } from '@/types/Postulacion';
+import type { Publicacion } from '@/types/Publicacion';
 
 // M4-C11: postulaciones reales (GET /api/postulaciones/mias).
 // - /postulaciones                   -> listado de mis postulaciones.
@@ -49,6 +51,7 @@ function Mensaje({
 export default function MiPostulacion() {
   const router = useRouter();
   const { estaAutenticado, cerrarSesion } = useAuth();
+  const [publicaciones, setPublicaciones] = useState<Record<number, Publicacion>>({});
   const { idPublicacion } = useLocalSearchParams<{ idPublicacion?: string }>();
   const {
     estado,
@@ -74,6 +77,37 @@ export default function MiPostulacion() {
     postulacionEnLista?.idPostulacion,
     postulacionEnLista?.estado,
   );
+
+  useEffect(() => {
+    let activo = true;
+    const ids = Array.from(new Set(postulaciones.map((postulacion) => postulacion.idPublicacion)));
+
+    void Promise.all(
+      ids.map(async (id) => {
+        try {
+          return {
+            id,
+            publicacion: await obtenerPublicacionPorId(id, estaAutenticado),
+          };
+        } catch {
+          return { id, publicacion: null };
+        }
+      }),
+    ).then((resultados) => {
+      if (!activo) return;
+      setPublicaciones((actuales) => {
+        const siguiente = { ...actuales };
+        resultados.forEach(({ id, publicacion }) => {
+          if (publicacion) siguiente[id] = publicacion;
+        });
+        return siguiente;
+      });
+    });
+
+    return () => {
+      activo = false;
+    };
+  }, [postulaciones, estaAutenticado]);
 
   // Confirma, retira y explica el resultado. El POST no se repite solo: si la
   // respuesta fue ambigua el servicio ya consultó el estado, y si no se pudo
@@ -221,6 +255,12 @@ export default function MiPostulacion() {
             <View key={postulacion.idPostulacion} style={styles.tarjetaListado}>
               <PostulacionCard
                 postulacion={postulacion}
+                publicacion={publicaciones[postulacion.idPublicacion]}
+                onPressDetalle={() =>
+                  router.push(
+                    `/postulaciones?idPublicacion=${encodeURIComponent(String(postulacion.idPublicacion))}` as Href,
+                  )
+                }
                 onPressImagen={() =>
                   router.push({
                     pathname: '/publicacion/[id]',
@@ -228,6 +268,12 @@ export default function MiPostulacion() {
                   } as Href)
                 }
               />
+              {postulacion.estado === 'Rechazada' && postulacion.motivo ? (
+                <View style={styles.motivo}>
+                  <Text style={styles.motivoTitulo}>Motivo del rechazo</Text>
+                  <Text style={styles.motivoTexto}>{postulacion.motivo}</Text>
+                </View>
+              ) : null}
               {puedeRetirarse(postulacion.estado) ? (
                 <View style={styles.accionTarjeta}>
                   <CustomButton
@@ -261,7 +307,13 @@ export default function MiPostulacion() {
 
   // --- Detalle: "Mi postulación" de una publicación ------------------------
   // El detalle del servidor manda sobre la fila de la lista cuando ya llegó.
-  const postulacion = detallePostulacion ?? postulacionEnLista;
+  const postulacion = detallePostulacion && postulacionEnLista
+    ? {
+        ...postulacionEnLista,
+        ...detallePostulacion,
+        motivo: detallePostulacion.motivo ?? postulacionEnLista.motivo,
+      }
+    : detallePostulacion ?? postulacionEnLista;
 
   if (!postulacion) {
     return (
@@ -291,6 +343,7 @@ export default function MiPostulacion() {
       >
         <PostulacionCard
           postulacion={postulacion}
+          publicacion={publicaciones[postulacion.idPublicacion]}
           onPressImagen={() =>
             router.push({
               pathname: '/publicacion/[id]',
@@ -304,7 +357,9 @@ export default function MiPostulacion() {
 
         {postulacion.motivo ? (
           <View style={styles.motivo}>
-            <Text style={styles.motivoTitulo}>Motivo</Text>
+            <Text style={styles.motivoTitulo}>
+              {postulacion.estado === 'Rechazada' ? 'Motivo del rechazo' : 'Motivo'}
+            </Text>
             <Text style={styles.motivoTexto}>{postulacion.motivo}</Text>
           </View>
         ) : null}

@@ -15,7 +15,12 @@ export interface ErrorHttp {
   codigo: CodigoErrorHttp;
   error: string;
   estadoHttp?: number;
-  //codigo` del error del contrato (p. ej. "correo_no_verificado"), si el servidor lo envió//
+  /**
+   * Slug corto del cuerpo del error del servicio (`code`/`codigo`), p. ej. RENTAL_NOT_FOUND.
+   * Permite distinguir un 404 del servicio («sin arriendo») del 404 genérico del Gateway.
+   */
+  codigoServicio?: string;
+  /** Código estable de error de los contratos de publicaciones, postulaciones y reportes. */
   codigoServidor?: string;
 }
 
@@ -30,13 +35,13 @@ export interface OpcionesPeticionHttp {
   autenticada?: boolean;
   /** Si se indica, solo usar el token de esta identidad. */
   identidadEsperada?: string;
-  /** Clave estable por creación para reintentos del mismo cuerpo. */
+  /** Clave estable para reintentar un POST sin duplicar la operación. */
   claveIdempotencia?: string;
   /** Tiempo máximo de fetch y lectura del cuerpo; por defecto, 15 segundos. */
   tiempoLimiteMs?: number;
   /**
-   * Cabeceras adicionales (p. ej. `Idempotency-Key`). No pueden reemplazar
-   * Authorization, Content-Type ni Accept: si lo intentan, la petición se rechaza.
+   * Cabeceras adicionales. No pueden reemplazar Authorization, Content-Type, Accept,
+   * Host ni Content-Length: si lo intentan, la petición se rechaza.
    */
   headers?: Record<string, string>;
 }

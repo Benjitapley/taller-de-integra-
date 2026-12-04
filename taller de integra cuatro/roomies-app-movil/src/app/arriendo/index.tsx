@@ -1,10 +1,7 @@
-import { EstadoAlcanceNoDisponible } from "@/components/EstadoAlcanceNoDisponible";
+import DashboardArriendoDemo from "@/components/convivencia/DashboardArriendoDemo";
+import MiArriendo from "@/components/convivencia/MiArriendo";
+import { CONVIVENCIA_DEMO_ACTIVA } from "@/config/modoDemo";
 
-export default function MiArriendo() {
-  return (
-    <EstadoAlcanceNoDisponible
-      titulo="Mi arriendo aún no está disponible"
-      mensaje="La vista con información real de integrantes y convivencia todavía no está integrada. No mostraremos datos de prueba como si fueran reales."
-    />
-  );
+export default function RutaArriendo() {
+  return CONVIVENCIA_DEMO_ACTIVA ? <DashboardArriendoDemo /> : <MiArriendo />;
 }

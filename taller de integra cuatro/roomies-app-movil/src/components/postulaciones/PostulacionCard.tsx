@@ -14,6 +14,8 @@ interface PostulacionCardProps {
   publicacion?: Publicacion;
   /** Se ejecuta únicamente al tocar la imagen (o su marcador de posición). */
   onPressImagen?: () => void;
+  /** Abre el detalle de la postulación al tocar los datos de la tarjeta. */
+  onPressDetalle?: () => void;
 }
 
 function formatoPrecio(precio: number): string {
@@ -22,7 +24,12 @@ function formatoPrecio(precio: number): string {
 
 // Tarjeta superior de "Mi postulación": foto, título,
 // ubicación, precio e insignia con el estado. Es solo lectura.
-export const PostulacionCard: React.FC<PostulacionCardProps> = ({ postulacion, publicacion, onPressImagen }) => {
+export const PostulacionCard: React.FC<PostulacionCardProps> = ({
+  postulacion,
+  publicacion,
+  onPressImagen,
+  onPressDetalle,
+}) => {
   const estado = configPorEstadoPostulacion[postulacion.estado];
 
   return (
@@ -47,7 +54,15 @@ export const PostulacionCard: React.FC<PostulacionCardProps> = ({ postulacion, p
         )}
       </Pressable>
 
-      <View style={styles.info}>
+      <Pressable
+        onPress={onPressDetalle}
+        disabled={!onPressDetalle}
+        accessibilityRole={onPressDetalle ? 'button' : undefined}
+        accessibilityLabel={onPressDetalle
+          ? `Ver detalle de la postulación a ${postulacion.tituloPublicacion ?? `la publicación #${postulacion.idPublicacion}`}`
+          : undefined}
+        style={({ pressed }) => [styles.info, pressed && onPressDetalle ? styles.infoPresionada : null]}
+      >
         {publicacion || postulacion.tituloPublicacion ? (
           <>
             <Text style={styles.titulo} numberOfLines={2}>
@@ -67,7 +82,7 @@ export const PostulacionCard: React.FC<PostulacionCardProps> = ({ postulacion, p
         <View style={[styles.insignia, { backgroundColor: estado.fondo }]}>
           <Text style={[styles.insigniaTexto, { color: estado.color }]}>{estado.etiqueta}</Text>
         </View>
-      </View>
+      </Pressable>
     </View>
   );
 };
@@ -90,8 +105,8 @@ const styles = StyleSheet.create({
     opacity: 0.75,
   },
   imagen: {
-    width: 96,
-    height: 100,
+    width: 72,
+    height: 72,
     borderRadius: 12,
   },
   imagenVacia: {
@@ -101,6 +116,11 @@ const styles = StyleSheet.create({
   },
   info: {
     flex: 1,
+    alignSelf: 'stretch',
+    justifyContent: 'center',
+  },
+  infoPresionada: {
+    opacity: 0.75,
   },
   titulo: {
     fontSize: 17,

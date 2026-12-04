@@ -77,22 +77,37 @@ const MENSAJES_DECISION: Record<string, string> = {
   no_capacity: "Ya no quedan cupos disponibles: la persona no pudo ingresar al arriendo.",
   application_already_processed: "Esta postulación ya tiene otra aceptación. Actualiza la lista.",
   user_not_enabled: "La persona no está habilitada para incorporarse a un arriendo.",
+  user_already_active: "Esta persona ya pertenece a un arriendo, así que no puede ser aceptada.",
   forbidden: "No se pudo completar el ingreso. Inténtalo más tarde.",
   invalid_request: "No se pudo completar el ingreso. Inténtalo más tarde.",
+  // Códigos que Listado envía en `code` (mayúsculas) al decidir; llegan como `codigoServicio`.
+  idempotency_conflict: "Esta decisión ya se estaba procesando con otros datos. Actualiza la lista e inténtalo de nuevo.",
+  publication_closed: "Esta publicación está cerrada: ya no se pueden aceptar postulaciones.",
+  capacity_version_conflict: "La capacidad del aviso cambió. Actualiza la lista e inténtalo de nuevo.",
 };
 
 // Listado todavía responde {"detail": ...} sin `codigo` en estas decisiones: sin código,
 // el estado HTTP es lo único que distingue el caso.
-export const mensajeDeDecision = (error: ErrorHttp): string => {
-  if (!error.codigoServidor) {
-    if (error.estadoHttp === 409) {
-      return "No se pudo aplicar la decisión: la postulación cambió, no quedan cupos, la publicación está cerrada o hay una aceptación en curso. Actualiza la lista.";
-    }
-    if (error.estadoHttp === 403) return "Solo el dueño de la publicación puede decidir sobre sus postulaciones.";
-    if (error.estadoHttp === 404) return "No encontramos esta postulación.";
-    if (error.estadoHttp === 422) return "Revisa el motivo: es obligatorio al rechazar y admite hasta 500 caracteres.";
+export const mensajeDeDecision = (
+  error: ErrorHttp,
+  decision?: "Preseleccionada" | "Aceptada" | "Rechazada",
+): string => {
+  // Listado envía `code` en mayúsculas (llega como `codigoServicio`); `codigo` en minúscula
+  // llega como `codigoServidor`. Se busca por cualquiera de los dos, en minúscula.
+  const codigo = error.codigoServidor ?? error.codigoServicio?.toLowerCase();
+  if (decision !== "Rechazada" && (codigo === "validacion" || error.estadoHttp === 422)) {
+    return "No se pudo aplicar la decisión. Verifica el estado del postulante y vuelve a intentarlo.";
   }
-  return elegir(error, MENSAJES_DECISION);
+  const porCodigo = codigo ? MENSAJES_DECISION[codigo] : undefined;
+  if (porCodigo) return porCodigo;
+  // Sin código, o con uno que no está en la tabla, el estado HTTP es lo único que distingue el caso.
+  if (error.estadoHttp === 409) {
+    return "No se pudo aplicar la decisión: la postulación cambió, no quedan cupos, la publicación está cerrada o hay una aceptación en curso. Actualiza la lista.";
+  }
+  if (error.estadoHttp === 403) return "Solo el dueño de la publicación puede decidir sobre sus postulaciones.";
+  if (error.estadoHttp === 404) return "No encontramos esta postulación.";
+  if (error.estadoHttp === 422) return "Revisa el motivo: es obligatorio al rechazar y admite hasta 500 caracteres.";
+  return error.error;
 };
 
 // Listado responde el retiro sin `codigo`: 403 si no es el postulante, 404 si no existe.

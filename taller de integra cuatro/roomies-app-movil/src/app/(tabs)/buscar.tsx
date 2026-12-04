@@ -1,147 +1,63 @@
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "expo-router";
-import { ActivityIndicator, Text, View, StyleSheet, ScrollView } from "react-native";
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import BuscadorPersonas from "@/components/BuscadorPersonas";
+import CatalogoPublicaciones from "@/components/publicaciones/CatalogoPublicaciones";
 import { colors } from "@/theme/colors";
-import { CustomButton } from "@/components/CustomButton";
-import BuscadorPublicaciones from "@/components/BuscadorPublicaciones";
-import { listarPublicaciones } from "@/services/publicacionesService";
-import type { Publicacion } from "@/types/Publicacion";
-import { FILTROS_VACIOS, type FiltrosSeleccionados } from "@/components/FiltrosModal";
-import { unirPorId } from "@/utils/paginacionCursor";
 
 export default function Buscar() {
-  const router = useRouter();
-  const [publicaciones, setPublicaciones] = useState<Publicacion[]>([]);
-  const [cargando, setCargando] = useState(true);
-  const [errorCarga, setErrorCarga] = useState(false);
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [siguienteCursor, setSiguienteCursor] = useState<string | null>(null);
-  const [intento, setIntento] = useState(0);
-  const [busqueda, setBusqueda] = useState("");
-  const [filtros, setFiltros] = useState<FiltrosSeleccionados>(FILTROS_VACIOS);
-  const cursoresVisitados = useRef(new Set<string>());
-  const idsVistos = useRef(new Set<number>());
-
-  function reiniciarListado() {
-    setPublicaciones([]);
-    setCursor(null);
-    setSiguienteCursor(null);
-    setErrorCarga(false);
-    setCargando(true);
-    cursoresVisitados.current.clear();
-    idsVistos.current.clear();
-  }
-
-  function manejarCambioBusqueda(texto: string) {
-    setBusqueda(texto);
-    reiniciarListado();
-  }
-
-  function manejarAplicacionFiltros(nuevosFiltros: FiltrosSeleccionados) {
-    setFiltros(nuevosFiltros);
-    reiniciarListado();
-  }
-
-  useEffect(() => {
-    let activo = true;
-    const cursorSolicitado = cursor;
-    if (cursorSolicitado) cursoresVisitados.current.add(cursorSolicitado);
-
-    const personas = filtros.personas.includes("3 o más") ? "3" :
-      filtros.personas.includes("2 personas") ? "2" :
-      filtros.personas.includes("1 persona") ? "1" : undefined;
-
-    void listarPublicaciones({
-      consulta: busqueda.trim() || undefined,
-      precioMax: filtros.precioMaximo ? Number(filtros.precioMaximo) : undefined,
-      personas,
-    }, cursorSolicitado)
-      .then((resultado) => {
-        if (!activo) return;
-        if (!resultado.exito) {
-          setErrorCarga(true);
-          return;
-        }
-
-        const idsNuevos = resultado.publicaciones.filter((publicacion) => !idsVistos.current.has(publicacion.idPublicacion));
-        resultado.publicaciones.forEach((publicacion) => idsVistos.current.add(publicacion.idPublicacion));
-        setPublicaciones((anteriores) => unirPorId(anteriores, resultado.publicaciones, (publicacion) => publicacion.idPublicacion));
-        const cursorSiguienteValido = resultado.siguienteCursor &&
-          idsNuevos.length > 0 &&
-          resultado.siguienteCursor !== cursorSolicitado &&
-          !cursoresVisitados.current.has(resultado.siguienteCursor)
-          ? resultado.siguienteCursor
-          : null;
-        setSiguienteCursor(cursorSiguienteValido);
-        setErrorCarga(false);
-      })
-      .catch(() => { if (activo) setErrorCarga(true); })
-      .finally(() => { if (activo) setCargando(false); });
-
-    return () => { activo = false; };
-  }, [cursor, intento, busqueda, filtros.precioMaximo, filtros.personas]);
-
-  function cargarSiguiente() {
-    if (!cargando && siguienteCursor) {
-      setCargando(true);
-      setCursor(siguienteCursor);
-    }
-  }
-
-  function reintentar() {
-    setCargando(true);
-    setErrorCarga(false);
-    setIntento((actual) => actual + 1);
-  }
-
-  const errorPrimeraPagina = errorCarga && publicaciones.length === 0;
+  const [tipoBusqueda, setTipoBusqueda] = useState<"arriendos" | "personas">("arriendos");
 
   return (
-    <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.contenido}>
-        {cargando && publicaciones.length === 0 ? (
-          <ActivityIndicator size="large" color={colors.primary} />
-        ) : errorPrimeraPagina ? (
-          <View style={styles.centrado}>
-            <Text>No pudimos cargar las publicaciones.</Text>
-            <CustomButton titulo="Reintentar" onPress={reintentar} />
-          </View>
-        ) : (
-          <>
-            <BuscadorPublicaciones
-              publicaciones={publicaciones}
-              busqueda={busqueda}
-              onCambiarBusqueda={manejarCambioBusqueda}
-              filtros={filtros}
-              onAplicarFiltros={manejarAplicacionFiltros}
-              onAbrirPublicacion={(publicacion) => router.push({
-                pathname: "/publicacion/[id]",
-                params: { id: String(publicacion.idPublicacion), origen: "catalogo" },
-              })}
-            />
-            {errorCarga ? (
-              <View style={styles.centrado}>
-                <Text>No pudimos cargar más publicaciones.</Text>
-                <CustomButton titulo="Reintentar" variante="contorno" onPress={reintentar} />
-              </View>
-            ) : siguienteCursor ? (
-              <CustomButton titulo="Cargar más publicaciones" onPress={cargarSiguiente} deshabilitado={cargando} />
-            ) : cargando ? (
-              <ActivityIndicator size="small" color={colors.primary} />
-            ) : publicaciones.length > 0 ? (
-              <Text style={styles.finLista}>Ya viste todas las publicaciones.</Text>
-            ) : null}
-            {cargando && publicaciones.length > 0 ? <ActivityIndicator size="small" color={colors.primary} /> : null}
-          </>
-        )}
-      </ScrollView>
+    <View style={styles.pantalla}>
+      <View style={styles.encabezado}>
+        <Text style={styles.titulo}>¿Hay cupo?</Text>
+        <Text style={styles.subtitulo}>Encuentra arriendos disponibles o personas para compartir.</Text>
+        <View style={styles.selector} accessibilityRole="tablist">
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tipoBusqueda === "arriendos" }}
+            onPress={() => setTipoBusqueda("arriendos")}
+            style={[styles.opcion, tipoBusqueda === "arriendos" && styles.opcionActiva]}
+          >
+            <Text style={[styles.textoOpcion, tipoBusqueda === "arriendos" && styles.textoOpcionActivo]}>Arriendos</Text>
+          </Pressable>
+          <Pressable
+            accessibilityRole="tab"
+            accessibilityState={{ selected: tipoBusqueda === "personas" }}
+            onPress={() => setTipoBusqueda("personas")}
+            style={[styles.opcion, tipoBusqueda === "personas" && styles.opcionActiva]}
+          >
+            <Text style={[styles.textoOpcion, tipoBusqueda === "personas" && styles.textoOpcionActivo]}>Personas</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      {tipoBusqueda === "arriendos" ? (
+        <CatalogoPublicaciones requiereBusqueda />
+      ) : (
+        <View style={styles.contenedorPersonas}>
+          <BuscadorPersonas />
+        </View>
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colors.background },
-  centrado: { flex: 1, justifyContent: "center", alignItems: "center", gap: 12, paddingVertical: 24 },
-  contenido: { padding: 16, gap: 12 },
-  finLista: { textAlign: "center", color: "#6B7280", paddingVertical: 12 },
+  pantalla: { flex: 1, backgroundColor: colors.background },
+  encabezado: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: 12, gap: 6 },
+  titulo: { color: colors.primary, fontSize: 24, fontWeight: "800" },
+  subtitulo: { color: "#6B7280", fontSize: 14 },
+  selector: {
+    flexDirection: "row",
+    backgroundColor: "#EEE9FF",
+    borderRadius: 16,
+    padding: 5,
+    marginTop: 10,
+  },
+  opcion: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 46, borderRadius: 12 },
+  opcionActiva: { backgroundColor: colors.primary },
+  textoOpcion: { color: colors.primary, fontSize: 14, fontWeight: "700", textTransform: "uppercase" },
+  textoOpcionActivo: { color: "#FFFFFF" },
+  contenedorPersonas: { flex: 1 },
 });
