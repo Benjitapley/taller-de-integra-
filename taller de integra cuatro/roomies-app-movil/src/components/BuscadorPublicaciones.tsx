@@ -16,6 +16,9 @@ type Props = {
   onCambiarBusqueda: (texto: string) => void;
   filtros: FiltrosSeleccionados;
   onAplicarFiltros: (filtros: FiltrosSeleccionados) => void;
+  busquedaIniciada: boolean;
+  cargando: boolean;
+  errorCarga: boolean;
   onAbrirPublicacion?: (publicacion: Publicacion) => void;
 };
 
@@ -26,14 +29,21 @@ export default function BuscadorPublicaciones({
   onCambiarBusqueda,
   filtros,
   onAplicarFiltros,
+  busquedaIniciada,
+  cargando,
+  errorCarga,
   onAbrirPublicacion,
 }: Props) {
   const [filtrosVisibles, setFiltrosVisibles] = useState(false);
 
 
   const hayFiltrosActivos =
-    filtros.personas.length > 0 ||
-    filtros.precioMaximo !== "";
+    filtros.precioMinimo !== "" ||
+    filtros.precioMaximo !== "" ||
+    filtros.cuposDisponibles !== "" ||
+    filtros.idComuna !== "" ||
+    filtros.tipoVivienda !== "" ||
+    filtros.mascota !== "";
 
   return (
     <View style={styles.contenedor}>
@@ -44,22 +54,26 @@ export default function BuscadorPublicaciones({
         placeholder="Buscar arriendos..."
       />
 
-      {(busqueda !== "" || hayFiltrosActivos) && (
+      {busquedaIniciada && (busqueda !== "" || hayFiltrosActivos) && (
         <View style={styles.resumenBusqueda}>
           <Text style={styles.resumenTexto}>
-            {publicaciones.length} publicaciones en esta página
+            {publicaciones.length} publicaciones cargadas
           </Text>
         </View>
       )}
 
-      <View style={styles.encabezadoListado}>
+      {busquedaIniciada ? <View style={styles.encabezadoListado}>
         <Text style={styles.tituloListado}>Publicaciones disponibles</Text>
-        <Text style={styles.cantidadListado}>
-          {publicaciones.length}
-        </Text>
-      </View>
+        <Text style={styles.cantidadListado}>{publicaciones.length}</Text>
+      </View> : null}
 
-      {publicaciones.length > 0 ? (
+      {!busquedaIniciada ? (
+        <EstadoVacio
+          titulo="¿Qué arriendo buscas?"
+          mensaje="Escribe una comuna o palabra clave, o aplica filtros. Aquí aparecerán los resultados que coincidan."
+          icono="search-outline"
+        />
+      ) : publicaciones.length > 0 ? (
         <View style={styles.lista}>
           {publicaciones.map((publicacion) => (
             <PublicacionCard
@@ -69,15 +83,15 @@ export default function BuscadorPublicaciones({
             />
           ))}
         </View>
-      ) : (
+      ) : cargando || errorCarga ? null : (
         <EstadoVacio
             titulo="No encontramos publicaciones"
-            mensaje="Prueba cambiando la búsqueda o flexibiliza el precio máximo en los filtros."
+            mensaje="Prueba con otra palabra, comuna o ajusta los filtros."
             icono="home-outline"
         />
       )}
 
-      <FiltrosModal
+      {filtrosVisibles ? <FiltrosModal
         visible={filtrosVisibles}
         valores={filtros}
         onCerrar={() => setFiltrosVisibles(false)}
@@ -85,7 +99,7 @@ export default function BuscadorPublicaciones({
           onAplicarFiltros(nuevosFiltros);
           setFiltrosVisibles(false);
         }}
-      />
+      /> : null}
     </View>
   );
 }

@@ -309,8 +309,13 @@ export const TAMANO_PAGINA = LIMITE_PAGINA;
 
 export interface FiltrosListado {
   consulta?: string;
+  precioMin?: number;
   precioMax?: number;
-  personas?: "1" | "2" | "3";
+  cuposDisponibles?: number;
+  idRegion?: number;
+  idComuna?: number;
+  tipoVivienda?: TipoVivienda;
+  mascota?: "si" | "no";
 }
 
 export type ResultadoListado =
@@ -364,10 +369,26 @@ export async function listarPublicaciones(
     return { exito: false, error: "El cursor solicitado no es válido." };
   }
 
+  const enteroFiltroValido = (valor: number | undefined, minimo: number, maximo: number) =>
+    valor === undefined || (Number.isSafeInteger(valor) && valor >= minimo && valor <= maximo);
+  if (!enteroFiltroValido(filtros.precioMin, 0, PRECIO_MAXIMO) ||
+      !enteroFiltroValido(filtros.precioMax, 0, PRECIO_MAXIMO) ||
+      !enteroFiltroValido(filtros.cuposDisponibles, 1, 2_147_483_647) ||
+      !enteroFiltroValido(filtros.idRegion, 1, Number.MAX_SAFE_INTEGER) ||
+      !enteroFiltroValido(filtros.idComuna, 1, Number.MAX_SAFE_INTEGER) ||
+      (filtros.precioMin !== undefined && filtros.precioMax !== undefined && filtros.precioMin > filtros.precioMax)) {
+    return { exito: false, error: "Revisa los filtros de precio, cupos y ubicación." };
+  }
+
   const parametros = new URLSearchParams({ limite: String(TAMANO_PAGINA), ...parametrosCursor(cursor) });
   if (filtros.consulta?.trim()) parametros.set("consulta", filtros.consulta.trim());
+  if (filtros.precioMin !== undefined) parametros.set("precio_min", String(filtros.precioMin));
   if (filtros.precioMax !== undefined) parametros.set("precio_max", String(filtros.precioMax));
-  if (filtros.personas) parametros.set("personas", filtros.personas);
+  if (filtros.cuposDisponibles !== undefined) parametros.set("cupos_disponibles", String(filtros.cuposDisponibles));
+  if (filtros.idRegion !== undefined) parametros.set("id_region", String(filtros.idRegion));
+  if (filtros.idComuna !== undefined) parametros.set("id_comuna", String(filtros.idComuna));
+  if (filtros.tipoVivienda) parametros.set("tipo_vivienda", filtros.tipoVivienda);
+  if (filtros.mascota) parametros.set("mascota", filtros.mascota);
 
   const resultado = await solicitarJson(`/api/publicaciones?${parametros.toString()}`, { autenticada: false });
   if (!resultado.exito) return { exito: false, error: resultado.error };
