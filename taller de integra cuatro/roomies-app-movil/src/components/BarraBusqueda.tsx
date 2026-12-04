@@ -22,6 +22,7 @@ export default function BarraBusqueda({
         <TextInput
           value={valor}
           onChangeText={onCambiarValor}
+          maxLength={250}
           placeholder={placeholder}
           placeholderTextColor="#9CA3AF"
           style={styles.input}

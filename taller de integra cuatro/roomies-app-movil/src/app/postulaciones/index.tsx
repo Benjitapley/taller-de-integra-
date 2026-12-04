@@ -256,6 +256,11 @@ export default function MiPostulacion() {
               <PostulacionCard
                 postulacion={postulacion}
                 publicacion={publicaciones[postulacion.idPublicacion]}
+                onPressDetalle={() =>
+                  router.push(
+                    `/postulaciones?idPublicacion=${encodeURIComponent(String(postulacion.idPublicacion))}` as Href,
+                  )
+                }
                 onPressImagen={() =>
                   router.push({
                     pathname: '/publicacion/[id]',
